@@ -9,7 +9,7 @@ import AryakshaMark from './AryakshaMark';
 const ScientificCalculator = lazy(() => import('./ScientificCalculator'));
 const SatelliteTrackingView = lazy(() => import('./SatelliteTrackingView'));
 const MissionAnalysisView = lazy(() => import('./MissionAnalysisView'));
-import { EARTH_RADIUS, orbitalSummary, propagateState, sampleOrbitAtEpoch, SIMULATION_EPOCH, stateToLla } from './orbit';
+import { EARTH_RADIUS, orbitalSummary, propagateStateAtEpoch, sampleOrbitAtEpoch, SIMULATION_EPOCH, stateToLla } from './orbit';
 import { getGlossaryEntries, getGlossaryEntry, GlossaryEntry } from './glossary';
 import { generateContinuousGroundTrack, SubPoint } from './tracking';
 import { computeDayNightBoundary, solarSubpoint } from './daynight';
@@ -74,8 +74,8 @@ function App() {
   const duration = Math.max(3600, summary.period * 2);
   const model = useMemo(() => sampleOrbitAtEpoch(orbit, duration, ANALYSIS_EPOCH, 20), [orbit, duration]);
   const currentState = useMemo(() => {
-    const s = propagateState(orbit, Math.min(seconds, duration));
-    const epoch = new Date(ANALYSIS_EPOCH.getTime() + Math.min(seconds, duration) * 1000);
+    const s = propagateStateAtEpoch(orbit, Math.min(seconds, duration), ANALYSIS_EPOCH);
+    const epoch = new Date(s.stateVector.epoch);
     const lla = stateToLla(s.r, epoch);
     return { ...s, ...lla, time: epoch.toISOString() };
   }, [orbit, seconds, duration]);
