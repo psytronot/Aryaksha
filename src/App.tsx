@@ -24,6 +24,7 @@ const ANALYSIS_EPOCH = new Date(SIMULATION_EPOCH);
 const missionDefaults: Mission = {
   name: 'AgriWatch-01', type: 'Earth Observation', target: 'India',
   targetPoint: { latitudeDeg: 22.5, longitudeDeg: 78.96, datum: 'WGS84' },
+  groundStation: { name: 'Sriharikota reference', latitudeDeg: 13.72, longitudeDeg: 80.23, datum: 'WGS84', elevationMaskDeg: 10 },
   revisitDays: 2, lifetimeYears: 2, minElevationDeg: 10, maxMassKg: 50, launchSite: 'Sriharikota, India'
 };
 const payloadDefaults: Payload = {
@@ -284,6 +285,10 @@ function MissionView({ mission, setMission, go }: { mission: Mission; setMission
           <Field label="TARGET / REGION LABEL" value={mission.target} onChange={v => setMission(x => ({ ...x, target: v }))} />
           <Field label="TARGET LATITUDE" value={mission.targetPoint.latitudeDeg} unit="deg · WGS84" type="number" onChange={v => setMission(x => ({ ...x, targetPoint: { ...x.targetPoint, latitudeDeg: Number(v) } }))} />
           <Field label="TARGET LONGITUDE" value={mission.targetPoint.longitudeDeg} unit="deg · WGS84" type="number" onChange={v => setMission(x => ({ ...x, targetPoint: { ...x.targetPoint, longitudeDeg: Number(v) } }))} />
+          <Field label="GROUND STATION NAME" value={mission.groundStation.name} onChange={v => setMission(x => ({ ...x, groundStation: { ...x.groundStation, name: v } }))} />
+          <Field label="STATION LATITUDE" value={mission.groundStation.latitudeDeg} unit="deg · WGS84" type="number" onChange={v => setMission(x => ({ ...x, groundStation: { ...x.groundStation, latitudeDeg: Number(v) } }))} />
+          <Field label="STATION LONGITUDE" value={mission.groundStation.longitudeDeg} unit="deg · WGS84" type="number" onChange={v => setMission(x => ({ ...x, groundStation: { ...x.groundStation, longitudeDeg: Number(v) } }))} />
+          <Field label="STATION ELEVATION MASK" value={mission.groundStation.elevationMaskDeg} unit="deg" type="number" onChange={v => setMission(x => ({ ...x, groundStation: { ...x.groundStation, elevationMaskDeg: Number(v) } }))} />
           <Field label="REVISIT REQUIREMENT" value={mission.revisitDays} unit="days" type="number" onChange={v => setMission(x => ({ ...x, revisitDays: Number(v) }))} />
           <Field label="MISSION LIFETIME" value={mission.lifetimeYears} unit="years" type="number" onChange={v => setMission(x => ({ ...x, lifetimeYears: Number(v) }))} />
           <Field label="MIN ELEVATION" value={mission.minElevationDeg} unit="deg" type="number" onChange={v => setMission(x => ({ ...x, minElevationDeg: Number(v) }))} />
