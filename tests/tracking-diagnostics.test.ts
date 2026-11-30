@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTle, sampleSgp4Detailed, type Tracking } from '../src/tracking';
+import { parseTle, propagateSgp4, sampleSgp4Detailed, type Tracking } from '../src/tracking';
 
 describe('SGP4 sampled propagation diagnostics', () => {
   it('reports every requested sample and explicit failures instead of silently dropping points', () => {
@@ -50,6 +50,20 @@ describe('TLE ingestion provenance and validation', () => {
     expect(tracking.tleLine2).toBe(line2);
     expect(tracking.epoch.toISOString()).toMatch(/^2020-12-09T/);
     expect(tracking.sourceIdentity).toContain('25544');
+  });
+
+  it('labels propagated SGP4 states as TEME with UTC state epoch and TLE provenance', () => {
+    const tracking = parseTle('ISS fixture', line1, line2);
+    const state = propagateSgp4(tracking, new Date('2020-12-09T22:00:00.000Z'));
+    expect(state.frame).toBe('TEME');
+    expect(state.timeScale).toBe('UTC');
+    expect(state.stateVector).toMatchObject({
+      frame: 'TEME',
+      timeScale: 'UTC',
+      epoch: '2020-12-09T22:00:00.000Z',
+    });
+    expect(state.tleEpoch).toBe(tracking.epoch.toISOString());
+    expect(state.sourceIdentity).toContain('25544');
   });
 
   it('rejects a checksum mismatch and mismatched catalog numbers', () => {
