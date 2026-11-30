@@ -13,13 +13,15 @@ describe('conceptual thermal balance contract', () => {
   it('reports radiative and internal heat terms with explicit assumptions', () => {
     const result = thermalAnalysis({ powerW: 10 } as any, spacecraft);
     expect(result.valid).toBe(true);
-    if (result.absorbedW === null || !result.sensitivityCForPlus10Percent) throw new Error('Thermal balance was not calculated.');
-    const terms = [result.solarAbsorbedW, result.albedoAbsorbedW, result.earthIrAbsorbedW, result.internalHeatW];
-    const total = terms.reduce((sum, term) => sum + (term ?? 0), result.conductiveHeatW);
-    expect(result.absorbedW).toBeCloseTo(total, 10);
+    const { absorbedW, solarAbsorbedW, albedoAbsorbedW, earthIrAbsorbedW, internalHeatW, sensitivityCForPlus10Percent } = result;
+    if ([absorbedW, solarAbsorbedW, albedoAbsorbedW, earthIrAbsorbedW, internalHeatW].some(value => value === null) || !sensitivityCForPlus10Percent) {
+      throw new Error('Thermal balance was not calculated.');
+    }
+    const total = solarAbsorbedW + albedoAbsorbedW + earthIrAbsorbedW + internalHeatW + result.conductiveHeatW;
+    expect(absorbedW).toBeCloseTo(total, 10);
     expect(result.conductiveModelled).toBe(false);
     expect(result.assumptions.join(' ')).toMatch(/conceptual/i);
-    expect(result.sensitivityCForPlus10Percent.thermalAreaM2).toBeDefined();
+    expect(sensitivityCForPlus10Percent.thermalAreaM2).toBeDefined();
   });
 
   it('rejects invalid optical properties and thermal geometry instead of clamping', () => {
