@@ -5,6 +5,7 @@ import {
   propagate,
   propagateState,
   sampleOrbitAtEpoch,
+  stateToLla,
   orbitalSummary,
   type Elements,
 } from '../src/orbit';
@@ -98,7 +99,7 @@ describe('epoch-explicit ground-track sampling', () => {
     );
     expect(samples[0].lla).toEqual(
       expect.objectContaining(
-        (awaitlessStateToLla(leoOrbit, epoch)),
+        stateToLla(propagateState(leoOrbit, 0).r, epoch).lla,
       ),
     );
   });
