@@ -60,7 +60,12 @@ Tasks 13â€“17 now have implementation commits and focused CI evidence; Tasks 18â
 - CI run: [46401698348](https://github.com/psytronot/Aryaksha/actions/runs/46401698348). Web typecheck, unit tests, production build and Orekit Maven tests passed. Browser smoke tests are queued; live integration jobs are not run on PR events.
 - Remaining Task 16 acceptance gap: add independently sourced SGP4 reference vectors with source/version, gravity model and explicit tolerances.
 
-## Task 16 implementation evidence
+## Task 17 implementation evidence
+
+- Implementation commits: `431b002f07667e23260d5554c9b068f6907d3f60` (WGS84 target contract and no name lookup), `469effdd933504c25d873a028d651e47547e85b3` (mission UI coordinate fields), and `5e744283063e14c68f4b4c36e9062fd10e3078fc` (coordinate-contract documentation).
+- CI run: [46403023707](https://github.com/psytronot/Aryaksha/actions/runs/46403023707). Web typecheck, unit tests and build passed. Browser E2E was still pending at the time of the checkpoint.
+
+## Immediate next execution sequence
 
 1. Agree and document the supported state/frame/time-scale policy without mislabelling TEME or treating UTC as UT1.
 2. Add an explicit-epoch propagation/ground-track API and migrate callers; preserve compatibility only through a visibly deprecated adapter if required.
