@@ -51,10 +51,10 @@ export function validateStateVector(value: unknown, model?: StateModel): Cartesi
     throw new Error('State vector time scale is missing or unsupported.');
   }
   if (candidate.frame === 'EME2000' && candidate.timeScale !== 'TAI') {
-    throw new Error('EME2000 state vectors in this application contract must use TAI.');
+    throw new Error('Frame/time scale mismatch: EME2000 state vectors in this application contract must use TAI.');
   }
   if ((candidate.frame === 'TEME' || candidate.frame === 'KEPLERIAN_ECI_APPROX') && candidate.timeScale !== 'UTC') {
-    throw new Error(`${candidate.frame} state vectors in this application contract must use UTC.`);
+    throw new Error(`Frame/time scale mismatch: ${candidate.frame} state vectors in this application contract must use UTC.`);
   }
   if (typeof candidate.epoch !== 'string'
     || !(candidate.timeScale === 'UTC' ? isUtcEpoch(candidate.epoch) : isTaiEpoch(candidate.epoch))) {
