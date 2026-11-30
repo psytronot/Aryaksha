@@ -32,6 +32,39 @@ describe('SGP4 sampled propagation diagnostics', () => {
   });
 });
 
+describe('Vallado/CelesTrak SGP4 reference case', () => {
+  it('matches the published object 00005 TEME state at epoch and +360 minutes', () => {
+    // CelesTrak fundamentals-of-astrodynamics/datalib/SGP4-VER.TLE
+    // and software/cpp/TestSGP4/TestSGP4/00005.e (TEME, km, km/s).
+    const tracking = parseTle(
+      'Vallado verification object 00005',
+      '1 00005U 58002B   00179.78495062  .00000023  00000-0  28098-4 0  4753',
+      '2 00005  34.2682 348.7242 1859667 331.7664  19.3264 10.82419157413667',
+    );
+    const epochState = propagateSgp4(tracking, tracking.epoch);
+    const plus360 = propagateSgp4(
+      tracking,
+      new Date(tracking.epoch.getTime() + 360 * 60 * 1000),
+    );
+    const expectedEpoch = {
+      r: [7022.46529266, -1400.08296755, 0.03995155],
+      v: [1.893841015, 6.405893759, 4.534807250],
+    };
+    const expectedPlus360 = {
+      r: [-7154.03120202, -3783.17682504, -3536.19412294],
+      v: [4.741887409, -4.151817765, -2.093935425],
+    };
+    for (const [actual, expected] of [[epochState, expectedEpoch], [plus360, expectedPlus360]] as const) {
+      actual.r.forEach((value, index) => expect(Math.abs(value - expected.r[index])).toBeLessThan(2e-5));
+      actual.v.forEach((value, index) => expect(Math.abs(value - expected.v[index])).toBeLessThan(1e-6));
+      expect(actual.frame).toBe('TEME');
+      expect(actual.timeScale).toBe('UTC');
+    }
+    expect(tracking.catalogNumber).toBe('00005');
+    expect(tracking.checksumStatus).toBe('VALIDATED');
+  });
+});
+
 describe('TLE ingestion provenance and validation', () => {
   const checksum = (line: string) => {
     const sum = [...line.slice(0, 68)].reduce((total, char) => {
