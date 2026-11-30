@@ -207,3 +207,5 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - UI implementation commit: `9f2c1b15692f093e9af9ac187f2ccc26cbb55885`.
 - CI: [46413333635](https://github.com/psytronot/Aryaksha/actions/runs/46413333635) is queued/running; browser E2E acceptance and final workflow result are pending.
 - Task 18 remains PARTIAL / TESTED. The model still uses spherical screening geometry and a latitude-weighted grid; access-window threshold crossings are linearly interpolated, not root-refined. No claim of exact ellipsoidal regional coverage or operational revisit assurance is made.
+
+- Added Playwright acceptance coverage in `tests/e2e/acceptance-workflows.spec.ts`: opens the Regional Coverage workspace, verifies the editable WGS84 polygon and computed result surface, then submits malformed JSON and verifies the error is surfaced. Latest CI run [46413447039](https://github.com/psytronot/Aryaksha/actions/runs/46413447039) is in progress on the E2E test commit; do not claim browser acceptance until its browser job completes.
