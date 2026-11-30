@@ -55,6 +55,22 @@ describe('NASA Earth imagery source and fallback behavior', () => {
 });
 
 describe('Sun direction and Earth-fixed frame coherence', () => {
+  it('preserves vector norm and the polar component under the approximate ECI-to-ECEF rotation', () => {
+    const vectors = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+      [1200, -3400, 5600],
+    ];
+    const date = new Date('2026-01-01T00:00:00.000Z');
+
+    for (const vector of vectors) {
+      const transformed = eciToEcef(vector, date);
+      expect(Math.hypot(...transformed)).toBeCloseTo(Math.hypot(...vector), 10);
+      expect(transformed[2]).toBeCloseTo(vector[2], 12);
+    }
+  });
+
   it('maps the geocentric Sun vector through GMST to the displayed subsolar point', () => {
     const dates = [
       new Date('2026-01-01T00:00:00.000Z'),
