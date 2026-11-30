@@ -5,6 +5,7 @@ import {
   propagate,
   propagateState,
   sampleOrbitAtEpoch,
+  propagateStateAtEpoch,
   stateToLla,
   orbitalSummary,
   type Elements,
@@ -102,6 +103,18 @@ describe('epoch-explicit ground-track sampling', () => {
         stateToLla(propagateState(leoOrbit, 0).r, epoch).lla,
       ),
     );
+  });
+
+  test('attaches the declared frame, units-by-field and epoch to propagated states', () => {
+    const epoch = new Date('2031-04-05T06:07:08.000Z');
+    const state = propagateStateAtEpoch(leoOrbit, 60, epoch);
+    expect(state.stateVector).toMatchObject({
+      frame: 'KEPLERIAN_ECI_APPROX',
+      timeScale: 'UTC',
+      epoch: '2031-04-05T06:08:08.000Z',
+    });
+    expect(state.stateVector.positionKm).toHaveLength(3);
+    expect(state.stateVector.velocityKmS).toHaveLength(3);
   });
 
   test('includes a non-step-aligned analysis-window endpoint', () => {
