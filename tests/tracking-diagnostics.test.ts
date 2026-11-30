@@ -52,6 +52,12 @@ describe('TLE ingestion provenance and validation', () => {
     expect(tracking.sourceIdentity).toContain('25544');
   });
 
+  it('allows source records with omitted checksum columns but labels them unverified', () => {
+    const tracking = parseTle('ISS fixture without checksum', line1.slice(0, 68), line2.slice(0, 68));
+    expect(tracking.checksumStatus).toBe('NOT_PROVIDED');
+    expect(tracking.sourceIdentity).toContain('checksum NOT_PROVIDED');
+  });
+
   it('labels propagated SGP4 states as TEME with UTC state epoch and TLE provenance', () => {
     const tracking = parseTle('ISS fixture', line1, line2);
     const state = propagateSgp4(tracking, new Date('2020-12-09T22:00:00.000Z'));
