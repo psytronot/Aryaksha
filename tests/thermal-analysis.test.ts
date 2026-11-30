@@ -14,7 +14,7 @@ describe('conceptual thermal balance contract', () => {
     const result = thermalAnalysis({ powerW: 10 } as any, spacecraft);
     expect(result.valid).toBe(true);
     const { absorbedW, solarAbsorbedW, albedoAbsorbedW, earthIrAbsorbedW, internalHeatW, sensitivityCForPlus10Percent } = result;
-    if ([absorbedW, solarAbsorbedW, albedoAbsorbedW, earthIrAbsorbedW, internalHeatW].some(value => value === null) || !sensitivityCForPlus10Percent) {
+    if (absorbedW === null || solarAbsorbedW === null || albedoAbsorbedW === null || earthIrAbsorbedW === null || internalHeatW === null || !sensitivityCForPlus10Percent) {
       throw new Error('Thermal balance was not calculated.');
     }
     const total = solarAbsorbedW + albedoAbsorbedW + earthIrAbsorbedW + internalHeatW + result.conductiveHeatW;
