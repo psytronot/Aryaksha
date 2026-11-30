@@ -34,8 +34,9 @@ describe('explicit geodetic point target contract', () => {
     expect(result.accessPredicate).toContain('nadir footprint');
     expect(result.sampleCadenceSeconds).toBe(30);
     expect(result.eventTimeToleranceSeconds).toBe(0.1);
-    if (!result.revisit) throw new Error('Revisit summary was not produced.');
-    expect(result.revisit.analysisWindowSeconds).toBe(48 * 3600);
+    const revisit = result.revisit;
+    if (!revisit) throw new Error('Revisit summary was not produced.');
+    expect(revisit.analysisWindowSeconds).toBe(48 * 3600);
   });
 
   it('rejects missing or out-of-range target coordinates rather than guessing from a name', () => {
