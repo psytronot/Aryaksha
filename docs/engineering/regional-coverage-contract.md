@@ -1,0 +1,28 @@
+# Regional target geometry and coverage contract
+
+**Status:** PARTIAL / TESTED — geometry primitives implemented; mission-level access windows and UI integration remain open.  
+**Coordinate contract:** WGS84 longitude/latitude in decimal degrees, GeoJSON position order `[longitude, latitude]`.  
+**Boundary contract:** closed linear rings; first ring is the exterior, subsequent rings are holes. Exterior and hole boundaries are treated as part of the ring for point-in-ring checks; sampled cell centres on a boundary are therefore included.  
+**Coverage semantics:** instantaneous percentage of sampled polygon area inside the satellite's spherical nadir-footprint central-angle radius. It is not centroid access, full-area access, or cumulative coverage over an orbit.  
+**Area approximation:** deterministic equal-angle cell-centre grid weighted by `cos(latitude)`; the selected angular spacing and sample count are returned with results. Coverage percentages are resolution-dependent and must not be compared across different grid spacings as if exact.  
+**Earth model:** spherical central-angle distance, using the existing Aryaksha spherical Earth convention. WGS84 identifies the geodetic input datum; this implementation does not yet perform ellipsoidal geodesic area integration or high-accuracy topocentric projection.  
+**Safety limits:** grid spacing 0.01–2 degrees and maximum 100,000 samples. Antimeridian-crossing rings are unwrapped before planar topology and sampling operations.
+
+## Validation
+
+- Require a WGS84 GeoJSON Polygon with at least one ring.
+- Require finite `[longitude, latitude]` pairs within [-180, 180] and [-90, 90].
+- Require closed rings and at least three distinct vertices.
+- Reject self-intersecting rings, holes outside the exterior, and holes intersecting or containing one another.
+- Do not geocode a region name or silently replace an area with a centroid.
+
+## Access interpretation
+
+The primitive returns a coverage percentage for one sub-satellite point and one footprint radius. A future mission-level access evaluator must calculate this percentage at each propagation epoch, combine it with the configured minimum-elevation predicate, expose the requested percentage threshold, refine threshold-crossing event times, and report the grid spacing and sampling uncertainty. Until that integration is complete, the function must not be described as a regional revisit or pass predictor.
+
+## Known limitations
+
+- Planar ring topology after longitude unwrapping is a screening implementation, not a full geodesic topology engine; very large or polar-enclosing polygons need a geospatial library with robust spherical/ellipsoidal predicates.
+- Area is approximated by a latitude-weighted regular grid, not exact ellipsoidal polygon area.
+- Footprint is circular and spherical; attitude, off-nadir pointing, terrain, ellipsoid intersection, sensor distortion and Earth-orientation corrections are not modelled.
+- This is an educational preliminary geometry utility, not flight-dynamics validation or operational coverage assurance.
