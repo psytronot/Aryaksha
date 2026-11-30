@@ -153,10 +153,13 @@ export function aggregateMassProperties(components: MassPropertyComponent[]) {
     }
     const [ixx, iyy, izz, ixy, ixz, iyz] = component.inertiaKgM2;
     const tolerance = 1e-10;
+    const determinant = ixx * iyy * izz + 2 * ixy * ixz * iyz
+      - ixx * iyz * iyz - iyy * ixz * ixz - izz * ixy * ixy;
     if (ixx < 0 || iyy < 0 || izz < 0
       || ixx * iyy - ixy * ixy < -tolerance
       || ixx * izz - ixz * ixz < -tolerance
-      || iyy * izz - iyz * iyz < -tolerance) {
+      || iyy * izz - iyz * iyz < -tolerance
+      || determinant < -tolerance) {
       throw new Error(`Component ${component.name} inertia tensor is not positive semidefinite.`);
     }
   }
