@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { missionGeometry, orbitFromAltitude, type Mission, type Payload } from '../src/engineering';
+import { missionGeometry, orbitFromAltitude, refineThresholdCrossing, summarizeRevisit, type Mission, type Payload } from '../src/engineering';
 
 const mission: Mission = {
   name: 'Coordinate fixture',
@@ -44,5 +44,37 @@ describe('explicit geodetic point target contract', () => {
       valid: false,
       error: expect.stringMatching(/latitude/i),
     });
+  });
+});
+
+describe('access-event and finite-window revisit utilities', () => {
+  it('refines a bracketed access threshold crossing to the requested tolerance', () => {
+    const result = refineThresholdCrossing(time => time - 12.345, 0, 20, 0.01);
+    expect(result.converged).toBe(true);
+    expect(result.timeSeconds).toBeCloseTo(12.345, 2);
+    expect(result.iterations).toBeGreaterThan(0);
+  });
+
+  it('rejects a threshold interval that does not bracket a crossing', () => {
+    expect(() => refineThresholdCrossing(time => time + 1, 0, 20, 0.1)).toThrow(/bracket/i);
+  });
+
+  it('measures only observed in-window start-to-start gaps without wraparound', () => {
+    const result = summarizeRevisit([
+      { startSeconds: 10, endSeconds: 20 },
+      { startSeconds: 100, endSeconds: 110 },
+    ], 200);
+    expect(result.revisitStatus).toBe('MEASURED');
+    expect(result.maxObservedGapSeconds).toBe(90);
+    expect(result.revisitDays).toBeCloseTo(90 / 86400, 12);
+    expect(result.observedGapCount).toBe(1);
+  });
+
+  it('does not invent a revisit period from zero or one observed access window', () => {
+    const single = summarizeRevisit([{ startSeconds: 10, endSeconds: 20 }], 200);
+    const none = summarizeRevisit([], 200);
+    expect(single.revisitStatus).toBe('INSUFFICIENT_EVENTS');
+    expect(single.revisitDays).toBe(Infinity);
+    expect(none.revisitStatus).toBe('NO_ACCESS');
   });
 });
