@@ -33,7 +33,11 @@ describe('ADCS preliminary torque estimate boundary', () => {
   });
 
   it('rejects non-physical inertia and settling-time inputs instead of clamping them', () => {
-    expect(() => adcsAnalysis({ ...spacecraft, inertiaX: -1 }, payload, orbitFromAltitude(550, 97.6))).toThrow(/inertia/i);
-    expect(() => adcsAnalysis({ ...spacecraft, settlingTimeS: 0 }, payload, orbitFromAltitude(550, 97.6))).toThrow(/settling/i);
+    const invalidInertia = adcsAnalysis({ ...spacecraft, inertiaX: -1 }, payload, orbitFromAltitude(550, 97.6));
+    const invalidSettling = adcsAnalysis({ ...spacecraft, settlingTimeS: 0 }, payload, orbitFromAltitude(550, 97.6));
+    expect(invalidInertia.valid).toBe(false);
+    expect(invalidInertia.error).toMatch(/inertia/i);
+    expect(invalidSettling.valid).toBe(false);
+    expect(invalidSettling.error).toMatch(/settling/i);
   });
 });
