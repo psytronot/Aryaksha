@@ -56,6 +56,8 @@ describe('rectangular cantilever analytical mechanics', () => {
     });
 
     expect(result.status).toBe('OPTIMAL');
+    expect(result.analysis).not.toBeNull();
+    if (!result.analysis) throw new Error('Expected a feasible analysis result.');
     expect(result.analysis.maximumBendingStressPa).toBeLessThanOrEqual(150e6);
     expect(result.analysis.tipDeflectionM).toBeLessThanOrEqual(0.01);
     expect(result.analysis.heightM).toBeGreaterThan(0.005);
