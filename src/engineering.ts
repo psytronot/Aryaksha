@@ -1,4 +1,5 @@
 import { EARTH_RADIUS, MU, Elements, propagateStateAtEpoch, sampleOrbitAtEpoch, stateToLla } from './orbit';
+import { calculateRegionalCoveragePercent, sampleWgs84PolygonArea, type Wgs84Polygon } from './regionalCoverage';
 
 export type GeodeticPointTarget = { latitudeDeg: number; longitudeDeg: number; datum: 'WGS84' };
 export type GroundStation = { name: string; latitudeDeg: number; longitudeDeg: number; datum: 'WGS84'; elevationMaskDeg: number };
@@ -673,3 +674,123 @@ export function systemVerification(mission:Mission,payload:Payload,spacecraft:Sp
   return{modelVersion:ENGINEERING_MODEL_VERSION,validInputs,inputValidation,geometry,propulsion,power,thermal,comms,adcs,massKg,maneuver,performance:{gsdM,requirementM:payload.resolutionM,pass:gsdPass},checks,passCount:checks.filter(x=>x.pass).length,failCount:checks.filter(x=>!x.pass).length};
 }
 export function formatNumber(value:number,digits=2){return Number.isFinite(value)?value.toFixed(digits):'N/A';}
+
+
+export type RegionalCoverageWindow = {
+  startSeconds: number;
+  endSeconds: number;
+  startCensored: boolean;
+  endCensored: boolean;
+};
+
+/**
+ * Evaluate instantaneous regional area coverage over a finite propagated
+ * timeline. Coverage is the area-weighted sampled fraction simultaneously
+ * inside the spherical nadir footprint and above the minimum elevation mask.
+ */
+export function regionalMissionCoverage(
+  polygon: Wgs84Polygon,
+  orbit: OrbitDesign,
+  payload: Payload,
+  minElevationDeg: number,
+  analysisEpoch: Date,
+  durationSeconds: number,
+  sampleStepSeconds: number,
+  minimumCoveragePercent: number,
+  gridSpacingDeg = 0.1,
+) {
+  if (!Number.isFinite(minElevationDeg) || minElevationDeg < 0 || minElevationDeg >= 90) {
+    throw new Error('Regional coverage elevation mask must be finite and in [0, 90) degrees.');
+  }
+  if (!Number.isFinite(minimumCoveragePercent) || minimumCoveragePercent <= 0 || minimumCoveragePercent > 100) {
+    throw new Error('Minimum regional coverage threshold must be greater than 0 and at most 100 percent.');
+  }
+  if (!Number.isFinite(payload.fovDeg) || payload.fovDeg <= 0 || payload.fovDeg >= 180) {
+    throw new Error('Regional coverage payload field of view must be finite and between 0 and 180 degrees.');
+  }
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    throw new Error('Regional coverage duration must be finite and positive.');
+  }
+  const grid = sampleWgs84PolygonArea(polygon, gridSpacingDeg);
+  const samples = sampleOrbitAtEpoch(orbit, durationSeconds, analysisEpoch, sampleStepSeconds);
+  const timeline = samples.map(sample => {
+    const altitudeKm = Math.hypot(...sample.r) - EARTH_RADIUS;
+    if (!Number.isFinite(altitudeKm) || altitudeKm <= 0) {
+      throw new Error('Regional coverage propagation produced a non-positive altitude.');
+    }
+    const footprintAngle = footprintCentralAngleDeg(altitudeKm, payload.fovDeg);
+    const elevationLimitAngle = horizonCentralAngleDeg(altitudeKm, minElevationDeg);
+    const effectiveFootprintAngle = Math.min(footprintAngle, elevationLimitAngle);
+    const coverage = calculateRegionalCoveragePercent(
+      grid,
+      { latitudeDeg: sample.lla.lat, longitudeDeg: sample.lla.lon },
+      effectiveFootprintAngle,
+    );
+    return {
+      timeSeconds: sample.t,
+      altitudeKm,
+      footprintCentralAngleDeg: footprintAngle,
+      elevationLimitCentralAngleDeg: elevationLimitAngle,
+      coveragePercent: coverage.coveragePercent,
+      coveredSampleCount: coverage.coveredSampleCount,
+      totalSampleCount: coverage.totalSampleCount,
+      meetsThreshold: coverage.coveragePercent >= minimumCoveragePercent,
+    };
+  });
+
+  const accessWindows: RegionalCoverageWindow[] = [];
+  let active = timeline[0].meetsThreshold;
+  let activeStart = 0;
+  let activeStartCensored = active;
+  for (let index = 1; index < timeline.length; index += 1) {
+    const previous = timeline[index - 1], current = timeline[index];
+    if (!previous.meetsThreshold && current.meetsThreshold) {
+      const fraction = (minimumCoveragePercent - previous.coveragePercent)
+        / (current.coveragePercent - previous.coveragePercent);
+      activeStart = previous.timeSeconds
+        + Math.max(0, Math.min(1, fraction)) * (current.timeSeconds - previous.timeSeconds);
+      activeStartCensored = false;
+      active = true;
+    } else if (previous.meetsThreshold && !current.meetsThreshold) {
+      const fraction = (minimumCoveragePercent - previous.coveragePercent)
+        / (current.coveragePercent - previous.coveragePercent);
+      const endSeconds = previous.timeSeconds
+        + Math.max(0, Math.min(1, fraction)) * (current.timeSeconds - previous.timeSeconds);
+      accessWindows.push({
+        startSeconds: activeStart,
+        endSeconds,
+        startCensored: activeStartCensored,
+        endCensored: false,
+      });
+      active = false;
+    }
+  }
+  if (active) {
+    accessWindows.push({
+      startSeconds: activeStart,
+      endSeconds: durationSeconds,
+      startCensored: activeStartCensored,
+      endCensored: true,
+    });
+  }
+
+  const best = timeline.reduce((winner, sample) =>
+    sample.coveragePercent > winner.coveragePercent ? sample : winner, timeline[0]);
+  return {
+    valid: true as const,
+    semantics: 'Instantaneous percentage of sampled polygon area simultaneously inside the spherical nadir footprint and minimum-elevation mask.',
+    minimumCoveragePercent,
+    maximumCoveragePercent: best.coveragePercent,
+    bestCoverageTimeSeconds: best.timeSeconds,
+    accessWindows,
+    accessWindowBoundaryMethod: 'Linear interpolation between adjacent time samples; not a refined orbital event solution.',
+    timeline,
+    gridSpacingDeg: grid.spacingDeg,
+    areaSampleCount: grid.sampleCount,
+    estimatedAreaWeight: grid.estimatedAreaWeight,
+    sampleCadenceSeconds: sampleStepSeconds,
+    analysisDurationSeconds: durationSeconds,
+    epoch: analysisEpoch.toISOString(),
+    fidelity: 'Spherical Earth screening geometry with latitude-weighted regular-grid area approximation; not ellipsoidal geodesic coverage.',
+  };
+}
