@@ -34,8 +34,10 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 - Task 20 is IMPLEMENTED / TESTED: revisit is defined as the maximum observed consecutive start-to-start gap inside the finite analysis interval. Periodic wraparound is removed; zero/one-event cases are not presented as measured revisit; analysis-window length, observed-gap count and first/last boundary censoring are reported.
 - Task 21 remains BLOCKED pending traceable independent benchmark data and tolerances.
 - Task 22 is PARTIAL / TESTED: the fixed 0.002 N·m actuator assumption is removed; rated actuator torque is optional user input and margins are labelled unverified. The manoeuvre-torque estimate has explicit units, input validation and exclusions. Hardware-specific actuator/disturbance validation remains OPEN.
-- Tasks 23–25 remain OPEN or input-dependent as defined in the proposed register; no mission-specific EPS, thermal or communications validation is claimed.
-- Task 26 is PARTIAL / TESTED: a strict nadir pinhole GSD function now validates units and inputs; off-nadir, terrain, distortion, MTF, smear and delivered-resolution effects remain out of scope.
+- Task 23 is PARTIAL / TESTED: transmitter duty cycle is an explicit input, the 0.72 solar-array performance factor is named and disclosed, the circular/zero-beta eclipse and average-load assumptions are reported, and negative remaining battery energy is preserved as an unmet eclipse-energy result rather than clamped. Mission-specific hardware and time-stepped battery validation remain OPEN.
+- Task 24 is PARTIAL / TESTED: radiative and internal heat terms are itemised, conductive heat is explicitly not modelled, optical/area inputs are validated, scenario assumptions and +10% sensitivity deltas are reported. Independent thermal reference cases and geometry-resolved analysis remain OPEN.
+- Task 25 remains OPEN pending explicit ground-station coordinates, elevation masks, sourced RF inputs and independent link-budget validation.
+- Task 26 is PARTIAL / TESTED: a strict nadir pinhole GSD function validates inputs and explicit SI conversions; off-nadir, terrain, distortion, MTF, smear and delivered-resolution effects remain out of scope.
 - Task 27 remains OPEN; a complete engineering input/provenance audit and regression evidence are not yet recorded.
 
 ## Task 13 implementation evidence
@@ -90,6 +92,26 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 - Added synthetic 500 km / 500 mm / 5 µm reference test (5 m/pixel) and invalid-input tests; documented the nadir-only model and omitted effects in `docs/engineering/nadir-gsd-contract.md`.
 - Latest CI is pending for this change at the time of this checkpoint.
 
+
+## Task 23 implementation evidence
+
+- Added explicit transmitter duty-cycle input and UI field; separated it from payload duty cycle.
+- Named and exposed the conceptual 0.72 solar-array performance factor and circular-orbit/zero-beta eclipse assumption.
+- Removed silent clamps from battery-energy accounting; negative remaining eclipse energy is reported as unmet demand and fails the scenario.
+- Added invalid-input, assumption-provenance and unmet-eclipse-energy tests; documented the simplified model in `docs/engineering/eps-energy-balance-contract.md`.
+
+## Task 24 implementation evidence
+
+- Thermal calculation now validates area, absorptivity, emissivity, hot/cold factors and internal heat instead of silently clamping them.
+- Reports solar, albedo, Earth-IR, internal and zero conductive heat terms separately; labels conductive paths as unmodelled.
+- Adds named view-factor/radiating-area/scenario assumptions and finite-difference +10% sensitivity deltas for area, absorptivity and emissivity.
+- Added energy-balance and invalid-input tests; documented limitations in `docs/engineering/conceptual-thermal-model-contract.md`.
+
+## Task 26 implementation evidence
+
+- Added validated `nadirGroundSampleDistanceM` and routed system verification through it.
+- Added the 5 m/pixel synthetic check and invalid altitude/focal-length/pixel-pitch tests; documented excluded off-nadir/terrain/optical effects.
+
 ## Immediate next execution sequence
 
 1. Add traceable Vallado-compatible SGP4 reference vectors and gravity-constant/tolerance provenance.
@@ -98,7 +120,7 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 4. Complete tangent/grazing-event handling and independent point-access reference cases for Task 19.
 5. Add broader independent revisit benchmark scenarios for Task 20.
 6. Complete the independent access/revisit benchmark suite for Task 21.
-7. Implement and validate scenario-based EPS energy balance, conceptual thermal assumptions and explicit ground-station/RF link-budget inputs (Tasks 23–25).
+7. Complete mission-specific EPS and thermal reference validation, then implement explicit ground-station/RF link-budget inputs (Tasks 23–25).
 8. Complete the engineering input/provenance audit in Task 27.
 
 ## Current status ledger
@@ -115,9 +137,9 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 | 20 | IMPLEMENTED / TESTED | Independent revisit benchmark and broader boundary scenarios |
 | 21 | BLOCKED | Independent reference dataset and tolerances |
 | 22 | PARTIAL / TESTED | Manufacturer actuator ratings and disturbance/environmental data |
-| 23 | OPEN | Mission and hardware profile |
-| 24 | OPEN | Geometry, attitude, material properties and reference case |
-| 25 | OPEN | Station coordinates, elevation masks and RF parameters |
+| 23 | PARTIAL / TESTED | Mission-specific power timeline, cell/panel/battery datasheets and degradation |
+| 24 | PARTIAL / TESTED | Independent thermal reference case and geometry-resolved model |
+| 25 | OPEN | Explicit station coordinates, elevation masks, RF parameters and reference cases |
 | 26 | PARTIAL / TESTED | Attitude/terrain contracts and independent off-nadir reference cases |
 | 27 | OPEN | Domain-specific valid ranges and complete input audit |
 
