@@ -1,3 +1,4 @@
+import { validateStateVector } from './stateContract';
 import * as satellite from 'satellite.js';
 
 export type Tracking = {
@@ -75,12 +76,23 @@ export function propagateSgp4(t: Tracking, date: Date) {
     throw new Error(`SGP4 propagation failed (code ${t.satrec.error ?? 'unknown'}).`);
   }
   const geo = s.eciToGeodetic(result.position, s.gstime(date));
+  const r = [result.position.x, result.position.y, result.position.z];
+  const v = [result.velocity.x, result.velocity.y, result.velocity.z];
+  const stateVector = validateStateVector({
+    positionKm: r,
+    velocityKmS: v,
+    frame: 'TEME',
+    timeScale: 'UTC',
+    epoch: date.toISOString(),
+  }, 'sgp4');
   return {
-    r: [result.position.x, result.position.y, result.position.z],
-    v: [result.velocity.x, result.velocity.y, result.velocity.z],
+    r,
+    v,
     frame: 'TEME' as const,
+    timeScale: 'UTC' as const,
     positionUnit: 'km' as const,
     velocityUnit: 'km/s' as const,
+    stateVector,
     catalogNumber: t.catalogNumber,
     tleEpoch: t.epoch.toISOString(),
     sourceIdentity: t.sourceIdentity,
