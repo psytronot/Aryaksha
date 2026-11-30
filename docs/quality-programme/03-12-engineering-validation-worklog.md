@@ -1,0 +1,128 @@
+# Tasks 03–12 — Engineering validation work log
+
+**Programme:** Aryaksha 45-task quality programme  
+**Branch:** `work/aryaksha-quality-programme-2026`  
+**Inspection date:** 2026-11-30  
+**Baseline:** branch tree at commit `9ac2c926e572e78e944701304882d2049c69f0e7`  
+**Overall disposition:** PARTIAL — one code-level test expansion committed; remaining tasks are evidence-gated findings and implementation requirements, not falsely marked complete.
+
+This record distinguishes implemented evidence from audit findings and work that cannot be responsibly closed without additional model contracts, reference data or engineering requirements.
+
+## Task 03 — Independent numerical reference cases
+
+**Status: PARTIAL — analytical invariant tests added; external reference-vector comparison and CI execution pending.**
+
+Committed change: `tests/orbit-propagation.test.ts` now adds:
+- A circular 7,000 km orbit case checking radius, circular speed, period, specific orbital energy, and specific angular momentum against independently evaluated closed-form equations.
+- A two-body conservation case checking specific orbital energy and angular momentum at the initial state and after 1,800 seconds.
+
+Reference equations (km, s, km³/s²):
+- (v_c = \sqrt{\mu/a})
+- (T = 2\pi\sqrt{a^3/\mu})
+- (\epsilon = -\mu/(2a))
+- (h = \sqrt{\mu a}) for a circular orbit.
+
+The test uses the application's declared `MU = 398600.4418 km³/s²`. This is a formula-derived regression baseline, not an external ephemeris or independently certified truth dataset. A Vallado/Orekit cross-engine vector and tolerance study remain open. The commit did not produce a workflow run; CI execution is therefore NOT VERIFIED.
+
+## Task 04 — Orbital element conversions and state-vector transformations
+
+**Status: OPEN — source reviewed; test and interface work required.**
+
+The classical implementation converts six Keplerian elements to Cartesian state through a perifocal rotation matrix. It does not provide a state-to-elements inverse in the inspected module. The element record has no frame, epoch, angle-unit or gravitational-parameter metadata. The ECI-to-ECEF function is a GMST-style z-axis rotation evaluated from a JavaScript UTC Date; it does not consume UT1 or Earth-orientation parameters.
+
+Required work:
+1. Define an explicit supported inertial-frame convention for the classical state.
+2. Add state-to-elements round-trip tests with singularity handling (circular/equatorial cases need documented conventions).
+3. Add rotation orthogonality, determinant and vector-norm preservation tests.
+4. Label the Earth-fixed result as approximate and state its time-scale assumptions; do not call it high-accuracy ITRF.
+
+No production transformation behavior was changed in this task batch.
+
+## Task 05 — Orekit two-body propagation
+
+**Status: PARTIAL — existing service tests pass in a prior PR workflow; matched cross-engine reference not established.**
+
+The Orekit controller constructs a Keplerian initial orbit in EME2000 at J2000, uses WGS-84 Earth μ, and propagates numerically with Dormand–Prince 8(5,3) plus Newtonian central attraction only. Its response labels TAI and EME2000 and discloses the two-body force model. Existing tests check a 550 km orbit's metrics, finite state, epoch progression and validation bounds.
+
+The browser/API request shape supplies altitude, inclination and eccentricity, but not a full arbitrary initial Cartesian state or complete six-element set. The classical module and Orekit therefore do not yet share an identical state/epoch/frame input contract. A same-initial-state, same-epoch, same-μ differential comparison with explicit tolerances remains required. Live Orekit integration was skipped in the previously inspected PR workflow; no live-service claim is made here.
+
+## Task 06 — J2 perturbation validation
+
+**Status: NOT IMPLEMENTED ON THIS BRANCH BASELINE / BLOCKED.**
+
+The inspected Orekit controller configures only `NewtonianAttraction`; no J2 force model is added in this branch's service implementation. A J2 option described in an open PR is not treated as a capability of this isolated quality branch unless its code is actually present here.
+
+Required before closure:
+- Specify Earth gravity field and reference radius/μ/J2 source.
+- Define frame, epoch and osculating/mean element semantics.
+- Validate secular RAAN and argument-of-periapsis rates against an independent analytical reference within a stated domain.
+- Test zero-J2 convergence to two-body behavior and inclination/eccentricity boundary cases.
+
+Do not expose a J2 selector as validated until these conditions pass.
+
+## Task 07 — Drag, SRP and third-body model boundaries
+
+**Status: PARTIAL — current absence and fidelity boundary documented; no optional force model added.**
+
+The Orekit service explicitly discloses that atmospheric drag, solar radiation pressure and third-body forces are not configured. The current model should remain identified as numerical two-body propagation, not high-fidelity perturbed propagation.
+
+Future models need explicit environmental data dependencies, spacecraft properties, force-model assumptions, frame/time requirements, uncertainty and test vectors. No placeholder force terms or unsupported accuracy claims should be introduced.
+
+## Task 08 — TLE ingestion, SGP4 propagation and freshness
+
+**Status: PARTIAL — source implementation reviewed; diagnostics and reference validation remain open.**
+
+`src/tracking.ts` parses TLEs with `satellite.js`, derives the epoch from the parsed Julian date, propagates position/velocity and computes geodetic coordinates using `gstime`. Important limitations:
+- Returned Cartesian arrays do not carry explicit TEME frame and km/km·s⁻¹ metadata.
+- `sampleSgp4` catches and discards per-sample exceptions; consumers cannot see skipped sample count or causes.
+- No freshness threshold is enforced in this module.
+- TLE mean elements must not be treated as generic osculating Keplerian elements.
+
+Required work: preserve source/epoch/age, identify TEME explicitly, report propagation errors and partial results, validate checksums/line pairing, and compare against published SGP4 reference vectors. No unsupported TLE freshness or accuracy guarantee is made.
+
+## Task 09 — Rocket staging mass closure and delta-v
+
+**Status: NOT IMPLEMENTED / BLOCKED BY MISSING STAGING MODEL.**
+
+The inspected `src/engineering.ts` propulsion function implements a single ideal rocket-equation estimate from dry mass, payload mass, propellant mass and one effective Isp. It does not represent multiple stages, stage dry/propellant separation, residual propellant, jettison sequence, payload fairing or per-stage mass closure.
+
+Required data model: ordered stages, each with inert/dry mass, usable propellant, residuals, Isp (and thrust where burn duration is modeled), plus payload and non-propellant mass. Closure must prove mass continuity at every staging event and report stage-by-stage mass ratios and delta-v. No fabricated stage results are provided.
+
+## Task 10 — Staging optimisation convergence and infeasibility
+
+**Status: NOT IMPLEMENTED / BLOCKED BY TASK 09.**
+
+No staging optimiser or convergence/infeasibility contract was found in the inspected application source tree. Optimisation must not be built on an undefined staging model. Once Task 09 is implemented, define decision variables, bounds, objective, constraints, solver termination states, tolerances, reproducibility and clear infeasibility diagnostics. Distinguish infeasible inputs from numerical non-convergence.
+
+## Task 11 — Spacecraft mass properties, centre of mass and inertia
+
+**Status: NOT IMPLEMENTED / BLOCKED BY GEOMETRY AND COMPONENT DATA CONTRACT.**
+
+The inspected spacecraft input interface contains scalar `inertiaX/Y/Z` fields consumed by a simplified ADCS torque estimate. No component-level mass-property aggregation, centre-of-mass calculation, products of inertia, coordinate transform or parallel-axis calculation was found in the reviewed source.
+
+Required model: component mass, location, orientation and local inertia tensor; declared reference datum and body axes; mass-weighted centre of mass; tensor rotation and parallel-axis theorem; positive-semidefinite/physical validity checks. Diagonal-only inertia inputs must be labelled as assumptions, not a full inertia tensor.
+
+## Task 12 — Structural analysis equations, materials and failure criteria
+
+**Status: NOT IMPLEMENTED / BLOCKED BY REQUIREMENTS AND MATERIAL-DATA PROVENANCE.**
+
+No structural solver, stress/strain field, material allowables database or failure-criterion implementation was identified in the reviewed application source tree. This is not a basis for claiming structural-analysis capability.
+
+Before implementation, define load cases, boundary conditions, geometry idealisation, material properties and provenance, temperature/environment, safety factors, failure modes (e.g. yield, ultimate, buckling, fatigue where applicable), units and verification benchmarks. Any initial calculator must be explicitly scoped as a hand-calculation aid and must not imply FEM or certification.
+
+## Cross-task release evidence and blockers
+
+| Task | Disposition | Evidence / next gate |
+|---|---|---|
+| 03 | PARTIAL | Added analytical invariant tests; workflow run and external vector still pending |
+| 04 | OPEN | Frame/epoch contract and round-trip/rotation tests |
+| 05 | PARTIAL | Existing Orekit tests; matched cross-engine state comparison and live integration |
+| 06 | BLOCKED | J2 force model and authoritative reference cases absent on this branch |
+| 07 | PARTIAL | Two-body boundary disclosed; optional force models not implemented |
+| 08 | PARTIAL | SGP4 exists; frame metadata, freshness and error diagnostics missing |
+| 09 | BLOCKED | Multi-stage mass model absent |
+| 10 | BLOCKED | Depends on Task 09 |
+| 11 | BLOCKED | Component geometry/mass-property model absent |
+| 12 | BLOCKED | Structural requirements, materials and benchmark cases absent |
+
+**Safety and fidelity rule:** a blocked or partial task is not a pass. Do not use these modules for flight certification, detailed design release or safety-critical engineering decisions. The appropriate next implementation sequence is 04 → 05 → 06/08 → 09 → 10 → 11 → 12, with Task 07's model boundaries maintained throughout.
