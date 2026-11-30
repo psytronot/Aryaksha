@@ -127,6 +127,14 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 - System verification now returns `ENGINEERING_MODEL_VERSION`, `inputValidation` and the combined validity state. Added tests for zero-valued valid inputs and multiple field-level failures. Typecheck and unit tests passed in CI run [46406346560](https://github.com/psytronot/Aryaksha/actions/runs/46406346560); production build was still running at the time of this note.
 - Remaining work: audit every independent model for silent clamping, implicit defaults and missing source/version provenance; not all outputs yet carry full provenance metadata.
 
+
+## Task 21 implementation evidence
+
+- Added an independent Orekit `ElevationDetector` reference case based on the Apache-2.0 Orekit `ElevationDetectorTest.testIssue110` scenario: 7000 km circular orbit, 81.818° inclination, 35° N / 149.8° E station, 5° mask, J2000 epoch; Orekit rise/set at 478.945 s / 665.721 s.
+- Aryaksha compares its rise/set times within 10 s, explicitly documenting the spherical-Earth and GMST-only approximation boundary in `docs/engineering/orekit-pass-reference-case.md`.
+- Added a high-latitude no-contact edge test. This is a synthetic boundary test, not an independent external truth case.
+- Additional independent orbit regimes and revisit benchmarks remain necessary; Task 21 is not CLOSED.
+
 ## Immediate next execution sequence
 
 1. Add traceable Vallado-compatible SGP4 reference vectors and gravity-constant/tolerance provenance.
@@ -134,7 +142,7 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 3. Define polygon/area coverage semantics and select a validated geometry implementation before unblocking Task 18.
 4. Complete tangent/grazing-event handling and independent point-access reference cases for Task 19.
 5. Add broader independent revisit benchmark scenarios for Task 20.
-6. Complete the independent access/revisit benchmark suite for Task 21.
+6. Expand Task 21 beyond its single Orekit nominal pass and synthetic high-latitude edge case; add independent revisit reference cases.
 7. Complete mission-specific EPS and thermal reference validation, then implement explicit ground-station/RF link-budget inputs (Tasks 23–25).
 8. Finish the per-model clamp/default audit and add source provenance to every engineering result (Task 27).
 
@@ -150,7 +158,7 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 | 18 | BLOCKED | Coverage semantics and geometry implementation decision |
 | 19 | PARTIAL / TESTED | Tangent-event handling and independent reference passes |
 | 20 | IMPLEMENTED / TESTED | Independent revisit benchmark and broader boundary scenarios |
-| 21 | BLOCKED | Independent reference dataset and tolerances |
+| 21 | PARTIAL / TESTED | Additional independent orbital regimes and revisit reference data |
 | 22 | PARTIAL / TESTED | Manufacturer actuator ratings and disturbance/environmental data |
 | 23 | PARTIAL / TESTED | Mission-specific power timeline, cell/panel/battery datasheets and degradation |
 | 24 | PARTIAL / TESTED | Independent thermal reference case and geometry-resolved model |
