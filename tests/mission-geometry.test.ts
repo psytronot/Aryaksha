@@ -74,6 +74,16 @@ describe('access-event and finite-window revisit utilities', () => {
     expect(result.observedGapCount).toBe(1);
   });
 
+  it('reports first and last access windows as boundary-censored', () => {
+    const result = summarizeRevisit([
+      { startSeconds: 0, endSeconds: 20, startCensored: true, endCensored: false },
+      { startSeconds: 100, endSeconds: 200, startCensored: false, endCensored: true },
+    ], 200);
+    expect(result.firstBoundaryCensored).toBe(true);
+    expect(result.lastBoundaryCensored).toBe(true);
+    expect(result.observedGapCount).toBe(1);
+  });
+
   it('does not invent a revisit period from zero or one observed access window', () => {
     const single = summarizeRevisit([{ startSeconds: 10, endSeconds: 20, startCensored: false, endCensored: false }], 200);
     const none = summarizeRevisit([], 200);
