@@ -9,7 +9,7 @@ import AryakshaMark from './AryakshaMark';
 const ScientificCalculator = lazy(() => import('./ScientificCalculator'));
 const SatelliteTrackingView = lazy(() => import('./SatelliteTrackingView'));
 const MissionAnalysisView = lazy(() => import('./MissionAnalysisView'));
-import { EARTH_RADIUS, orbitalSummary, propagateState, sampleOrbit, stateToLla } from './orbit';
+import { EARTH_RADIUS, orbitalSummary, propagateState, sampleOrbitAtEpoch, SIMULATION_EPOCH, stateToLla } from './orbit';
 import { getGlossaryEntries, getGlossaryEntry, GlossaryEntry } from './glossary';
 import { generateContinuousGroundTrack, SubPoint } from './tracking';
 import { computeDayNightBoundary, solarSubpoint } from './daynight';
@@ -18,6 +18,8 @@ import {
   propulsionAnalysis, maneuverDeltaV, adcsAnalysis, powerAnalysis, thermalAnalysis,
   communicationsAnalysis, systemVerification, formatNumber
 } from './engineering';
+
+const ANALYSIS_EPOCH = new Date(SIMULATION_EPOCH);
 
 const missionDefaults: Mission = {
   name: 'AgriWatch-01', type: 'Earth Observation', target: 'India',
@@ -70,14 +72,15 @@ function App() {
 
   const summary = useMemo(() => orbitalSummary(orbit), [orbit]);
   const duration = Math.max(3600, summary.period * 2);
-  const model = useMemo(() => sampleOrbit(orbit, duration, 20), [orbit, duration]);
+  const model = useMemo(() => sampleOrbitAtEpoch(orbit, duration, ANALYSIS_EPOCH, 20), [orbit, duration]);
   const currentState = useMemo(() => {
     const s = propagateState(orbit, Math.min(seconds, duration));
-    const lla = stateToLla(s.r, new Date(Date.parse('2026-01-01T00:00:00.000Z') + Math.min(seconds, duration) * 1000));
-    return { ...s, ...lla, time: new Date(Date.parse('2026-01-01T00:00:00.000Z') + Math.min(seconds, duration) * 1000).toISOString() };
+    const epoch = new Date(ANALYSIS_EPOCH.getTime() + Math.min(seconds, duration) * 1000);
+    const lla = stateToLla(s.r, epoch);
+    return { ...s, ...lla, time: epoch.toISOString() };
   }, [orbit, seconds, duration]);
-  const geometry = useMemo(() => missionGeometry(mission, payload, orbit), [mission, payload, orbit]);
-  const verification = useMemo(() => systemVerification(mission, payload, spacecraft, orbit), [mission, payload, spacecraft, orbit]);
+  const geometry = useMemo(() => missionGeometry(mission, payload, orbit, ANALYSIS_EPOCH), [mission, payload, orbit]);
+  const verification = useMemo(() => systemVerification(mission, payload, spacecraft, orbit, ANALYSIS_EPOCH), [mission, payload, spacecraft, orbit]);
   const propulsion = useMemo(() => propulsionAnalysis(spacecraft, payload.massKg), [spacecraft, payload.massKg]);
   const power = useMemo(() => powerAnalysis(mission, payload, spacecraft, orbit), [mission, payload, spacecraft, orbit]);
   const thermal = useMemo(() => thermalAnalysis(payload, spacecraft), [payload, spacecraft]);
