@@ -1,4 +1,4 @@
-import { EARTH_RADIUS, MU, Elements, sampleOrbitAtEpoch } from './orbit';
+import { EARTH_RADIUS, MU, Elements, propagateStateAtEpoch, sampleOrbitAtEpoch, stateToLla } from './orbit';
 
 export type GeodeticPointTarget = { latitudeDeg: number; longitudeDeg: number; datum: 'WGS84' };
 export type Mission={name:string;type:string;target:string;targetPoint:GeodeticPointTarget;revisitDays:number;lifetimeYears:number;minElevationDeg:number;maxMassKg:number;launchSite:string};
@@ -26,6 +26,87 @@ export function horizonCentralAngleDeg(altitudeKm:number,elevationDeg:number):nu
 function haversineDeg(lat1:number,lon1:number,lat2:number,lon2:number){const p1=lat1*Math.PI/180,p2=lat2*Math.PI/180,dp=(lat2-lat1)*Math.PI/180,dl=(lon2-lon1)*Math.PI/180,a=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*Math.atan2(Math.sqrt(a),Math.sqrt(Math.max(0,1-a)))*180/Math.PI;}
 function elevationFromCentralAngle(centralAngleDeg:number,altitudeKm:number){const psi=centralAngleDeg*Math.PI/180,r=EARTH_RADIUS+altitudeKm;return Math.atan2(r*Math.cos(psi)-EARTH_RADIUS,r*Math.sin(psi))*180/Math.PI;}
 
+export type AccessWindow = {
+  startSeconds: number;
+  endSeconds: number;
+  startCensored: boolean;
+  endCensored: boolean;
+};
+
+export function refineThresholdCrossing(
+  evaluate: (timeSeconds: number) => number,
+  lowerSeconds: number,
+  upperSeconds: number,
+  toleranceSeconds = 0.1,
+) {
+  if (![lowerSeconds, upperSeconds, toleranceSeconds].every(Number.isFinite)
+    || lowerSeconds >= upperSeconds || toleranceSeconds <= 0) {
+    throw new Error('Event refinement requires an ordered finite interval and positive tolerance.');
+  }
+  let lower = lowerSeconds;
+  let upper = upperSeconds;
+  let lowerValue = evaluate(lower);
+  let upperValue = evaluate(upper);
+  if (!Number.isFinite(lowerValue) || !Number.isFinite(upperValue)) {
+    throw new Error('Event refinement predicate must return finite values.');
+  }
+  if (lowerValue === 0) return { timeSeconds: lower, iterations: 0, converged: true };
+  if (upperValue === 0) return { timeSeconds: upper, iterations: 0, converged: true };
+  if (Math.sign(lowerValue) === Math.sign(upperValue)) {
+    throw new Error('Event refinement interval does not bracket a threshold crossing.');
+  }
+
+  for (let iteration = 1; iteration <= 80; iteration += 1) {
+    const midpoint = (lower + upper) / 2;
+    const midpointValue = evaluate(midpoint);
+    if (!Number.isFinite(midpointValue)) {
+      throw new Error('Event refinement predicate returned a non-finite value.');
+    }
+    if (midpointValue === 0 || upper - lower <= toleranceSeconds) {
+      return { timeSeconds: midpoint, iterations: iteration, converged: true };
+    }
+    if (Math.sign(midpointValue) === Math.sign(lowerValue)) {
+      lower = midpoint;
+      lowerValue = midpointValue;
+    } else {
+      upper = midpoint;
+      upperValue = midpointValue;
+    }
+  }
+  return { timeSeconds: (lower + upper) / 2, iterations: 80, converged: upper - lower <= toleranceSeconds };
+}
+
+export function summarizeRevisit(windows: AccessWindow[], analysisWindowSeconds: number) {
+  if (!Number.isFinite(analysisWindowSeconds) || analysisWindowSeconds <= 0) {
+    throw new Error('Revisit analysis window must be finite and positive.');
+  }
+  for (const [index, window] of windows.entries()) {
+    if (![window.startSeconds, window.endSeconds].every(Number.isFinite)
+      || window.startSeconds < 0
+      || window.endSeconds < window.startSeconds
+      || window.endSeconds > analysisWindowSeconds) {
+      throw new Error(`Access window ${index + 1} is outside the finite analysis interval.`);
+    }
+    if (index > 0 && window.startSeconds < windows[index - 1].startSeconds) {
+      throw new Error('Access windows must be ordered by start time.');
+    }
+  }
+
+  const gaps = windows.slice(1).map((window, index) => window.startSeconds - windows[index].startSeconds);
+  const maxObservedGapSeconds = gaps.length ? Math.max(...gaps) : Infinity;
+  const revisitStatus: 'MEASURED' | 'INSUFFICIENT_EVENTS' | 'NO_ACCESS' =
+    windows.length === 0 ? 'NO_ACCESS' : windows.length === 1 ? 'INSUFFICIENT_EVENTS' : 'MEASURED';
+  return {
+    revisitStatus,
+    revisitDays: revisitStatus === 'MEASURED' ? maxObservedGapSeconds / 86400 : Infinity,
+    maxObservedGapSeconds,
+    observedGapCount: gaps.length,
+    firstBoundaryCensored: windows.length > 0 && windows[0].startCensored,
+    lastBoundaryCensored: windows.length > 0 && windows[windows.length - 1].endCensored,
+    analysisWindowSeconds,
+  };
+}
+
 
 export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesign,analysisEpoch:Date){
   const point = mission.targetPoint;
@@ -40,19 +121,53 @@ export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesig
     return {target:null,footprintDeg:0,footprintRadiusKm:0,horizonDeg:0,accessCount:0,accessFraction:0,accessSeconds:0,revisitDays:Infinity,passesWithinRequirement:false,valid:false,error:'Target longitude must be between -180 and 180 degrees.'};
   }
   const target = { lat: point.latitudeDeg, lon: point.longitudeDeg, datum: point.datum };
-  const footprintDeg=footprintCentralAngleDeg(orbit.altitudeKm,payload.fovDeg), horizonDeg=horizonCentralAngleDeg(orbit.altitudeKm,mission.minElevationDeg), duration=48*3600, step=30, samples=sampleOrbitAtEpoch(orbit,duration,analysisEpoch,step), starts:number[]=[];
-  let inAccess=false,accessStart=0,accessSeconds=0;
-  for(const sample of samples){
-    const angle=haversineDeg(sample.lla.lat,sample.lla.lon,target.lat,target.lon),elevation=elevationFromCentralAngle(angle,orbit.altitudeKm),visible=angle<=footprintDeg&&elevation>=mission.minElevationDeg;
-    if(visible&&!inAccess){starts.push(sample.t);accessStart=sample.t;inAccess=true;}
-    if(!visible&&inAccess){accessSeconds+=Math.max(0,sample.t-accessStart);inAccess=false;}
+  const footprintDeg=footprintCentralAngleDeg(orbit.altitudeKm,payload.fovDeg), horizonDeg=horizonCentralAngleDeg(orbit.altitudeKm,mission.minElevationDeg), duration=48*3600, step=30, eventToleranceSeconds=0.1;
+  const samples=sampleOrbitAtEpoch(orbit,duration,analysisEpoch,step);
+  const accessMarginAt = (timeSeconds:number) => {
+    const state=propagateStateAtEpoch(orbit,timeSeconds,analysisEpoch);
+    const sampleEpoch=new Date(state.stateVector.epoch);
+    const lla=stateToLla(state.r,sampleEpoch).lla;
+    const angle=haversineDeg(lla.lat,lla.lon,target.lat,target.lon);
+    const elevation=elevationFromCentralAngle(angle,orbit.altitudeKm);
+    return Math.min(footprintDeg-angle,elevation-mission.minElevationDeg);
+  };
+  const margins=samples.map(sample=>{
+    const angle=haversineDeg(sample.lla.lat,sample.lla.lon,target.lat,target.lon);
+    const elevation=elevationFromCentralAngle(angle,orbit.altitudeKm);
+    return {timeSeconds:sample.t,margin:Math.min(footprintDeg-angle,elevation-mission.minElevationDeg)};
+  });
+  const accessWindows:AccessWindow[]=[];
+  let active=margins[0]?.margin>=0;
+  let activeStart=active?0:0;
+  let activeStartCensored=Boolean(active);
+  for(let index=1;index<margins.length;index+=1){
+    const previous=margins[index-1],current=margins[index];
+    const wasVisible=previous.margin>=0,isVisible=current.margin>=0;
+    if(!wasVisible&&isVisible){
+      const event=refineThresholdCrossing(accessMarginAt,previous.timeSeconds,current.timeSeconds,eventToleranceSeconds);
+      activeStart=event.timeSeconds;
+      activeStartCensored=false;
+      active=true;
+    }else if(wasVisible&&!isVisible){
+      const event=refineThresholdCrossing(accessMarginAt,previous.timeSeconds,current.timeSeconds,eventToleranceSeconds);
+      accessWindows.push({startSeconds:activeStart,endSeconds:event.timeSeconds,startCensored:activeStartCensored,endCensored:false});
+      active=false;
+    }
   }
-  if(inAccess)accessSeconds+=Math.max(0,duration-accessStart);
-  let maxGap=Infinity; let revisitStatus:'MEASURED'|'HORIZON_BOUND'|'NO_ACCESS'='NO_ACCESS';
-  if(starts.length>=2){const gaps:number[]=[];for(let i=1;i<starts.length;i++)gaps.push(starts[i]-starts[i-1]);gaps.push(duration-starts[starts.length-1]+starts[0]);maxGap=Math.max(...gaps);revisitStatus='MEASURED';}
-  else if(starts.length===1){maxGap=duration;revisitStatus='HORIZON_BOUND';}
-  const revisitDays=Number.isFinite(maxGap)?maxGap/86400:Infinity;
-  return{target,footprintDeg,footprintRadiusKm:EARTH_RADIUS*footprintDeg*Math.PI/180,horizonDeg,accessCount:starts.length,accessFraction:duration>0?accessSeconds/duration:0,accessSeconds,revisitDays,revisitStatus,passesWithinRequirement:Number.isFinite(revisitDays)&&revisitDays<=mission.revisitDays,valid:true};
+  if(active){
+    accessWindows.push({startSeconds:activeStart,endSeconds:duration,startCensored:activeStartCensored,endCensored:true});
+  }
+  const accessSeconds=accessWindows.reduce((sum,window)=>sum+Math.max(0,window.endSeconds-window.startSeconds),0);
+  const revisit=summarizeRevisit(accessWindows,duration);
+  const accessCount=accessWindows.length;
+  return{
+    target,footprintDeg,footprintRadiusKm:EARTH_RADIUS*footprintDeg*Math.PI/180,horizonDeg,
+    accessCount,accessWindows,accessFraction:duration>0?accessSeconds/duration:0,accessSeconds,
+    revisitDays:revisit.revisitDays,revisitStatus:revisit.revisitStatus,revisit,
+    accessPredicate:'Point target is inside the nadir footprint and meets the minimum elevation angle.',
+    sampleCadenceSeconds:step,eventTimeToleranceSeconds:eventToleranceSeconds,
+    passesWithinRequirement:revisit.revisitStatus==='MEASURED'&&revisit.revisitDays<=mission.revisitDays,valid:true
+  };
 }
 
 export type LaunchVehicleStage = {
