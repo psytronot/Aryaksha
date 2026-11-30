@@ -33,7 +33,7 @@ const payloadDefaults: Payload = {
 const spacecraftDefaults: Spacecraft = {
   busWidthM: 0.1, busHeightM: 0.2, busDepthM: 0.1,
   dryMassKg: 8, panelAreaM2: 0.6, solarEfficiency: 0.25, batteryWh: 80, basePowerW: 12,
-  txPowerW: 5, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5,
+  txPowerW: 5, transmitterDutyCyclePct: 10, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5,
   downlinkMbps: 1, dataStorageGb: 8, thrustN: 0.5, ispS: 220, propellantKg: 2,
   inertiaX: 0.08, inertiaY: 0.09, inertiaZ: 0.1, pointingAccuracyDeg: 0.2,
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
@@ -148,8 +148,8 @@ function App() {
       `Computed footprint radius: ${formatNumber(geometry.footprintRadiusKm, 1)} km`,
       `Estimated 48 h revisit: ${formatNumber(geometry.revisitDays, 2)} days`, '',
       'POWER',
-      `Generation: ${formatNumber(power.generationW, 1)} W`, `Average load: ${formatNumber(power.averageLoadW, 1)} W`,
-      `Eclipse: ${formatNumber(power.eclipseMin, 1)} min`, `Power margin: ${formatNumber(power.marginW, 1)} W`, '',
+       `Generation: ${power.valid ? formatNumber(power.generationW, 1) + ' W' : 'Invalid EPS inputs'}`, `Average load: ${power.valid ? formatNumber(power.averageLoadW, 1) + ' W' : 'Not calculated'}`,
+      `Eclipse: ${power.valid ? formatNumber(power.eclipseMin, 1) + ' min' : 'Not calculated'}`, `Power margin: ${power.valid ? formatNumber(power.marginW, 1) + ' W' : 'Not calculated'}`, '',
       'THERMAL',
       `Estimated temperature: ${formatNumber(thermal.temperatureC, 1)} C`, `Margin: ${formatNumber(thermal.marginC, 1)} C`, '',
       'COMMUNICATIONS',
@@ -350,6 +350,7 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
       <Card title="Communications" icon={<Radio size={17} />}>
         <div className="field-grid">
           <Field label="TX POWER" value={spacecraft.txPowerW} unit="W" type="number" onChange={v => update({ txPowerW: Number(v) })} />
+          <Field label="TRANSMITTER DUTY CYCLE" value={spacecraft.transmitterDutyCyclePct} unit="% · explicit scenario input" type="number" onChange={v => update({ transmitterDutyCyclePct: Number(v) })} />
           <Field label="FREQUENCY" value={spacecraft.frequencyMHz} unit="MHz" type="number" onChange={v => update({ frequencyMHz: Number(v) })} />
           <Field label="BANDWIDTH" value={spacecraft.bandwidthMHz} unit="MHz" type="number" onChange={v => update({ bandwidthMHz: Number(v) })} />
           <Field label="DOWNLINK RATE" value={spacecraft.downlinkMbps} unit="Mbps" type="number" onChange={v => update({ downlinkMbps: Number(v) })} />
@@ -566,7 +567,7 @@ function AnalysisView({ mission, orbit, geometry, power, thermal, comms, adcs, p
     { title: 'Mission geometry', icon: <Target size={17} />, status: geometry.passesWithinRequirement && geometry.revisitStatus === 'MEASURED', metrics: [['Footprint radius', `${formatNumber(geometry.footprintRadiusKm,1)} km`],['48 h revisit', `${formatNumber(geometry.revisitDays,2)} d`],['Access samples', String(geometry.accessCount)]], note: `Sampled access/revisit model. Revisit status: ${geometry.revisitStatus}.` },
     { title: 'ADCS', icon: <Activity size={17} />, status: adcs.pointingPass, metrics: [['Required torque', adcs.valid ? `${formatNumber(adcs.requiredTorqueNm,5)} Nm` : 'Invalid inputs'],['Actuator margin', adcs.actuatorMarginNm === null ? 'Not assessed' : `${formatNumber(adcs.actuatorMarginNm,5)} Nm · unverified`],['Ground error', adcs.valid ? `${formatNumber(adcs.pointingGroundErrorM,1)} m` : 'Invalid inputs']], note: 'Preliminary I·θ/t² torque estimate. Actuator margin is shown only when a user-supplied rating exists; it is not validated hardware capability.' },
     { title: 'Propulsion', icon: <Rocket size={17} />, status: propulsion.deltaVms > 0, metrics: [['Available ΔV', `${formatNumber(propulsion.deltaVms,1)} m/s`],['Burn time', `${formatNumber(propulsion.burnTimeS,1)} s`],['Wet mass', `${formatNumber(propulsion.wetMassKg,2)} kg`]], note: 'Tsiolkovsky rocket equation with constant Isp.' },
-    { title: 'Power', icon: <Zap size={17} />, status: power.pass, metrics: [['Generation', `${formatNumber(power.generationW,1)} W`],['Average load', `${formatNumber(power.averageLoadW,1)} W`],['Battery reserve', `${formatNumber(power.batteryEndWh,1)} Wh`]], note: 'Preliminary energy model with battery efficiency, DoD and EOL solar degradation.' },
+    { title: 'Power', icon: <Zap size={17} />, status: power.valid&&power.pass, metrics: [['Generation', power.valid ? `${formatNumber(power.generationW,1)} W` : 'Invalid inputs'],['Average load', power.valid ? `${formatNumber(power.averageLoadW,1)} W` : 'Not calculated'],['Battery reserve', power.valid ? `${formatNumber(power.batteryEndWh,1)} Wh` : 'Not calculated']], note: 'Scenario-based average energy model. Eclipse, solar-array factor, payload duty cycle and transmitter duty cycle assumptions are reported separately; not a battery state-of-charge simulation.' },
     { title: 'Thermal', icon: <Thermometer size={17} />, status: thermal.pass, metrics: [['Nominal temp', `${formatNumber(thermal.temperatureC,1)} °C`],['Hot / cold', `${formatNumber(thermal.hotTemperatureC,1)} / ${formatNumber(thermal.coldTemperatureC,1)} °C`],['Hot margin', `${formatNumber(thermal.hotMarginC,1)} °C`]], note: 'Lumped-node radiative equilibrium with explicit hot/cold cases.' },
     { title: 'Communications', icon: <Radio size={17} />, status: comms.pass, metrics: [['Link margin', `${formatNumber(comms.marginDb,1)} dB`],['Daily capacity', `${formatNumber(comms.capacityGb,2)} GB`],['Data margin', `${formatNumber(comms.dataMarginGbPerDay,2)} GB/day`]], note: `Altitude-dependent preliminary link budget tied to ${comms.groundStation}.` },
   ];
@@ -594,7 +595,7 @@ function ReportView({ mission, payload, spacecraft, orbit, summary, geometry, ve
       <Card title="Mission & payload" icon={<Target size={16}/>}><ReportRow k="Revisit requirement" v={`≤ ${mission.revisitDays} days`}/><ReportRow k="Lifetime" v={`${mission.lifetimeYears} years`}/><ReportRow k="Payload" v={payload.name}/><ReportRow k="Payload mass" v={`${payload.massKg} kg`}/><ReportRow k="Resolution requirement" v={`${payload.resolutionM} m`}/><ReportRow k="Estimated nadir GSD" v={`${formatNumber(verification.performance.gsdM,2)} m`}/></Card>
       <Card title="Orbit" icon={<Orbit size={16}/>}><ReportRow k="Altitude" v={`${orbit.altitudeKm} km`}/><ReportRow k="Inclination" v={`${orbit.i}°`}/><ReportRow k="Period" v={`${formatNumber(summary.period/60,3)} min`}/><ReportRow k="Perigee" v={`${formatNumber(summary.rp-EARTH_RADIUS,1)} km`}/><ReportRow k="Apogee" v={`${formatNumber(summary.ra-EARTH_RADIUS,1)} km`}/></Card>
       <Card title="Mission geometry" icon={<Target size={16}/>}><ReportRow k="Footprint radius" v={`${formatNumber(geometry.footprintRadiusKm,1)} km`}/><ReportRow k="48 h revisit estimate" v={`${formatNumber(geometry.revisitDays,2)} days`}/><ReportRow k="FOV" v={`${payload.fovDeg}°`}/></Card>
-      <Card title="Spacecraft" icon={<Satellite size={16}/>}><ReportRow k="Wet mass" v={`${formatNumber(verification.massKg,2)} kg`}/><ReportRow k="Usable battery" v={`${formatNumber(verification.power.usableBatteryWh,1)} Wh`}/><ReportRow k="Propellant" v={`${spacecraft.propellantKg} kg`}/><ReportRow k="Downlink" v={`${spacecraft.downlinkMbps} Mbps`}/><ReportRow k="Data margin" v={`${formatNumber(verification.comms.dataMarginGbPerDay,2)} GB/day`}/></Card>
+      <Card title="Spacecraft" icon={<Satellite size={16}/>}><ReportRow k="Wet mass" v={`${formatNumber(verification.massKg,2)} kg`}/><ReportRow k="Usable battery" v={verification.power.valid ? `${formatNumber(verification.power.usableBatteryWh,1)} Wh` : 'Invalid EPS inputs'}/><ReportRow k="Propellant" v={`${spacecraft.propellantKg} kg`}/><ReportRow k="Downlink" v={`${spacecraft.downlinkMbps} Mbps`}/><ReportRow k="Data margin" v={`${formatNumber(verification.comms.dataMarginGbPerDay,2)} GB/day`}/></Card>
     </div>
     <div className="prototype-banner"><b>FUNCTIONAL PROTOTYPE</b><span>Educational preliminary mission-design software. Not flight-certified engineering software.</span></div><div className="report-disclaimer"><b>MODEL FIDELITY & ASSUMPTIONS</b><p>Keplerian propagation omits J2, drag, SRP and third-body gravity. Geometry is sampled over 48 h. Power, thermal, communications, ADCS and optical GSD are preliminary engineering models. Verification is requirement screening under declared assumptions, not flight certification.</p></div>
   </div>;
