@@ -441,21 +441,52 @@ export function powerAnalysis(mission:Mission,payload:Payload,spacecraft:Spacecr
   return{valid:true as const,periodMin,eclipseMin,eclipseFraction,sunlightFraction,sunlitGenerationW,generationW,averageLoadW,eclipseEnergyWh,usableBatteryWh,batteryEndWh,unmetEclipseEnergyWh,batteryMarginPct,marginW,pass:marginW>=0&&batteryEndWh>=0,transmitterDutyCyclePct:spacecraft.transmitterDutyCyclePct,solarArrayPerformanceFactor:SOLAR_ARRAY_PERFORMANCE_FACTOR,assumptions,lifetimeYears:mission.lifetimeYears};
 }
 export function thermalAnalysis(payload:Payload,spacecraft:Spacecraft){
-  const area=Math.max(0.2,spacecraft.thermalAreaM2);
-  const a=Math.min(1,Math.max(0,spacecraft.absorptivity));
-  const e=Math.min(1,Math.max(0.001,spacecraft.emissivity));
-  const solar=SOLAR_CONSTANT*area*a*0.5;
-  const albedo=SOLAR_CONSTANT*0.25*area*a*0.25;
-  const earthIr=237*area*a*0.25;
-  const internal=Math.max(0,payload.powerW);
-  const nominal=solar+albedo+earthIr+internal;
-  const hot=nominal*Math.max(1,spacecraft.thermalHotFactor);
-  const cold=Math.max(0,solar*0.55+albedo*0.4+earthIr*0.9+internal*0.7)*Math.min(1,spacecraft.thermalColdFactor);
-  const radiatingArea=Math.max(0.2,area*1.35);
-  const toC=(q:number)=>Math.pow(q/(e*SIGMA*radiatingArea),0.25)-273.15;
-  const temperatureC=toC(nominal),hotTemperatureC=toC(hot),coldTemperatureC=toC(cold);
+  const assumptions=[
+    'Conceptual lumped-body radiative equilibrium; no conductive heat-transfer network is modelled.',
+    'Solar incidence factor 0.5; albedo flux 0.25 with view factor 0.25; Earth infrared flux 237 W/m² with view factor 0.25.',
+    'Radiating area is assumed to be 1.35 times the supplied thermal area.',
+    'All payload electrical power is treated as internal heat; spacecraft-bus and subsystem heat dissipation are omitted.',
+    'Hot/cold scenario factors are user inputs; cold solar/albedo/Earth-IR/internal multipliers are 0.55/0.4/0.9/0.7.',
+    'Illustrative temperature limits are -40 °C and 70 °C; they are not programme-approved component limits.',
+  ];
+  const values=[spacecraft.thermalAreaM2,spacecraft.absorptivity,spacecraft.emissivity,spacecraft.thermalHotFactor,spacecraft.thermalColdFactor,payload.powerW];
+  const invalidReason=!values.every(Number.isFinite)
+    ? 'Thermal area, optical properties, scenario factors and payload heat input must be finite.'
+    : spacecraft.thermalAreaM2<=0
+      ? 'Thermal area must be positive.'
+      : spacecraft.absorptivity<0||spacecraft.absorptivity>1
+        ? 'Solar absorptivity must be between 0 and 1.'
+        : spacecraft.emissivity<=0||spacecraft.emissivity>1
+          ? 'Thermal emissivity must be greater than 0 and no greater than 1.'
+          : spacecraft.thermalHotFactor<1||spacecraft.thermalColdFactor<=0||spacecraft.thermalColdFactor>1
+            ? 'Thermal hot factor must be at least 1 and cold factor must be in (0, 1].'
+            : payload.powerW<0
+              ? 'Payload internal heat input cannot be negative.'
+              : null;
   const lowerLimitC=-40,upperLimitC=70;
-  return{absorbedW:nominal,temperatureC,hotTemperatureC,coldTemperatureC,lowerLimitC,upperLimitC,marginC:upperLimitC-hotTemperatureC,hotMarginC:upperLimitC-hotTemperatureC,coldMarginC:coldTemperatureC-lowerLimitC,pass:hotTemperatureC<=upperLimitC&&coldTemperatureC>=lowerLimitC,radiatingAreaM2:radiatingArea};
+  if(invalidReason){
+    return {valid:false as const,error:invalidReason,absorbedW:null,solarAbsorbedW:null,albedoAbsorbedW:null,earthIrAbsorbedW:null,internalHeatW:null,conductiveHeatW:0,conductiveModelled:false,temperatureC:null,hotTemperatureC:null,coldTemperatureC:null,lowerLimitC,upperLimitC,marginC:null,hotMarginC:null,coldMarginC:null,pass:false,radiatingAreaM2:null,sensitivityCForPlus10Percent:null,assumptions};
+  }
+  const area=spacecraft.thermalAreaM2;
+  const absorptivity=spacecraft.absorptivity;
+  const emissivity=spacecraft.emissivity;
+  const solarAbsorbedW=SOLAR_CONSTANT*area*absorptivity*0.5;
+  const albedoAbsorbedW=SOLAR_CONSTANT*0.25*area*absorptivity*0.25;
+  const earthIrAbsorbedW=237*area*absorptivity*0.25;
+  const internalHeatW=payload.powerW;
+  const conductiveHeatW=0;
+  const nominal=solarAbsorbedW+albedoAbsorbedW+earthIrAbsorbedW+internalHeatW+conductiveHeatW;
+  const hot=nominal*spacecraft.thermalHotFactor;
+  const cold=(solarAbsorbedW*0.55+albedoAbsorbedW*0.4+earthIrAbsorbedW*0.9+internalHeatW*0.7)*spacecraft.thermalColdFactor;
+  const radiatingAreaM2=area*1.35;
+  const toC=(q:number,e=emissivity,a=radiatingAreaM2)=>Math.pow(q/(e*SIGMA*a),0.25)-273.15;
+  const temperatureC=toC(nominal),hotTemperatureC=toC(hot),coldTemperatureC=toC(cold);
+  const sensitivityCForPlus10Percent={
+    thermalAreaM2:toC(nominal,emissivity,radiatingAreaM2*1.1)-temperatureC,
+    absorptivity:toC(solarAbsorbedW*1.1+albedoAbsorbedW*1.1+earthIrAbsorbedW*1.1+internalHeatW)-temperatureC,
+    emissivity:toC(nominal,Math.min(1,emissivity*1.1),radiatingAreaM2)-temperatureC,
+  };
+  return{valid:true as const,absorbedW:nominal,solarAbsorbedW,albedoAbsorbedW,earthIrAbsorbedW,internalHeatW,conductiveHeatW,conductiveModelled:false,temperatureC,hotTemperatureC,coldTemperatureC,lowerLimitC,upperLimitC,marginC:upperLimitC-hotTemperatureC,hotMarginC:upperLimitC-hotTemperatureC,coldMarginC:coldTemperatureC-lowerLimitC,pass:hotTemperatureC<=upperLimitC&&coldTemperatureC>=lowerLimitC,radiatingAreaM2,sensitivityCForPlus10Percent,assumptions};
 }
 function groundStation(target:string){const v=target.toLowerCase();if(v.includes('sriharikota'))return{lat:13.72,lon:80.23,name:'Sriharikota'};if(v.includes('bengaluru')||v.includes('bangalore'))return{lat:12.97,lon:77.59,name:'Bengaluru'};if(v.includes('chennai'))return{lat:13.08,lon:80.27,name:'Chennai'};if(v.includes('mumbai'))return{lat:19.08,lon:72.88,name:'Mumbai'};return{lat:22.5,lon:78.96,name:'India reference station'};}
 export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign){
