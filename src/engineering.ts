@@ -669,6 +669,6 @@ export function systemVerification(mission:Mission,payload:Payload,spacecraft:Sp
     {id:'COMMS-LINK',name:'Communications/data capacity',value:comms.dataMarginGbPerDay??-Infinity,limit:0,unit:'GB/day',pass:comms.valid&&comms.pass},
     {id:'PROP-DV',name:'Available propulsion ΔV',value:propulsion.deltaVms,limit:maneuver.totalDvMs,unit:'m/s',pass:maneuverFeasible}
   ];
-  return{geometry,propulsion,power,thermal,comms,adcs,massKg,maneuver,performance:{gsdM,requirementM:payload.resolutionM,pass:gsdPass},checks,passCount:checks.filter(x=>x.pass).length,failCount:checks.filter(x=>!x.pass).length};
+  return{modelVersion:ENGINEERING_MODEL_VERSION,validInputs,inputValidation,geometry,propulsion,power,thermal,comms,adcs,massKg,maneuver,performance:{gsdM,requirementM:payload.resolutionM,pass:gsdPass},checks,passCount:checks.filter(x=>x.pass).length,failCount:checks.filter(x=>!x.pass).length};
 }
 export function formatNumber(value:number,digits=2){return Number.isFinite(value)?value.toFixed(digits):'N/A';}
