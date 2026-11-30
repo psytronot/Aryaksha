@@ -34,7 +34,7 @@ const payloadDefaults: Payload = {
 const spacecraftDefaults: Spacecraft = {
   busWidthM: 0.1, busHeightM: 0.2, busDepthM: 0.1,
   dryMassKg: 8, panelAreaM2: 0.6, solarEfficiency: 0.25, batteryWh: 80, basePowerW: 12,
-  txPowerW: 5, transmitterDutyCyclePct: 10, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5,
+  txPowerW: 5, transmitterDutyCyclePct: 10, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5, receiverNoiseFigureDb: 3, additionalLinkLossesDb: 2, requiredCnrDb: 10,
   downlinkMbps: 1, dataStorageGb: 8, thrustN: 0.5, ispS: 220, propellantKg: 2,
   inertiaX: 0.08, inertiaY: 0.09, inertiaZ: 0.1, pointingAccuracyDeg: 0.2,
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
@@ -361,6 +361,9 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
           <Field label="DOWNLINK RATE" value={spacecraft.downlinkMbps} unit="Mbps" type="number" onChange={v => update({ downlinkMbps: Number(v) })} />
           <Field label="TX GAIN" value={spacecraft.txGainDb} unit="dBi" type="number" onChange={v => update({ txGainDb: Number(v) })} />
           <Field label="RX GAIN" value={spacecraft.rxGainDb} unit="dBi" type="number" onChange={v => update({ rxGainDb: Number(v) })} />
+          <Field label="RECEIVER NOISE FIGURE" value={spacecraft.receiverNoiseFigureDb ?? 3} unit="dB" type="number" onChange={v => update({ receiverNoiseFigureDb: Number(v) })} />
+          <Field label="ADDITIONAL LINK LOSSES" value={spacecraft.additionalLinkLossesDb ?? 2} unit="dB" type="number" onChange={v => update({ additionalLinkLossesDb: Number(v) })} />
+          <Field label="REQUIRED C/N" value={spacecraft.requiredCnrDb ?? 10} unit="dB" type="number" onChange={v => update({ requiredCnrDb: Number(v) })} />
         </div>
       </Card>
       <Card title="Propulsion & ADCS" icon={<Rocket size={17} />}>
