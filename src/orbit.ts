@@ -1,3 +1,5 @@
+import { validateStateVector, type CartesianStateVector } from './stateContract';
+
 export const MU = 398600.4418;
 export const EARTH_RADIUS = 6378.137;
 export const EARTH_E2 = 0.00669437999014;
@@ -85,6 +87,24 @@ export function propagateState(el: Elements, dt: number): State {
     s = elementsToState(elements);
   return { ...s, elements };
 }
+
+export function propagateStateAtEpoch(el: Elements, elapsedSeconds: number, epoch: Date): State & { stateVector: CartesianStateVector } {
+  if (!(epoch instanceof Date) || !Number.isFinite(epoch.getTime())) {
+    throw new Error('Propagation epoch must be a valid Date.');
+  }
+  if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < 0) {
+    throw new Error('Elapsed propagation time must be finite and non-negative.');
+  }
+  const state = propagateState(el, elapsedSeconds);
+  const stateVector = validateStateVector({
+    positionKm: state.r,
+    velocityKmS: state.v,
+    frame: 'KEPLERIAN_ECI_APPROX',
+    timeScale: 'UTC',
+    epoch: new Date(epoch.getTime() + elapsedSeconds * 1000).toISOString(),
+  }, 'classicalKeplerian');
+  return { ...state, stateVector };
+}
 export function orbitalSummary(el: Elements) {
   const s = elementsToState(el),
     rp = el.a * (1 - el.e),
@@ -161,8 +181,8 @@ export function sampleOrbitAtEpoch(el: Elements, duration: number, epoch: Date, 
   if (duration > 0) sampleTimes.push(duration);
 
   return sampleTimes.map(t => {
-    const state = propagateState(el, t);
-    const sampleEpoch = new Date(epoch.getTime() + t * 1000);
+    const state = propagateStateAtEpoch(el, t, epoch);
+    const sampleEpoch = new Date(state.stateVector.epoch);
     return { t, ...state, ...stateToLla(state.r, sampleEpoch) };
   });
 }
