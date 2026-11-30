@@ -99,7 +99,7 @@ describe('regional coverage over an explicit orbital epoch', () => {
     );
     expect(result.valid).toBe(true);
     expect(result.timeline).toHaveLength(3);
-    expect(result.timeline[0].coveragePercent).toBeGreaterThan(99);
+    expect(result.timeline[0].coveragePercent, JSON.stringify({ first: first.lla, region, timeline: result.timeline })).toBeGreaterThan(99);
     expect(result.maximumCoveragePercent).toBeGreaterThan(99);
     expect(result.minimumCoveragePercent).toBe(50);
     expect(result.accessWindows.length).toBeGreaterThan(0);
