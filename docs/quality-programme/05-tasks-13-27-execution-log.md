@@ -43,14 +43,14 @@ Tasks 13â€“17 now have implementation commits and focused CI evidence; Tasks 18â
 
 ## Task 14 implementation evidence
 
-- Added inverse GMST rotation `ecefToEci`, shared rotation-angle calculation and input guards; added norm-preservation, round-trip and invalid-input tests.
+- Added inverse GMST rotation `ecefToEci`, shared rotation-angle calculation and input guards; added norm-preservation, round-trip and invalid-input tests in commits `2e27416d4f11d1b6a902cefb2742d3e2055436fe` and `8fc2b838afd929d27e03cd99fdee1768306c881d`.
 - Independent UT1/EOP reference data is still required for accuracy closure.
 
 ## Task 15 implementation evidence
 
 - Test-first red commit: `7f2c42030545dbca69ef649ed0c365f097fa7a57`; the expected TypeScript failure was observed because the new API had not yet been implemented.
 - Implementation commits: `91a475e6ab89dddf416915f1c6ee69e1912aed79` (explicit-epoch sampler), `e8b8f7000eb39cd9236ba9e5aae9aeee9570cb2e` (mission geometry and verification propagation), `4675cde03b90762925d0376d9346bc9781398937` (shared application epoch).
-- CI run: [46401367847](https://github.com/psytronot/Aryaksha/actions/runs/46401367847). Web typecheck, unit tests, production build and Orekit Maven tests passed. Browser smoke tests are pending at the time of this update; live Orekit and deployed UI jobs were skipped because this is a pull-request run.
+- CI run: [46401367847](https://github.com/psytronot/Aryaksha/actions/runs/46401367847). Web typecheck, unit tests, production build and Orekit Maven tests passed. Browser smoke tests passed on the implementation commit; live Orekit and deployed UI jobs were skipped because this is a pull-request run.
 - New unit coverage: explicit epoch controls Earth-fixed output, non-step-aligned windows include the endpoint, and invalid epoch/duration/step inputs are rejected.
 
 ## Task 16 implementation evidence
@@ -63,18 +63,38 @@ Tasks 13â€“17 now have implementation commits and focused CI evidence; Tasks 18â
 ## Task 17 implementation evidence
 
 - Implementation commits: `431b002f07667e23260d5554c9b068f6907d3f60` (WGS84 target contract and no name lookup), `469effdd933504c25d873a028d651e47547e85b3` (mission UI coordinate fields), and `5e744283063e14c68f4b4c36e9062fd10e3078fc` (coordinate-contract documentation).
-- CI run: [46403023707](https://github.com/psytronot/Aryaksha/actions/runs/46403023707). Web typecheck, unit tests and build passed. Browser E2E was still pending at the time of the checkpoint.
+- CI run: [46403023707](https://github.com/psytronot/Aryaksha/actions/runs/46403023707). Web typecheck, unit tests and build passed; browser E2E was pending at the time of this checkpoint.
 
 ## Immediate next execution sequence
 
-1. Agree and document the supported state/frame/time-scale policy without mislabelling TEME or treating UTC as UT1.
-2. Add an explicit-epoch propagation/ground-track API and migrate callers; preserve compatibility only through a visibly deprecated adapter if required.
-3. Add SGP4 TLE ingestion checks and provenance metadata, then add traceable Vallado-compatible reference vectors.
-4. Replace silent target-name coordinate assumptions with validated explicit geodetic target records.
-5. Define point-access semantics and implement deterministic rise/set event bracketing/refinement.
-6. Define revisit metrics with finite-window censoring.
-7. Implement model-boundary validation and assumptions/provenance reporting for ADCS, EPS, thermal, RF and imaging modules.
-8. Keep regional coverage and independent access/revisit benchmarking blocked until required decisions and authoritative datasets are supplied.
+1. Add traceable Vallado-compatible SGP4 reference vectors and gravity-constant/tolerance provenance.
+2. Obtain authoritative UT1/EOP reference cases to complete Task 14 accuracy validation.
+3. Define polygon/area coverage semantics and select a validated geometry implementation before unblocking Task 18.
+4. Define the point-access predicate and implement deterministic rise/set event bracketing/refinement for Task 19.
+5. Define revisit metrics with finite-window censoring for Task 20.
+6. Complete an independent access/revisit benchmark suite for Task 21.
+7. Improve ADCS, EPS, thermal, communications and imaging assumptions with sourced parameters and boundary tests.
+8. Complete the engineering input/provenance audit in Task 27.
+
+## Current status ledger
+
+| Task | Current status | Remaining gate |
+|---:|---|---|
+| 13 | IMPLEMENTED / TESTED | No software-contract blocker; high-accuracy frame conversion remains outside scope |
+| 14 | PARTIAL / TESTED | Independent UT1/EOP reference cases |
+| 15 | TESTED | No outstanding software gate identified; legacy wrapper remains deprecated |
+| 16 | PARTIAL / TESTED | Independent Vallado-compatible reference vectors |
+| 17 | IMPLEMENTED / TESTED | Browser E2E evidence pending |
+| 18 | BLOCKED | Coverage semantics and geometry implementation decision |
+| 19 | OPEN | Access predicate and independent reference cases |
+| 20 | OPEN | Revisit metric and finite-window semantics |
+| 21 | BLOCKED | Independent reference dataset and tolerances |
+| 22 | OPEN | Actuator and disturbance parameters |
+| 23 | OPEN | Mission and hardware profile |
+| 24 | OPEN | Geometry, attitude, material properties and reference case |
+| 25 | OPEN | Station coordinates, elevation masks and RF parameters |
+| 26 | OPEN | Attitude and terrain contracts for expanded imaging geometry |
+| 27 | OPEN | Domain-specific valid ranges and complete input audit |
 
 ## Release restrictions
 
