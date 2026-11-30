@@ -36,9 +36,9 @@ Tasks 13â€“17 now have implementation commits and focused CI evidence; Tasks 18â
 - Task 22 is PARTIAL / TESTED: the fixed 0.002 NÂ·m actuator assumption is removed; rated actuator torque is optional user input and margins are labelled unverified. The manoeuvre-torque estimate has explicit units, input validation and exclusions. Hardware-specific actuator/disturbance validation remains OPEN.
 - Task 23 is PARTIAL / TESTED: transmitter duty cycle is an explicit input, the 0.72 solar-array performance factor is named and disclosed, the circular/zero-beta eclipse and average-load assumptions are reported, and negative remaining battery energy is preserved as an unmet eclipse-energy result rather than clamped. Mission-specific hardware and time-stepped battery validation remain OPEN.
 - Task 24 is PARTIAL / TESTED: radiative and internal heat terms are itemised, conductive heat is explicitly not modelled, optical/area inputs are validated, scenario assumptions and +10% sensitivity deltas are reported. Independent thermal reference cases and geometry-resolved analysis remain OPEN.
-- Task 25 remains OPEN pending explicit ground-station coordinates, elevation masks, sourced RF inputs and independent link-budget validation.
+- Task 25 is PARTIAL / TESTED: mission now requires an explicit WGS84 ground-station record (name label, coordinates and elevation mask); contact windows are derived from a 24-hour orbital ground track with rise/set refinement, and RF link margin/data capacity use explicit noise figure, aggregate losses and required C/N assumptions. No station-name geocoding remains. Station schedules, weather, network availability, antenna patterns and independent RF benchmarks remain OPEN.
 - Task 26 is PARTIAL / TESTED: a strict nadir pinhole GSD function validates inputs and explicit SI conversions; off-nadir, terrain, distortion, MTF, smear and delivered-resolution effects remain out of scope.
-- Task 27 remains OPEN; a complete engineering input/provenance audit and regression evidence are not yet recorded.
+- Task 27 is PARTIAL / TESTED: central field-level validation now checks mission, target, station, payload, spacecraft and orbit domains; it preserves valid zeros, returns actionable field paths, and system verification reports a model version and validation result. The full audit of every calculator's clamps/defaults and complete per-result provenance remains OPEN.
 
 ## Task 13 implementation evidence
 
@@ -112,6 +112,21 @@ Tasks 13â€“17 now have implementation commits and focused CI evidence; Tasks 18â
 - Added validated `nadirGroundSampleDistanceM` and routed system verification through it.
 - Added the 5 m/pixel synthetic check and invalid altitude/focal-length/pixel-pitch tests; documented excluded off-nadir/terrain/optical effects.
 
+
+## Task 25 implementation evidence
+
+- Added required WGS84 ground-station coordinates and elevation mask to the mission contract and UI; station name is a label only.
+- Removed station-name coordinate heuristics. Contact opportunities are derived over 24 hours from the explicit orbit/station geometry, with 30-second bracketing and 0.1-second rise/set refinement.
+- RF link budget now exposes receiver noise figure, additional losses and required C/N (defaults 3/2/10 dB, clearly documented); capacity is based on geometric contact duration and configured downlink rate.
+- Added valid/invalid station geometry tests and `docs/engineering/comms-link-budget-contract.md`.
+
+## Task 27 implementation evidence
+
+- Added `validateEngineeringInputs` with field-level issues for mission, target, station, payload, spacecraft and orbit inputs.
+- Valid zero duty cycles and equatorial coordinates are preserved; invalid signs/ranges are reported rather than silently coerced.
+- System verification now returns `ENGINEERING_MODEL_VERSION`, `inputValidation` and the combined validity state. Added tests for zero-valued valid inputs and multiple field-level failures.
+- Remaining work: audit every independent model for silent clamping, implicit defaults and missing source/version provenance; not all outputs yet carry full provenance metadata.
+
 ## Immediate next execution sequence
 
 1. Add traceable Vallado-compatible SGP4 reference vectors and gravity-constant/tolerance provenance.
@@ -121,7 +136,7 @@ Tasks 13â€“17 now have implementation commits and focused CI evidence; Tasks 18â
 5. Add broader independent revisit benchmark scenarios for Task 20.
 6. Complete the independent access/revisit benchmark suite for Task 21.
 7. Complete mission-specific EPS and thermal reference validation, then implement explicit ground-station/RF link-budget inputs (Tasks 23â€“25).
-8. Complete the engineering input/provenance audit in Task 27.
+8. Finish the per-model clamp/default audit and add source provenance to every engineering result (Task 27).
 
 ## Current status ledger
 
@@ -139,9 +154,9 @@ Tasks 13â€“17 now have implementation commits and focused CI evidence; Tasks 18â
 | 22 | PARTIAL / TESTED | Manufacturer actuator ratings and disturbance/environmental data |
 | 23 | PARTIAL / TESTED | Mission-specific power timeline, cell/panel/battery datasheets and degradation |
 | 24 | PARTIAL / TESTED | Independent thermal reference case and geometry-resolved model |
-| 25 | OPEN | Explicit station coordinates, elevation masks, RF parameters and reference cases |
+| 25 | PARTIAL / TESTED | Independent RF reference cases, station schedules and antenna/weather losses |
 | 26 | PARTIAL / TESTED | Attitude/terrain contracts and independent off-nadir reference cases |
-| 27 | OPEN | Domain-specific valid ranges and complete input audit |
+| 27 | PARTIAL / TESTED | Complete per-model clamp/default audit and source provenance |
 
 ## Release restrictions
 
