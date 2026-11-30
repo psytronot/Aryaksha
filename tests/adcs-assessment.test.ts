@@ -22,7 +22,7 @@ describe('ADCS preliminary torque estimate boundary', () => {
     const result = adcsAnalysis(spacecraft, payload, orbitFromAltitude(550, 97.6));
     expect(result.actuatorMarginNm).toBeNull();
     expect(result.actuatorAssessment).toBe('NOT_ASSESSED');
-    expect(result.fidelity).toContain('preliminary');
+    expect(result.fidelity).toMatch(/preliminary/i);
   });
 
   it('compares against an explicitly supplied actuator torque without treating it as validated hardware data', () => {
