@@ -18,7 +18,7 @@
 
 ## Access interpretation
 
-The primitive returns a coverage percentage for one sub-satellite point and one footprint radius. A future mission-level access evaluator must calculate this percentage at each propagation epoch, combine it with the configured minimum-elevation predicate, expose the requested percentage threshold, refine threshold-crossing event times, and report the grid spacing and sampling uncertainty. Until that integration is complete, the function must not be described as a regional revisit or pass predictor.
+The primitive returns a coverage percentage for one sub-satellite point and one footprint radius. `regionalMissionCoverage` now calculates this percentage at each explicit-epoch propagated sample, combines footprint inclusion with the minimum-elevation mask, applies a caller-supplied percentage threshold, and returns threshold windows plus grid spacing/sample count. Window boundaries are linearly interpolated between sampled epochs; they are not yet root-refined orbital events. The evaluator is a finite-window regional access screening function, not a revisit predictor or cumulative coverage optimiser.
 
 ## Known limitations
 
