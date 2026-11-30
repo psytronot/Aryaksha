@@ -126,19 +126,40 @@ export function orbitalSummary(el: Elements) {
     h,
   };
 }
+function gmstApproximationRad(date: Date) {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
+    throw new Error('Earth-rotation epoch must be a valid Date.');
+  }
+  const jd = date.getTime() / 86400000 + 2440587.5;
+  const T = (jd - 2451545) / 36525;
+  const degrees = (280.46061837
+    + 360.98564736629 * (jd - 2451545)
+    + 0.000387933 * T * T
+    - (T * T * T) / 38710000) % 360;
+  return rad((degrees + 360) % 360);
+}
+
+function validateCartesianVector(vector: number[]) {
+  if (!Array.isArray(vector) || vector.length !== 3 || !vector.every(Number.isFinite)) {
+    throw new Error('Coordinate vector must contain exactly three finite components.');
+  }
+}
+
 export function eciToEcef(r: number[], date: Date) {
-  const jd = date.getTime() / 86400000 + 2440587.5,
-    T = (jd - 2451545) / 36525,
-    theta = rad(
-      (280.46061837 +
-        360.98564736629 * (jd - 2451545) +
-        0.000387933 * T * T -
-        (T * T * T) / 38710000) %
-        360
-    ),
-    c = Math.cos(theta),
-    s = Math.sin(theta);
+  validateCartesianVector(r);
+  const theta = gmstApproximationRad(date);
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
   return [c * r[0] + s * r[1], -s * r[0] + c * r[1], r[2]];
+}
+
+/** Inverse of the same GMST-only rotation used by eciToEcef. */
+export function ecefToEci(r: number[], date: Date) {
+  validateCartesianVector(r);
+  const theta = gmstApproximationRad(date);
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  return [c * r[0] - s * r[1], s * r[0] + c * r[1], r[2]];
 }
 export function ecefToLla([x, y, z]: number[]) {
   const lon = Math.atan2(y, x), p = Math.hypot(x, y);
