@@ -501,7 +501,7 @@ export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraf
     'Default receiver noise figure is 3 dB, additional link losses are 2 dB and required C/N is 10 dB unless the user supplies alternatives.',
     'Capacity assumes the configured downlink rate is sustained for every geometric contact window.',
   ];
-  const invalidReason=!station||station.datum!=='WGS84'
+  const invalidReason=!station||!station.name.trim()||station.datum!=='WGS84'
     ? 'An explicit WGS84 ground-station record is required.'
     : ![station.latitudeDeg,station.longitudeDeg,station.elevationMaskDeg,spacecraft.txPowerW,spacecraft.frequencyMHz,spacecraft.bandwidthMHz,spacecraft.txGainDb,spacecraft.rxGainDb,spacecraft.downlinkMbps,payload.dataRateMbps,payload.dutyCyclePct,spacecraft.dataStorageGb,noiseFigureDb,additionalLinkLossesDb,requiredCnrDb,orbit.altitudeKm].every(Number.isFinite)
       ? 'Ground-station, RF, data-rate and orbit inputs must be finite.'
@@ -607,6 +607,7 @@ export function validateEngineeringInputs(mission:Mission,payload:Payload,spacec
     range('mission.targetPoint.latitudeDeg',mission.targetPoint.latitudeDeg,mission.targetPoint.latitudeDeg>=-90&&mission.targetPoint.latitudeDeg<=90,'Must be in [-90, 90] degrees.');
     range('mission.targetPoint.longitudeDeg',mission.targetPoint.longitudeDeg,mission.targetPoint.longitudeDeg>=-180&&mission.targetPoint.longitudeDeg<=180,'Must be in [-180, 180] degrees.');
   }
+  if(!mission.groundStation?.name?.trim())issues.push({field:'mission.groundStation.name',message:'A ground-station name/label is required.'});
   if(mission.groundStation?.datum!=='WGS84')issues.push({field:'mission.groundStation.datum',message:'Only WGS84 station coordinates are supported.'});
   if(mission.groundStation){
     range('mission.groundStation.latitudeDeg',mission.groundStation.latitudeDeg,mission.groundStation.latitudeDeg>=-90&&mission.groundStation.latitudeDeg<=90,'Must be in [-90, 90] degrees.');
