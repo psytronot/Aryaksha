@@ -23,6 +23,7 @@ const ANALYSIS_EPOCH = new Date(SIMULATION_EPOCH);
 
 const missionDefaults: Mission = {
   name: 'AgriWatch-01', type: 'Earth Observation', target: 'India',
+  targetPoint: { latitudeDeg: 22.5, longitudeDeg: 78.96, datum: 'WGS84' },
   revisitDays: 2, lifetimeYears: 2, minElevationDeg: 10, maxMassKg: 50, launchSite: 'Sriharikota, India'
 };
 const payloadDefaults: Payload = {
@@ -280,7 +281,9 @@ function MissionView({ mission, setMission, go }: { mission: Mission; setMission
         <div className="field-grid">
           <Field label="MISSION NAME" value={mission.name} onChange={v => setMission(x => ({ ...x, name: v }))} />
           <SelectField label="MISSION TYPE" value={mission.type} options={['Earth Observation','Communications','Weather & Climate','Science','Technology Demonstration']} onChange={v => setMission(x => ({ ...x, type: v }))} />
-          <Field label="TARGET / REGION" value={mission.target} onChange={v => setMission(x => ({ ...x, target: v }))} />
+          <Field label="TARGET / REGION LABEL" value={mission.target} onChange={v => setMission(x => ({ ...x, target: v }))} />
+          <Field label="TARGET LATITUDE" value={mission.targetPoint.latitudeDeg} unit="deg · WGS84" type="number" onChange={v => setMission(x => ({ ...x, targetPoint: { ...x.targetPoint, latitudeDeg: Number(v) } }))} />
+          <Field label="TARGET LONGITUDE" value={mission.targetPoint.longitudeDeg} unit="deg · WGS84" type="number" onChange={v => setMission(x => ({ ...x, targetPoint: { ...x.targetPoint, longitudeDeg: Number(v) } }))} />
           <Field label="REVISIT REQUIREMENT" value={mission.revisitDays} unit="days" type="number" onChange={v => setMission(x => ({ ...x, revisitDays: Number(v) }))} />
           <Field label="MISSION LIFETIME" value={mission.lifetimeYears} unit="years" type="number" onChange={v => setMission(x => ({ ...x, lifetimeYears: Number(v) }))} />
           <Field label="MIN ELEVATION" value={mission.minElevationDeg} unit="deg" type="number" onChange={v => setMission(x => ({ ...x, minElevationDeg: Number(v) }))} />
