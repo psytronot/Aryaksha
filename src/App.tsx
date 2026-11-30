@@ -16,7 +16,7 @@ import { computeDayNightBoundary, solarSubpoint } from './daynight';
 import {
   Mission, Payload, Spacecraft, OrbitDesign, orbitFromAltitude, missionGeometry,
   propulsionAnalysis, maneuverDeltaV, adcsAnalysis, powerAnalysis, thermalAnalysis,
-  communicationsAnalysis, systemVerification, formatNumber
+  communicationsAnalysis, systemVerification, regionalMissionCoverage, formatNumber
 } from './engineering';
 
 const ANALYSIS_EPOCH = new Date(SIMULATION_EPOCH);
@@ -40,7 +40,7 @@ const spacecraftDefaults: Spacecraft = {
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 
-type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools';
+type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'regionalCoverage' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools';
 const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] = [
   { id: 'mission', label: 'Mission', icon: <Target size={16} />, group: 'DESIGN' },
   { id: 'payload', label: 'Payload', icon: <Globe2 size={16} />, group: 'DESIGN' },
@@ -49,6 +49,7 @@ const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] =
   { id: 'simulation', label: 'Simulation', icon: <Gauge size={16} />, group: 'RUN' },
   { id: 'tracking', label: 'Satellite Tracking', icon: <Radio size={16} />, group: 'RUN' },
   { id: 'missionAnalysis', label: 'Mission Analysis', icon: <Orbit size={16} />, group: 'RUN' },
+  { id: 'regionalCoverage', label: 'Regional Coverage', icon: <Target size={16} />, group: 'RUN' },
   { id: 'analysis', label: 'Engineering Analysis', icon: <Layers3 size={16} />, group: 'RUN' },
   { id: 'verification', label: 'Verification', icon: <Check size={16} />, group: 'RUN' },
   { id: 'report', label: 'Design Report', icon: <Download size={16} />, group: 'OUTPUT' },
@@ -256,6 +257,7 @@ function App() {
           {view === 'simulation' && <SimulationView model={model} current={currentState} seconds={seconds} duration={duration} running={running} setRunning={setRunning} playback={playback} setPlayback={setPlayback} setSeconds={setSeconds} mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} footprintAngle={geometry.footprintDeg} applyPreset={applyPreset} selectedPreset={selectedPreset} updateOrbit={updateOrbit} go={setView} />}
           {view === 'tracking' && <SatelliteTrackingView />}
           {view === 'missionAnalysis' && <MissionAnalysisView initialAltitudeKm={orbit.altitudeKm} initialInclinationDeg={orbit.i} initialEccentricity={orbit.e} />}
+          {view === 'regionalCoverage' && <RegionalCoverageView orbit={orbit} payload={payload} minElevationDeg={mission.minElevationDeg} />}
           {view === 'analysis' && <AnalysisView mission={mission} orbit={orbit} geometry={geometry} power={power} thermal={thermal} comms={comms} adcs={adcs} propulsion={propulsion} />}
           {view === 'verification' && <VerificationView verification={verification} />}
           {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} summary={summary} geometry={geometry} verification={verification} onExport={exportReport} />}
@@ -268,6 +270,70 @@ function App() {
       {notice && <div className="toast"><Check size={15} /> {notice}</div>}
     </div>
   );
+}
+
+function RegionalCoverageView({ orbit, payload, minElevationDeg }: { orbit: OrbitDesign; payload: Payload; minElevationDeg: number }) {
+  const [polygonJson, setPolygonJson] = useState(JSON.stringify({
+    type: 'Polygon', crs: 'WGS84',
+    coordinates: [[[77.5, 20], [80.5, 20], [80.5, 23], [77.5, 23], [77.5, 20]]]
+  }, null, 2));
+  const [threshold, setThreshold] = useState(50);
+  const [durationHours, setDurationHours] = useState(3);
+  const [stepSeconds, setStepSeconds] = useState(60);
+  const [gridSpacing, setGridSpacing] = useState(0.1);
+  const analysis = useMemo(() => {
+    try {
+      const polygon = JSON.parse(polygonJson);
+      const result = regionalMissionCoverage(
+        polygon, orbit, payload, minElevationDeg, ANALYSIS_EPOCH,
+        durationHours * 3600, stepSeconds, threshold, gridSpacing
+      );
+      return { result, error: '' };
+    } catch (error) {
+      return { result: null, error: error instanceof Error ? error.message : 'Regional coverage calculation failed.' };
+    }
+  }, [polygonJson, orbit, payload, minElevationDeg, threshold, durationHours, stepSeconds, gridSpacing]);
+  const result = analysis.result;
+  return <div className="page">
+    <PageHeader eyebrow="08 · REGIONAL ACCESS ANALYSIS" title="Measure coverage across an area, not just its centre." text="Define a WGS84 polygon and calculate the percentage of its sampled area simultaneously inside the payload footprint and above the mission elevation mask." />
+    <div className="hero-grid">
+      <Card title="Regional target polygon" icon={<Target size={17} />}>
+        <p className="muted">GeoJSON Polygon coordinates use [longitude, latitude] in decimal degrees. The first ring is the exterior; optional subsequent rings are holes. The starter polygon is an editable example over central India.</p>
+        <label className="field-label" htmlFor="regional-polygon-json">WGS84 POLYGON JSON</label>
+        <textarea id="regional-polygon-json" aria-label="WGS84 polygon JSON" value={polygonJson} onChange={event => setPolygonJson(event.target.value)} rows={9} spellCheck={false} style={{ width: '100%', minHeight: 190, resize: 'vertical', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', fontSize: 12, lineHeight: 1.5, padding: 12, borderRadius: 8, border: '1px solid var(--border, #344054)', background: 'var(--surface, #101828)', color: 'inherit' }} />
+        <div className="field-grid">
+          <Field label="MINIMUM AREA COVERAGE" value={threshold} unit="%" type="number" onChange={value => setThreshold(Number(value))} />
+          <Field label="ANALYSIS DURATION" value={durationHours} unit="hours" type="number" onChange={value => setDurationHours(Number(value))} />
+          <Field label="PROPAGATION STEP" value={stepSeconds} unit="seconds" type="number" onChange={value => setStepSeconds(Number(value))} />
+          <Field label="AREA GRID SPACING" value={gridSpacing} unit="degrees" type="number" onChange={value => setGridSpacing(Number(value))} />
+        </div>
+        <div className="callout"><Info size={15} /><span>Uses the current orbit altitude ({formatNumber(orbit.altitudeKm, 1)} km), payload FOV ({formatNumber(payload.fovDeg, 2)}°), and mission elevation mask ({formatNumber(minElevationDeg, 1)}°). Epoch: {ANALYSIS_EPOCH.toISOString()}.</span></div>
+      </Card>
+      <Card title="Regional coverage result" icon={<Activity size={17} />}>
+        {analysis.error ? <div className="callout warning"><TriangleAlert size={16} /><span><b>Calculation unavailable:</b> {analysis.error}</span></div> : result && <>
+          <div className="metric-big"><b>{formatNumber(result.maximumCoveragePercent, 2)}%</b><span>maximum instantaneous area coverage</span></div>
+          <div className="stats-grid">
+            <Stat label="Required coverage" value={`${formatNumber(result.minimumCoveragePercent, 1)}%`} />
+            <Stat label="Best coverage epoch" value={`${formatNumber(result.bestCoverageTimeSeconds / 60, 2)} min`} />
+            <Stat label="Area samples" value={String(result.areaSampleCount)} />
+            <Stat label="Grid spacing" value={`${formatNumber(result.gridSpacingDeg, 3)}°`} />
+            <Stat label="Timeline samples" value={String(result.timeline.length)} />
+            <Stat label="Threshold windows" value={String(result.accessWindows.length)} />
+          </div>
+          <div className="reference-list">
+            <p><b>Threshold windows (seconds from analysis epoch)</b></p>
+            {result.accessWindows.length === 0 ? <p>No sampled interval met the requested area-coverage threshold.</p> : result.accessWindows.map((window, index) => <p key={index}><b>Window {index + 1}:</b> {formatNumber(window.startSeconds, 1)}–{formatNumber(window.endSeconds, 1)} s {window.startCensored ? '· starts before analysis window' : ''} {window.endCensored ? '· continues beyond analysis window' : ''}</p>)}
+          </div>
+          <div className="callout"><Info size={15} /><span>{result.fidelity} Window boundaries are linearly interpolated between time samples; reduce the propagation step for finer screening. This is not a certified coverage or revisit result.</span></div>
+        </>}
+      </Card>
+    </div>
+    {result && <Card title="Coverage timeline" icon={<Activity size={17} />}>
+      <div className="reference-list">
+        {result.timeline.filter((_, index) => index === 0 || index === result.timeline.length - 1 || index % Math.max(1, Math.ceil(result.timeline.length / 12)) === 0).map(sample => <p key={sample.timeSeconds}><b>{formatNumber(sample.timeSeconds / 60, 1)} min:</b> {formatNumber(sample.coveragePercent, 2)}% {sample.meetsThreshold ? '· threshold met' : '· below threshold'}</p>)}
+      </div>
+    </Card>}
+  </div>;
 }
 
 function PageHeader({ eyebrow, title, text, action }: { eyebrow: string; title: string; text: string; action?: React.ReactNode }) {
