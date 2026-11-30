@@ -4,6 +4,7 @@ import {
   MU,
   propagate,
   propagateState,
+  orbitalSummary,
   type Elements,
 } from '../src/orbit';
 
@@ -39,6 +40,38 @@ describe('two-body Kepler propagation', () => {
     const laterRadiusKm = Math.hypot(...later.r);
 
     expect(Math.abs(laterRadiusKm - initialRadiusKm)).toBeLessThan(0.1);
+  });
+
+  test('matches independent circular-orbit analytical reference values at 7000 km', () => {
+    const a = 7000;
+    const circular: Elements = { a, e: 0, i: 0, raan: 0, argp: 0, nu: 0 };
+    const state = propagateState(circular, 0);
+    const periodSeconds = 2 * Math.PI * Math.sqrt(a ** 3 / MU);
+    const speedKmS = Math.sqrt(MU / a);
+    const summary = orbitalSummary(circular);
+
+    expect(Math.hypot(...state.r)).toBeCloseTo(a, 10);
+    expect(Math.hypot(...state.v)).toBeCloseTo(speedKmS, 10);
+    expect(summary.period).toBeCloseTo(periodSeconds, 8);
+    expect(summary.energy).toBeCloseTo(-MU / (2 * a), 10);
+    expect(summary.h).toBeCloseTo(Math.sqrt(MU * a), 8);
+    expect(summary.rp).toBe(a);
+    expect(summary.ra).toBe(a);
+  });
+
+  test('preserves specific orbital energy and angular momentum during two-body propagation', () => {
+    const initial = propagateState(leoOrbit, 0);
+    const later = propagateState(leoOrbit, 1800);
+    const energy = (state: typeof initial) =>
+      Math.hypot(...state.v) ** 2 / 2 - MU / Math.hypot(...state.r);
+    const angularMomentum = (state: typeof initial) => {
+      const [x, y, z] = state.r;
+      const [vx, vy, vz] = state.v;
+      return Math.hypot(y * vz - z * vy, z * vx - x * vz, x * vy - y * vx);
+    };
+
+    expect(energy(later)).toBeCloseTo(energy(initial), 9);
+    expect(angularMomentum(later)).toBeCloseTo(angularMomentum(initial), 8);
   });
 
   test('returns to the initial anomaly after one orbital period', () => {
