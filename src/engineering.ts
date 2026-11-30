@@ -127,6 +127,72 @@ export function stagingMassClosure(stages: LaunchVehicleStage[], payloadMassKg: 
   };
 }
 
+export type MassPropertyComponent = {
+  name: string;
+  massKg: number;
+  positionM: [number, number, number];
+  // [Ixx, Iyy, Izz, Ixy, Ixz, Iyz], expressed in common spacecraft body axes
+  // and about the component's own centre of mass.
+  inertiaKgM2: [number, number, number, number, number, number];
+};
+
+export function aggregateMassProperties(components: MassPropertyComponent[]) {
+  if (!Array.isArray(components) || components.length === 0) {
+    throw new Error('At least one spacecraft mass-property component is required.');
+  }
+  for (const [index, component] of components.entries()) {
+    if (!component.name?.trim()) throw new Error(`Component ${index + 1} must have a name.`);
+    if (!Number.isFinite(component.massKg) || component.massKg <= 0) {
+      throw new Error(`Component ${component.name} mass must be finite and positive.`);
+    }
+    if (component.positionM.length !== 3 || !component.positionM.every(Number.isFinite)) {
+      throw new Error(`Component ${component.name} position must contain three finite metres values.`);
+    }
+    if (component.inertiaKgM2.length !== 6 || !component.inertiaKgM2.every(Number.isFinite)) {
+      throw new Error(`Component ${component.name} inertia tensor must contain six finite kg·m² values.`);
+    }
+    const [ixx, iyy, izz, ixy, ixz, iyz] = component.inertiaKgM2;
+    const tolerance = 1e-10;
+    if (ixx < 0 || iyy < 0 || izz < 0
+      || ixx * iyy - ixy * ixy < -tolerance
+      || ixx * izz - ixz * ixz < -tolerance
+      || iyy * izz - iyz * iyz < -tolerance) {
+      throw new Error(`Component ${component.name} inertia tensor is not positive semidefinite.`);
+    }
+  }
+
+  const totalMassKg = components.reduce((sum, component) => sum + component.massKg, 0);
+  const centerOfMassM: [number, number, number] = [0, 1, 2].map(axis =>
+    components.reduce((sum, component) => sum + component.massKg * component.positionM[axis], 0) / totalMassKg
+  ) as [number, number, number];
+
+  const inertia = [0, 0, 0, 0, 0, 0];
+  for (const component of components) {
+    const [dx, dy, dz] = component.positionM.map((value, axis) => value - centerOfMassM[axis]);
+    const [ixx, iyy, izz, ixy, ixz, iyz] = component.inertiaKgM2;
+    const mass = component.massKg;
+    inertia[0] += ixx + mass * (dy * dy + dz * dz);
+    inertia[1] += iyy + mass * (dx * dx + dz * dz);
+    inertia[2] += izz + mass * (dx * dx + dy * dy);
+    inertia[3] += ixy - mass * dx * dy;
+    inertia[4] += ixz - mass * dx * dz;
+    inertia[5] += iyz - mass * dy * dz;
+  }
+
+  return {
+    totalMassKg,
+    centerOfMassM,
+    inertiaKgM2: inertia as [number, number, number, number, number, number],
+    componentCount: components.length,
+    assumptions: [
+      'All component positions and inertia tensors are expressed in the same spacecraft body axes.',
+      'Each component tensor is referenced to its own centre of mass.',
+      'Component orientation transforms must be applied by the caller before aggregation.',
+    ],
+    fidelity: 'Rigid-body component aggregation using the parallel-axis theorem; not a CAD mass-properties solver',
+  };
+}
+
 export function propulsionAnalysis(spacecraft:Spacecraft,payloadMassKg:number){
   const prop=Math.max(0,spacecraft.propellantKg),m0=spacecraft.dryMassKg+payloadMassKg+prop,mf=spacecraft.dryMassKg+payloadMassKg,deltaV=m0>mf&&spacecraft.ispS>0?spacecraft.ispS*G0*Math.log(m0/mf):0,massFlow=spacecraft.thrustN>0&&spacecraft.ispS>0?spacecraft.thrustN/(spacecraft.ispS*G0):0,burnTime=massFlow>0?prop/massFlow:0,initialAcceleration=m0>0?spacecraft.thrustN/m0:0;
   return{wetMassKg:m0,dryPlusPayloadKg:mf,deltaVms:deltaV,massFlowKgs:massFlow,burnTimeS:burnTime,initialAccelerationMs2:initialAcceleration};
