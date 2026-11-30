@@ -52,23 +52,60 @@ export function propagateSgp4(t: Tracking, date: Date) {
   };
 }
 
-export function sampleSgp4(t: Tracking, duration: number, step = 60) {
-  const out: any[] = [];
-  const increment = Math.max(1, Math.min(step, duration || step));
-  for (let sec = 0; sec <= duration + 1e-9; sec += increment) {
+export type Sgp4SamplePoint = ReturnType<typeof propagateSgp4> & { t: number };
+export type Sgp4SampleFailure = { t: number; message: string };
+export type Sgp4SamplingResult = {
+  points: Sgp4SamplePoint[];
+  failures: Sgp4SampleFailure[];
+  requestedSamples: number;
+  successfulSamples: number;
+  failedSamples: number;
+  complete: boolean;
+};
+
+export function sampleSgp4Detailed(t: Tracking, duration: number, step = 60): Sgp4SamplingResult {
+  if (!Number.isFinite(duration) || duration < 0) {
+    throw new Error('SGP4 sampling duration must be a finite non-negative number.');
+  }
+  if (!Number.isFinite(step) || step <= 0) {
+    throw new Error('SGP4 sampling step must be a finite positive number.');
+  }
+
+  const increment = Math.min(step, duration || step);
+  const requestedSamples = Math.floor(duration / increment + 1e-9) + 1;
+  const points: Sgp4SamplePoint[] = [];
+  const failures: Sgp4SampleFailure[] = [];
+
+  for (let index = 0; index < requestedSamples; index += 1) {
+    const sec = Math.min(duration, index * increment);
     try {
-      out.push({
+      points.push({
         t: sec,
         ...propagateSgp4(t, new Date(t.epoch.getTime() + sec * 1000)),
       });
-    } catch {
-      // Keep a usable trajectory if an isolated sample fails near an SGP4 boundary.
+    } catch (error) {
+      failures.push({
+        t: sec,
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
-    if (duration === 0) break;
   }
-  return out;
+
+  return {
+    points,
+    failures,
+    requestedSamples,
+    successfulSamples: points.length,
+    failedSamples: failures.length,
+    complete: failures.length === 0,
+  };
 }
 
+export function sampleSgp4(t: Tracking, duration: number, step = 60) {
+  // Backwards-compatible points-only API. New consumers should use
+  // sampleSgp4Detailed so partial trajectories cannot hide failed samples.
+  return sampleSgp4Detailed(t, duration, step).points;
+}
 
 
 export interface SubPoint {
