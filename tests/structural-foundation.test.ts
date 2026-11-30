@@ -75,7 +75,7 @@ describe('rectangular cantilever analytical mechanics', () => {
     expect(result.status).toBe('INFEASIBLE');
     expect(result.converged).toBe(false);
     expect(result.analysis).toBeNull();
-    expect(result.diagnostics).toContain('maximumHeightM');
+    expect(result.diagnostics.some(message => message.includes('maximumHeightM'))).toBe(true);
   });
 
   it('returns the lower bound immediately when it already satisfies every constraint', () => {
