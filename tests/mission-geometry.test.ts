@@ -34,6 +34,7 @@ describe('explicit geodetic point target contract', () => {
     expect(result.accessPredicate).toContain('nadir footprint');
     expect(result.sampleCadenceSeconds).toBe(30);
     expect(result.eventTimeToleranceSeconds).toBe(0.1);
+    if (!result.revisit) throw new Error('Revisit summary was not produced.');
     expect(result.revisit.analysisWindowSeconds).toBe(48 * 3600);
   });
 
