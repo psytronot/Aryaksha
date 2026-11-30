@@ -27,7 +27,7 @@ Runtime validation is implemented in `src/stateContract.ts`. A vector is rejecte
 1. No implicit frame or time-scale conversion is permitted.
 2. TEME is not interchangeable with the classical model's `KEPLERIAN_ECI_APPROX` frame or Orekit's EME2000 frame.
 3. A future TEME-to-terrestrial or inertial-frame adapter must declare the exact transformation model, time-scale conversion, Earth-orientation inputs (including UT1 and polar motion where required), data source/version, interpolation/extrapolation policy and uncertainty/accuracy domain.
-4. The current classical `eciToEcef` path uses a GMST/UTC approximation. It omits UT1, polar motion and full Earth-orientation corrections; its output must not be described as high-accuracy ITRF.
+4. The current classical `eciToEcef` and inverse `ecefToEci` paths use the same GMST/UTC approximation. The inverse is a mathematical inverse of that same rotation, not an independent high-accuracy transformation. The approximation omits UT1, polar motion and full Earth-orientation corrections; its output must not be described as high-accuracy ITRF. The code validates three-component finite vectors and valid Date epochs; tests assert norm preservation and round-trip invariance.
 5. The current contract provides validation and compatibility checks, not a high-accuracy frame-transform implementation.
 
 ## API usage
