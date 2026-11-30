@@ -10,6 +10,7 @@ export type Tracking = {
   tleLine1: string;
   tleLine2: string;
   sourceIdentity: string;
+  checksumStatus: 'VALIDATED' | 'NOT_PROVIDED';
 };
 
 const lib = () => satellite as any;
@@ -35,11 +36,16 @@ export function parseTle(name: string, l1: string, l2: string): Tracking {
   if (!line1.startsWith('1 ') || !line2.startsWith('2 ')) {
     throw new Error('Invalid TLE format: line 1 must start with 1 and line 2 with 2.');
   }
-  if (line1.length !== 69 || line2.length !== 69) {
-    throw new Error('TLE lines must each contain exactly 69 columns, including the checksum.');
+  let checksumStatus: 'VALIDATED' | 'NOT_PROVIDED';
+  if (line1.length === 69 && line2.length === 69) {
+    validateTleChecksum(line1, 1);
+    validateTleChecksum(line2, 2);
+    checksumStatus = 'VALIDATED';
+  } else if (line1.length === 68 && line2.length === 68) {
+    checksumStatus = 'NOT_PROVIDED';
+  } else {
+    throw new Error('TLE lines must each contain 68 columns (checksum omitted by source) or 69 columns (checksum present).');
   }
-  validateTleChecksum(line1, 1);
-  validateTleChecksum(line2, 2);
   const catalogNumber1 = line1.slice(2, 7).trim();
   const catalogNumber2 = line2.slice(2, 7).trim();
   if (!catalogNumber1 || catalogNumber1 !== catalogNumber2) {
@@ -62,7 +68,8 @@ export function parseTle(name: string, l1: string, l2: string): Tracking {
     catalogNumber: catalogNumber1,
     tleLine1: line1,
     tleLine2: line2,
-    sourceIdentity: `NORAD ${catalogNumber1} · TLE epoch ${epoch.toISOString()}`,
+    sourceIdentity: `NORAD ${catalogNumber1} · TLE epoch ${epoch.toISOString()} · checksum ${checksumStatus}`,
+    checksumStatus,
   };
 }
 
@@ -96,6 +103,7 @@ export function propagateSgp4(t: Tracking, date: Date) {
     catalogNumber: t.catalogNumber,
     tleEpoch: t.epoch.toISOString(),
     sourceIdentity: t.sourceIdentity,
+    checksumStatus: t.checksumStatus,
     stateEpoch: date.toISOString(),
     lla: {
       lat: (geo.latitude * 180) / Math.PI,
