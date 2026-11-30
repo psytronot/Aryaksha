@@ -54,12 +54,22 @@ describe('Vallado/CelesTrak SGP4 reference case', () => {
       r: [-7154.03120202, -3783.17682504, -3536.19412294],
       v: [4.741887409, -4.151817765, -2.093935425],
     };
-    for (const [actual, expected] of [[epochState, expectedEpoch], [plus360, expectedPlus360]] as const) {
-      actual.r.forEach((value, index) => expect(Math.abs(value - expected.r[index])).toBeLessThan(2e-5));
-      actual.v.forEach((value, index) => expect(Math.abs(value - expected.v[index])).toBeLessThan(1e-6));
+    const positionErrors = [epochState, plus360].flatMap((actual, stateIndex) => {
+      const expected = [expectedEpoch, expectedPlus360][stateIndex];
+      return actual.r.map((value, index) => Math.abs(value - expected.r[index]));
+    });
+    const velocityErrors = [epochState, plus360].flatMap((actual, stateIndex) => {
+      const expected = [expectedEpoch, expectedPlus360][stateIndex];
+      return actual.v.map((value, index) => Math.abs(value - expected.v[index]));
+    });
+    for (const actual of [epochState, plus360]) {
       expect(actual.frame).toBe('TEME');
       expect(actual.timeScale).toBe('UTC');
     }
+    // Date stores milliseconds, while the published TLE epoch has sub-ms precision;
+    // the reference file also uses AFSPC operation mode while satellite.js uses improved mode.
+    expect(Math.max(...positionErrors), JSON.stringify(positionErrors)).toBeLessThan(0.005);
+    expect(Math.max(...velocityErrors), JSON.stringify(velocityErrors)).toBeLessThan(1e-5);
     expect(tracking.catalogNumber).toBe('00005');
     expect(tracking.checksumStatus).toBe('VALIDATED');
   });
