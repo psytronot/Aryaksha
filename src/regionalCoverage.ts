@@ -1,0 +1,215 @@
+/**
+ * Deterministic WGS84 lon/lat polygon validation and sampled area coverage.
+ *
+ * This is a spherical screening model, not a geodesic GIS engine. Coordinates
+ * are GeoJSON order [longitude, latitude] in degrees. Rings must be closed.
+ */
+export type Wgs84Position = readonly [longitudeDeg: number, latitudeDeg: number];
+export type Wgs84Polygon = {
+  type: 'Polygon';
+  crs: 'WGS84';
+  coordinates: readonly (readonly Wgs84Position[])[];
+};
+export type PolygonCoverageSample = {
+  latitudeDeg: number;
+  longitudeDeg: number;
+  areaWeight: number;
+};
+export type PolygonCoverageGrid = {
+  samples: PolygonCoverageSample[];
+  spacingDeg: number;
+  sampleCount: number;
+  estimatedAreaWeight: number;
+};
+
+type XY = { x: number; y: number };
+const EPS = 1e-10;
+const MAX_GRID_SAMPLES = 100_000;
+
+function unwrapRing(ring: readonly Wgs84Position[]): XY[] {
+  const result: XY[] = [];
+  let previous = ring[0][0];
+  result.push({ x: previous, y: ring[0][1] });
+  for (let index = 1; index < ring.length; index += 1) {
+    let longitude = ring[index][0];
+    while (longitude - previous > 180) longitude -= 360;
+    while (longitude - previous < -180) longitude += 360;
+    result.push({ x: longitude, y: ring[index][1] });
+    previous = longitude;
+  }
+  return result;
+}
+
+function cross(a: XY, b: XY, c: XY): number {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+function onSegment(a: XY, b: XY, p: XY): boolean {
+  return Math.abs(cross(a, b, p)) <= EPS
+    && p.x >= Math.min(a.x, b.x) - EPS && p.x <= Math.max(a.x, b.x) + EPS
+    && p.y >= Math.min(a.y, b.y) - EPS && p.y <= Math.max(a.y, b.y) + EPS;
+}
+function segmentsIntersect(a: XY, b: XY, c: XY, d: XY): boolean {
+  const abC = cross(a, b, c), abD = cross(a, b, d);
+  const cdA = cross(c, d, a), cdB = cross(c, d, b);
+  if (((abC > EPS && abD < -EPS) || (abC < -EPS && abD > EPS))
+    && ((cdA > EPS && cdB < -EPS) || (cdA < -EPS && cdB > EPS))) return true;
+  return (Math.abs(abC) <= EPS && onSegment(a, b, c))
+    || (Math.abs(abD) <= EPS && onSegment(a, b, d))
+    || (Math.abs(cdA) <= EPS && onSegment(c, d, a))
+    || (Math.abs(cdB) <= EPS && onSegment(c, d, b));
+}
+function pointInRing(point: XY, ring: readonly XY[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const a = ring[j], b = ring[i];
+    if (onSegment(a, b, point)) return true;
+    if ((a.y > point.y) !== (b.y > point.y)
+      && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+function validateRing(ring: readonly Wgs84Position[], label: string): XY[] {
+  if (!Array.isArray(ring) || ring.length < 4) throw new Error(`${label} must contain at least four positions including closure.`);
+  for (const [index, position] of ring.entries()) {
+    if (!Array.isArray(position) || position.length !== 2
+      || !position.every(Number.isFinite)) throw new Error(`${label} position ${index + 1} must be [longitude, latitude] finite degrees.`);
+    const [lon, lat] = position;
+    if (lon < -180 || lon > 180 || lat < -90 || lat > 90) {
+      throw new Error(`${label} position ${index + 1} is outside WGS84 longitude/latitude bounds.`);
+    }
+  }
+  const first = ring[0], last = ring[ring.length - 1];
+  if (Math.abs(first[0] - last[0]) > EPS || Math.abs(first[1] - last[1]) > EPS) {
+    throw new Error(`${label} must be closed (first and last positions must match).`);
+  }
+  const xy = unwrapRing(ring);
+  const distinct = new Set(xy.slice(0, -1).map(p => `${p.x.toFixed(9)},${p.y.toFixed(9)}`));
+  if (distinct.size < 3) throw new Error(`${label} must contain at least three distinct vertices.`);
+  const minX = Math.min(...xy.map(p => p.x)), maxX = Math.max(...xy.map(p => p.x));
+  if (maxX - minX >= 360 - EPS) throw new Error(`${label} must not span a full revolution in longitude.`);
+  for (let i = 0; i < xy.length - 1; i += 1) {
+    for (let j = i + 1; j < xy.length - 1; j += 1) {
+      if (j === i + 1 || (i === 0 && j === xy.length - 2)) continue;
+      if (segmentsIntersect(xy[i], xy[i + 1], xy[j], xy[j + 1])) {
+        throw new Error(`${label} must not self-intersect.`);
+      }
+    }
+  }
+  return xy;
+}
+
+function alignRingTo(ring: readonly XY[], referenceLongitude: number): XY[] {
+  const centre = (Math.min(...ring.map(p => p.x)) + Math.max(...ring.map(p => p.x))) / 2;
+  const shift = 360 * Math.round((referenceLongitude - centre) / 360);
+  return ring.map(p => ({ x: p.x + shift, y: p.y }));
+}
+
+/** Validate ring closure, bounds, self-intersections and hole containment. */
+export function validateWgs84Polygon(polygon: Wgs84Polygon): { valid: true; ringCount: number } {
+  if (!polygon || polygon.type !== 'Polygon' || polygon.crs !== 'WGS84'
+    || !Array.isArray(polygon.coordinates) || polygon.coordinates.length === 0) {
+    throw new Error('Regional target must be a WGS84 GeoJSON Polygon with at least one ring.');
+  }
+  const rings = polygon.coordinates.map((ring, index) => validateRing(ring, index === 0 ? 'Outer ring' : `Hole ${index}`));
+  const outer = rings[0];
+  const outerCentre = (Math.min(...outer.map(p => p.x)) + Math.max(...outer.map(p => p.x))) / 2;
+  for (let index = 1; index < rings.length; index += 1) {
+    const hole = alignRingTo(rings[index], outerCentre);
+    if (!pointInRing(hole[0], outer)) throw new Error(`Hole ${index} must lie inside the outer ring.`);
+    for (let i = 0; i < hole.length - 1; i += 1) {
+      for (let j = 0; j < outer.length - 1; j += 1) {
+        if (segmentsIntersect(hole[i], hole[i + 1], outer[j], outer[j + 1])) {
+          throw new Error(`Hole ${index} must not intersect the outer ring.`);
+        }
+      }
+    }
+    for (let other = 1; other < index; other += 1) {
+      const prior = alignRingTo(rings[other], outerCentre);
+      if (pointInRing(hole[0], prior) || pointInRing(prior[0], hole)
+        || hole.slice(0, -1).some((p, i) => prior.slice(0, -1).some((q, j) =>
+          segmentsIntersect(p, hole[i + 1], q, prior[j + 1])))) {
+        throw new Error('Polygon holes must not overlap or contain one another.');
+      }
+    }
+  }
+  return { valid: true, ringCount: rings.length };
+}
+
+/**
+ * Build an equal-angle grid of cell-centre samples. Each sample is weighted by
+ * cos(latitude), approximating spherical cell area. The reported grid spacing
+ * is part of the result and must be retained when comparing coverage values.
+ */
+export function sampleWgs84PolygonArea(
+  polygon: Wgs84Polygon,
+  spacingDeg = 0.1,
+): PolygonCoverageGrid {
+  validateWgs84Polygon(polygon);
+  if (!Number.isFinite(spacingDeg) || spacingDeg < 0.01 || spacingDeg > 2) {
+    throw new Error('Coverage grid spacing must be between 0.01 and 2 degrees.');
+  }
+  const rings = polygon.coordinates.map(unwrapRing);
+  const outer = rings[0];
+  const reference = (Math.min(...outer.map(p => p.x)) + Math.max(...outer.map(p => p.x))) / 2;
+  const aligned = rings.map((ring, index) => index === 0 ? ring : alignRingTo(ring, reference));
+  const minX = Math.min(...outer.map(p => p.x)), maxX = Math.max(...outer.map(p => p.x));
+  const minY = Math.min(...outer.map(p => p.y)), maxY = Math.max(...outer.map(p => p.y));
+  const estimatedCandidates = Math.ceil((maxX - minX) / spacingDeg) * Math.ceil((maxY - minY) / spacingDeg);
+  if (!Number.isFinite(estimatedCandidates) || estimatedCandidates > MAX_GRID_SAMPLES * 8) {
+    throw new Error('Coverage polygon is too large for the requested grid spacing; use a coarser spacing.');
+  }
+  const samples: PolygonCoverageSample[] = [];
+  let estimatedAreaWeight = 0;
+  for (let lat = minY + spacingDeg / 2; lat < maxY; lat += spacingDeg) {
+    const weight = Math.max(0, Math.cos(lat * Math.PI / 180));
+    for (let lon = minX + spacingDeg / 2; lon < maxX; lon += spacingDeg) {
+      const point = { x: lon, y: lat };
+      if (!pointInRing(point, aligned[0])) continue;
+      if (aligned.slice(1).some(hole => pointInRing(point, hole))) continue;
+      samples.push({ latitudeDeg: lat, longitudeDeg: ((lon + 180) % 360 + 360) % 360 - 180, areaWeight: weight });
+      estimatedAreaWeight += weight;
+      if (samples.length > MAX_GRID_SAMPLES) {
+        throw new Error(`Coverage grid exceeds the ${MAX_GRID_SAMPLES} sample safety limit; use a coarser spacing.`);
+      }
+    }
+  }
+  if (samples.length === 0 || estimatedAreaWeight <= 0) {
+    throw new Error('Coverage grid produced no area samples; reduce grid spacing or check polygon size.');
+  }
+  return { samples, spacingDeg, sampleCount: samples.length, estimatedAreaWeight };
+}
+
+function centralAngleDeg(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = Math.PI / 180;
+  const p1 = lat1 * toRad, p2 = lat2 * toRad;
+  const dp = (lat2 - lat1) * toRad, dl = (lon2 - lon1) * toRad;
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))) / toRad;
+}
+
+/** Percentage of sampled polygon area within a spherical nadir-footprint radius. */
+export function calculateRegionalCoveragePercent(
+  grid: PolygonCoverageGrid,
+  subSatellitePoint: { latitudeDeg: number; longitudeDeg: number },
+  footprintCentralAngleDeg: number,
+): { coveragePercent: number; coveredSampleCount: number; totalSampleCount: number } {
+  if (!grid || !Array.isArray(grid.samples) || grid.samples.length === 0) {
+    throw new Error('A non-empty validated regional coverage grid is required.');
+  }
+  const { latitudeDeg, longitudeDeg } = subSatellitePoint;
+  if (![latitudeDeg, longitudeDeg, footprintCentralAngleDeg].every(Number.isFinite)
+    || latitudeDeg < -90 || latitudeDeg > 90 || longitudeDeg < -180 || longitudeDeg > 180
+    || footprintCentralAngleDeg < 0 || footprintCentralAngleDeg > 180) {
+    throw new Error('Sub-satellite coordinates and footprint angle must be valid finite degrees.');
+  }
+  let total = 0, covered = 0, coveredSampleCount = 0;
+  for (const sample of grid.samples) {
+    total += sample.areaWeight;
+    if (centralAngleDeg(latitudeDeg, longitudeDeg, sample.latitudeDeg, sample.longitudeDeg) <= footprintCentralAngleDeg) {
+      covered += sample.areaWeight;
+      coveredSampleCount += 1;
+    }
+  }
+  if (total <= 0) throw new Error('Coverage grid has no positive area weight.');
+  return { coveragePercent: 100 * covered / total, coveredSampleCount, totalSampleCount: grid.samples.length };
+}
