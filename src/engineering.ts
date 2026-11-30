@@ -145,11 +145,13 @@ export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesig
     const wasVisible=previous.margin>=0,isVisible=current.margin>=0;
     if(!wasVisible&&isVisible){
       const event=refineThresholdCrossing(accessMarginAt,previous.timeSeconds,current.timeSeconds,eventToleranceSeconds);
+      if (!event.converged) throw new Error('Access rise event refinement did not converge within tolerance.');
       activeStart=event.timeSeconds;
       activeStartCensored=false;
       active=true;
     }else if(wasVisible&&!isVisible){
       const event=refineThresholdCrossing(accessMarginAt,previous.timeSeconds,current.timeSeconds,eventToleranceSeconds);
+      if (!event.converged) throw new Error('Access set event refinement did not converge within tolerance.');
       accessWindows.push({startSeconds:activeStart,endSeconds:event.timeSeconds,startCensored:activeStartCensored,endCensored:false});
       active=false;
     }
