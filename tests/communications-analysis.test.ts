@@ -32,6 +32,34 @@ describe('explicit ground-station geometry and RF link budget', () => {
     expect(result.assumptions.join(' ')).toMatch(/geometric/i);
   });
 
+  it('matches Orekit ElevationDetector rise/set reference times within the spherical-model tolerance', () => {
+    const referenceMission: Mission = {
+      ...mission,
+      groundStation: { name: 'Orekit testIssue110 station', latitudeDeg: 35, longitudeDeg: 149.8, datum: 'WGS84', elevationMaskDeg: 5 },
+    };
+    const referenceOrbit = {
+      altitudeKm: 621.863,
+      a: 7000,
+      e: 0,
+      i: 180 / 2.2,
+      raan: 90,
+      argp: 0,
+      nu: 0,
+    };
+    const result = communicationsAnalysis(
+      referenceMission,
+      payload,
+      spacecraft,
+      referenceOrbit,
+      new Date('2000-01-01T12:00:00.000Z'),
+    );
+    expect(result.valid).toBe(true);
+    if (!result.valid) throw new Error(result.error);
+    expect(result.contactWindows.length).toBeGreaterThan(0);
+    expect(Math.abs(result.contactWindows[0].startSeconds - 478.945)).toBeLessThan(10);
+    expect(Math.abs(result.contactWindows[0].endSeconds - 665.721)).toBeLessThan(10);
+  });
+
   it('rejects invalid station coordinates instead of falling back to a named location', () => {
     const invalidMission = { ...mission, groundStation: { ...mission.groundStation, latitudeDeg: 95 } };
     const result = communicationsAnalysis(invalidMission, payload, spacecraft, orbitFromAltitude(550, 97.6), new Date('2026-01-01T00:00:00.000Z'));
