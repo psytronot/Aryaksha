@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { regionalMissionCoverage, orbitFromAltitude, type Payload } from '../src/engineering';
 import {
   calculateRegionalCoveragePercent,
   sampleWgs84PolygonArea,
@@ -69,5 +70,50 @@ describe('WGS84 regional polygon contract', () => {
   it('rejects unsafe grid spacing and sample counts', () => {
     expect(() => sampleWgs84PolygonArea(square, 0.001)).toThrow(/spacing/i);
     expect(() => sampleWgs84PolygonArea(square, Number.NaN)).toThrow(/spacing/i);
+  });
+});
+
+
+describe('regional coverage over an explicit orbital epoch', () => {
+  const payload: Payload = {
+    name: 'regional test camera', massKg: 1, powerW: 1, dataRateMbps: 1,
+    fovDeg: 12, resolutionM: 10, dutyCyclePct: 1, focalLengthMm: 500, detectorPitchUm: 5,
+  };
+
+  it('reports instantaneous area coverage and threshold windows across a propagated timeline', () => {
+    const result = regionalMissionCoverage(
+      square,
+      orbitFromAltitude(550, 0),
+      payload,
+      0,
+      new Date('2026-01-01T00:00:00.000Z'),
+      60,
+      30,
+      50,
+      0.1,
+    );
+    expect(result.valid).toBe(true);
+    expect(result.timeline).toHaveLength(3);
+    expect(result.timeline[0].coveragePercent).toBeGreaterThan(99);
+    expect(result.maximumCoveragePercent).toBeGreaterThan(99);
+    expect(result.minimumCoveragePercent).toBe(50);
+    expect(result.accessWindows.length).toBeGreaterThan(0);
+    expect(result.accessWindows[0].startCensored).toBe(true);
+    expect(result.gridSpacingDeg).toBe(0.1);
+    expect(result.areaSampleCount).toBeGreaterThan(0);
+    expect(result.semantics).toContain('percentage');
+  });
+
+  it('requires an explicit meaningful coverage threshold and finite analysis duration', () => {
+    const args = [
+      square, orbitFromAltitude(550, 0), payload, 0,
+      new Date('2026-01-01T00:00:00.000Z'), 60, 30,
+    ] as const;
+    expect(() => regionalMissionCoverage(...args, 0)).toThrow(/threshold/i);
+    expect(() => regionalMissionCoverage(...args, 101)).toThrow(/threshold/i);
+    expect(() => regionalMissionCoverage(
+      square, orbitFromAltitude(550, 0), payload, 0,
+      new Date('2026-01-01T00:00:00.000Z'), 0, 30, 50,
+    )).toThrow(/duration/i);
   });
 });
