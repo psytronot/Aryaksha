@@ -44,6 +44,89 @@ export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesig
   return{target,footprintDeg,footprintRadiusKm:EARTH_RADIUS*footprintDeg*Math.PI/180,horizonDeg,accessCount:starts.length,accessFraction:duration>0?accessSeconds/duration:0,accessSeconds,revisitDays,revisitStatus,passesWithinRequirement:Number.isFinite(revisitDays)&&revisitDays<=mission.revisitDays,valid:true};
 }
 
+export type LaunchVehicleStage = {
+  name: string;
+  dryMassKg: number;
+  propellantMassKg: number;
+  residualPropellantKg?: number;
+  ispS: number;
+};
+
+export type StageMassClosure = {
+  name: string;
+  ignitionMassKg: number;
+  usablePropellantKg: number;
+  burnoutMassKg: number;
+  jettisonMassKg: number;
+  postSeparationMassKg: number;
+  idealDeltaVms: number;
+};
+
+export function stagingMassClosure(stages: LaunchVehicleStage[], payloadMassKg: number) {
+  if (!Array.isArray(stages) || stages.length === 0) {
+    throw new Error('At least one launch vehicle stage is required.');
+  }
+  if (!Number.isFinite(payloadMassKg) || payloadMassKg <= 0) {
+    throw new Error('Payload mass must be a finite positive mass.');
+  }
+
+  for (const [index, stage] of stages.entries()) {
+    const residual = stage.residualPropellantKg ?? 0;
+    if (!stage.name?.trim()) throw new Error(`Stage ${index + 1} must have a name.`);
+    if (![stage.dryMassKg, stage.propellantMassKg, residual].every(Number.isFinite)
+      || stage.dryMassKg <= 0 || stage.propellantMassKg <= 0 || residual < 0) {
+      throw new Error(`Stage ${stage.name} has invalid dry or propellant mass.`);
+    }
+    if (residual >= stage.propellantMassKg) {
+      throw new Error(`Stage ${stage.name} residual propellant must be less than loaded propellant.`);
+    }
+    if (!Number.isFinite(stage.ispS) || stage.ispS <= 0) {
+      throw new Error(`Stage ${stage.name} specific impulse must be finite and positive.`);
+    }
+  }
+
+  let currentMassKg = payloadMassKg + stages.reduce(
+    (sum, stage) => sum + stage.dryMassKg + stage.propellantMassKg, 0
+  );
+  const initialMassKg = currentMassKg;
+  const results: StageMassClosure[] = [];
+
+  for (const stage of stages) {
+    const residual = stage.residualPropellantKg ?? 0;
+    const usablePropellantKg = stage.propellantMassKg - residual;
+    const ignitionMassKg = currentMassKg;
+    const burnoutMassKg = ignitionMassKg - usablePropellantKg;
+    const jettisonMassKg = stage.dryMassKg + residual;
+    const postSeparationMassKg = burnoutMassKg - jettisonMassKg;
+    if (!(ignitionMassKg > burnoutMassKg && burnoutMassKg > jettisonMassKg
+      && postSeparationMassKg > 0)) {
+      throw new Error(`Stage ${stage.name} produces a non-physical mass sequence.`);
+    }
+    const idealDeltaVms = stage.ispS * G0 * Math.log(ignitionMassKg / burnoutMassKg);
+    results.push({
+      name: stage.name,
+      ignitionMassKg,
+      usablePropellantKg,
+      burnoutMassKg,
+      jettisonMassKg,
+      postSeparationMassKg,
+      idealDeltaVms,
+    });
+    currentMassKg = postSeparationMassKg;
+  }
+
+  return {
+    valid: true as const,
+    initialMassKg,
+    finalPayloadMassKg: currentMassKg,
+    payloadMassKg,
+    stages: results,
+    totalIdealDeltaVms: results.reduce((sum, stage) => sum + stage.idealDeltaVms, 0),
+    massClosureErrorKg: currentMassKg - payloadMassKg,
+    fidelity: 'Ideal rocket equation; instantaneous staging; no gravity, drag, steering or finite-burn losses',
+  };
+}
+
 export function propulsionAnalysis(spacecraft:Spacecraft,payloadMassKg:number){
   const prop=Math.max(0,spacecraft.propellantKg),m0=spacecraft.dryMassKg+payloadMassKg+prop,mf=spacecraft.dryMassKg+payloadMassKg,deltaV=m0>mf&&spacecraft.ispS>0?spacecraft.ispS*G0*Math.log(m0/mf):0,massFlow=spacecraft.thrustN>0&&spacecraft.ispS>0?spacecraft.thrustN/(spacecraft.ispS*G0):0,burnTime=massFlow>0?prop/massFlow:0,initialAcceleration=m0>0?spacecraft.thrustN/m0:0;
   return{wetMassKg:m0,dryPlusPayloadKg:mf,deltaVms:deltaV,massFlowKgs:massFlow,burnTimeS:burnTime,initialAccelerationMs2:initialAcceleration};
