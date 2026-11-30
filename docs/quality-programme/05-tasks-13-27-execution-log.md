@@ -27,7 +27,7 @@ Task 15 implementation has now been committed and focused CI evidence is availab
 - Task 13 remains OPEN pending an explicit project frame/time-scale policy.
 - Task 14 remains PARTIAL candidate; GMST/UTC approximation is not high-accuracy ITRF.
 - Task 15 is IMPLEMENTED / TESTED at unit, typecheck and build level: `sampleOrbitAtEpoch` requires an explicit valid UTC Date, validates duration/step, includes the exact analysis-window endpoint, and returns Earth-fixed samples tied to that epoch. Mission geometry and system verification now receive the analysis epoch explicitly; the simulation and telemetry use the same named application epoch. The old `sampleOrbit` API remains as a deprecated compatibility wrapper. Browser E2E is still running, so do not mark Task 15 CLOSED yet.
-- Task 16 remains PARTIAL candidate; SGP4 states expose TEME, km, km/s and detailed sampling diagnostics, but published reference vectors and full TLE ingestion validation are not evidenced here.
+- Task 16 is PARTIAL / TESTED: TLE ingestion now enforces 69-column records, checks both checksums, verifies line-pair catalog identity, and retains the original lines, catalog number, parsed TLE epoch and source identity. Propagated SGP4 states carry TEME, km, km/s, TLE epoch, state epoch and source identity. New tests cover valid ingestion, checksum mismatch and mismatched catalog IDs. Published Vallado-compatible reference-vector tests and gravity-constant/tolerance provenance remain OPEN, so the task is not CLOSED.
 - Task 17 remains OPEN; current mission geometry still uses a small hard-coded target-name lookup.
 - Task 18 remains BLOCKED pending area-coverage semantics and geometry implementation decision.
 - Task 19 remains OPEN pending a defined access predicate, target/station inputs and independent reference cases.
@@ -42,6 +42,13 @@ Task 15 implementation has now been committed and focused CI evidence is availab
 - Implementation commits: `91a475e6ab89dddf416915f1c6ee69e1912aed79` (explicit-epoch sampler), `e8b8f7000eb39cd9236ba9e5aae9aeee9570cb2e` (mission geometry and verification propagation), `4675cde03b90762925d0376d9346bc9781398937` (shared application epoch).
 - CI run: [46401367847](https://github.com/psytronot/Aryaksha/actions/runs/46401367847). Web typecheck, unit tests, production build and Orekit Maven tests passed. Browser smoke tests are pending at the time of this update; live Orekit and deployed UI jobs were skipped because this is a pull-request run.
 - New unit coverage: explicit epoch controls Earth-fixed output, non-step-aligned windows include the endpoint, and invalid epoch/duration/step inputs are rejected.
+
+## Task 16 implementation evidence
+
+- Test-first red commit: `0dd6c7b2a8acc9c32d1c5373eab8ce2921730600`; TypeScript failed as expected because the new TLE provenance fields were not yet present.
+- Implementation commit: `4043c25bfb48147c7d6a93f6c5a815f11e124873`.
+- CI run: [46401698348](https://github.com/psytronot/Aryaksha/actions/runs/46401698348). Web typecheck, unit tests, production build and Orekit Maven tests passed. Browser smoke tests are queued; live integration jobs are not run on PR events.
+- Remaining Task 16 acceptance gap: add independently sourced SGP4 reference vectors with source/version, gravity model and explicit tolerances.
 
 ## Immediate next execution sequence
 
