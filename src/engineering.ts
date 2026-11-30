@@ -573,19 +573,88 @@ export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraf
   const dataMarginGbPerDay=capacityGb-generatedGbPerDay;
   return{valid:true as const,groundStation:station,referenceElevationDeg:station.elevationMaskDeg,rangeKm,fsplDb,receivedDbm,noiseDbm,cnrDb,marginDb,contactWindows,contactMinutesPerDay,referenceContactMinutes,contactsPerDay,capacityGb,generatedGbPerDay,storageOverflowGb,dataMarginGbPerDay,noiseFigureDb,additionalLinkLossesDb,requiredCnrDb,eventTimeToleranceSeconds:eventToleranceSeconds,sampleCadenceSeconds:step,assumptions,pass:marginDb>=0&&storageOverflowGb<=0&&dataMarginGbPerDay>=0};
 }
+export const ENGINEERING_MODEL_VERSION = '0.2.0';
+export type EngineeringValidationIssue = { field: string; message: string };
+export type EngineeringInputValidation = { valid: boolean; issues: EngineeringValidationIssue[] };
+
+export function validateEngineeringInputs(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign):EngineeringInputValidation{
+  const issues:EngineeringValidationIssue[]=[];
+  const finiteObject=(prefix:string,value:Record<string,unknown>)=>{
+    for(const [key,item] of Object.entries(value)){
+      if(typeof item==='number'&&!Number.isFinite(item))issues.push({field:`${prefix}.${key}`,message:'Must be a finite number.'});
+    }
+  };
+  finiteObject('mission',mission as unknown as Record<string,unknown>);
+  finiteObject('mission.targetPoint',mission.targetPoint as unknown as Record<string,unknown>);
+  finiteObject('mission.groundStation',mission.groundStation as unknown as Record<string,unknown>);
+  finiteObject('payload',payload as unknown as Record<string,unknown>);
+  finiteObject('spacecraft',spacecraft as unknown as Record<string,unknown>);
+  finiteObject('orbit',orbit as unknown as Record<string,unknown>);
+  const range=(field:string,value:number,valid:boolean,message:string)=>{
+    if(Number.isFinite(value)&&!valid)issues.push({field,message});
+  };
+
+  range('mission.revisitDays',mission.revisitDays,mission.revisitDays>0,'Must be positive days.');
+  range('mission.lifetimeYears',mission.lifetimeYears,mission.lifetimeYears>0,'Must be positive years.');
+  range('mission.minElevationDeg',mission.minElevationDeg,mission.minElevationDeg>=0&&mission.minElevationDeg<90,'Must be in [0, 90) degrees.');
+  range('mission.maxMassKg',mission.maxMassKg,mission.maxMassKg>0,'Must be positive kg.');
+  if(mission.targetPoint?.datum!=='WGS84')issues.push({field:'mission.targetPoint.datum',message:'Only WGS84 geodetic point coordinates are supported.'});
+  if(mission.targetPoint) {
+    range('mission.targetPoint.latitudeDeg',mission.targetPoint.latitudeDeg,mission.targetPoint.latitudeDeg>=-90&&mission.targetPoint.latitudeDeg<=90,'Must be in [-90, 90] degrees.');
+    range('mission.targetPoint.longitudeDeg',mission.targetPoint.longitudeDeg,mission.targetPoint.longitudeDeg>=-180&&mission.targetPoint.longitudeDeg<=180,'Must be in [-180, 180] degrees.');
+  }
+  if(mission.groundStation?.datum!=='WGS84')issues.push({field:'mission.groundStation.datum',message:'Only WGS84 station coordinates are supported.'});
+  if(mission.groundStation){
+    range('mission.groundStation.latitudeDeg',mission.groundStation.latitudeDeg,mission.groundStation.latitudeDeg>=-90&&mission.groundStation.latitudeDeg<=90,'Must be in [-90, 90] degrees.');
+    range('mission.groundStation.longitudeDeg',mission.groundStation.longitudeDeg,mission.groundStation.longitudeDeg>=-180&&mission.groundStation.longitudeDeg<=180,'Must be in [-180, 180] degrees.');
+    range('mission.groundStation.elevationMaskDeg',mission.groundStation.elevationMaskDeg,mission.groundStation.elevationMaskDeg>=0&&mission.groundStation.elevationMaskDeg<90,'Must be in [0, 90) degrees.');
+  }
+
+  range('payload.massKg',payload.massKg,payload.massKg>0,'Must be positive kg.');
+  range('payload.powerW',payload.powerW,payload.powerW>=0,'Cannot be negative W.');
+  range('payload.dataRateMbps',payload.dataRateMbps,payload.dataRateMbps>=0,'Cannot be negative Mbps.');
+  range('payload.fovDeg',payload.fovDeg,payload.fovDeg>0&&payload.fovDeg<=180,'Must be in (0, 180] degrees.');
+  range('payload.resolutionM',payload.resolutionM,payload.resolutionM>0,'Must be positive metres.');
+  range('payload.dutyCyclePct',payload.dutyCyclePct,payload.dutyCyclePct>=0&&payload.dutyCyclePct<=100,'Must be in [0, 100] percent.');
+  range('payload.focalLengthMm',payload.focalLengthMm,payload.focalLengthMm>0,'Must be positive mm.');
+  range('payload.detectorPitchUm',payload.detectorPitchUm,payload.detectorPitchUm>0,'Must be positive µm.');
+
+  for(const field of ['busWidthM','busHeightM','busDepthM','dryMassKg','panelAreaM2','batteryWh','frequencyMHz','bandwidthMHz','downlinkMbps','ispS','inertiaX','inertiaY','inertiaZ','settlingTimeS','thermalAreaM2'] as const){
+    range(`spacecraft.${field}`,spacecraft[field],spacecraft[field]>0,'Must be positive.');
+  }
+  for(const field of ['basePowerW','txPowerW','dataStorageGb','thrustN','propellantKg'] as const){
+    range(`spacecraft.${field}`,spacecraft[field],spacecraft[field]>=0,'Cannot be negative.');
+  }
+  range('spacecraft.solarEfficiency',spacecraft.solarEfficiency,spacecraft.solarEfficiency>0&&spacecraft.solarEfficiency<=1,'Must be in (0, 1].');
+  range('spacecraft.transmitterDutyCyclePct',spacecraft.transmitterDutyCyclePct,spacecraft.transmitterDutyCyclePct>=0&&spacecraft.transmitterDutyCyclePct<=100,'Must be in [0, 100] percent.');
+  range('spacecraft.batteryDoDPct',spacecraft.batteryDoDPct,spacecraft.batteryDoDPct>=0&&spacecraft.batteryDoDPct<=100,'Must be in [0, 100] percent.');
+  range('spacecraft.batteryEfficiencyPct',spacecraft.batteryEfficiencyPct,spacecraft.batteryEfficiencyPct>0&&spacecraft.batteryEfficiencyPct<=100,'Must be in (0, 100] percent.');
+  range('spacecraft.solarDegradationPct',spacecraft.solarDegradationPct,spacecraft.solarDegradationPct>=0&&spacecraft.solarDegradationPct<100,'Must be in [0, 100) percent.');
+  range('spacecraft.pointingAccuracyDeg',spacecraft.pointingAccuracyDeg,spacecraft.pointingAccuracyDeg>=0&&spacecraft.pointingAccuracyDeg<90,'Must be in [0, 90) degrees.');
+  range('spacecraft.absorptivity',spacecraft.absorptivity,spacecraft.absorptivity>=0&&spacecraft.absorptivity<=1,'Must be in [0, 1].');
+  range('spacecraft.emissivity',spacecraft.emissivity,spacecraft.emissivity>0&&spacecraft.emissivity<=1,'Must be in (0, 1].');
+  range('spacecraft.thermalHotFactor',spacecraft.thermalHotFactor,spacecraft.thermalHotFactor>=1,'Must be at least 1.');
+  range('spacecraft.thermalColdFactor',spacecraft.thermalColdFactor,spacecraft.thermalColdFactor>0&&spacecraft.thermalColdFactor<=1,'Must be in (0, 1].');
+  if(spacecraft.actuatorMaxTorqueNm!=null)range('spacecraft.actuatorMaxTorqueNm',spacecraft.actuatorMaxTorqueNm,spacecraft.actuatorMaxTorqueNm>0,'Must be positive N·m when supplied.');
+  if(spacecraft.receiverNoiseFigureDb!=null)range('spacecraft.receiverNoiseFigureDb',spacecraft.receiverNoiseFigureDb,spacecraft.receiverNoiseFigureDb>=0,'Cannot be negative dB.');
+  if(spacecraft.additionalLinkLossesDb!=null)range('spacecraft.additionalLinkLossesDb',spacecraft.additionalLinkLossesDb,spacecraft.additionalLinkLossesDb>=0,'Cannot be negative dB.');
+  if(spacecraft.requiredCnrDb!=null)range('spacecraft.requiredCnrDb',spacecraft.requiredCnrDb,spacecraft.requiredCnrDb>=0,'Cannot be negative dB.');
+
+  range('orbit.altitudeKm',orbit.altitudeKm,orbit.altitudeKm>0,'Must be positive km.');
+  range('orbit.a',orbit.a,orbit.a>EARTH_RADIUS,'Semi-major axis must exceed the Earth reference radius.');
+  range('orbit.e',orbit.e,orbit.e>=0&&orbit.e<1,'Eccentricity must be in [0, 1).');
+  range('orbit.i',orbit.i,orbit.i>=0&&orbit.i<=180,'Inclination must be in [0, 180] degrees.');
+  return {valid:issues.length===0,issues};
+}
+
 export function systemVerification(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign,analysisEpoch:Date){
   const geometry=missionGeometry(mission,payload,orbit,analysisEpoch),propulsion=propulsionAnalysis(spacecraft,payload.massKg),power=powerAnalysis(mission,payload,spacecraft,orbit),thermal=thermalAnalysis(payload,spacecraft),comms=communicationsAnalysis(mission,payload,spacecraft,orbit,analysisEpoch),adcs=adcsAnalysis(spacecraft,payload,orbit),massKg=propulsion.wetMassKg;
-  const finite=[mission.revisitDays,mission.lifetimeYears,mission.minElevationDeg,mission.maxMassKg,mission.targetPoint.latitudeDeg,mission.targetPoint.longitudeDeg,mission.groundStation.latitudeDeg,mission.groundStation.longitudeDeg,mission.groundStation.elevationMaskDeg,payload.massKg,payload.powerW,payload.dataRateMbps,payload.fovDeg,payload.resolutionM,payload.dutyCyclePct,payload.focalLengthMm,payload.detectorPitchUm,spacecraft.dryMassKg,spacecraft.panelAreaM2,spacecraft.solarEfficiency,spacecraft.batteryWh,spacecraft.basePowerW,spacecraft.txPowerW,spacecraft.transmitterDutyCyclePct,spacecraft.frequencyMHz,spacecraft.bandwidthMHz,spacecraft.downlinkMbps,spacecraft.dataStorageGb,spacecraft.thrustN,spacecraft.ispS,spacecraft.propellantKg,spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ,spacecraft.pointingAccuracyDeg,spacecraft.settlingTimeS,spacecraft.thermalAreaM2,spacecraft.absorptivity,spacecraft.emissivity,spacecraft.batteryEfficiencyPct,spacecraft.batteryDoDPct,spacecraft.solarDegradationPct,spacecraft.thermalHotFactor,spacecraft.thermalColdFactor,orbit.altitudeKm,orbit.e,orbit.i,orbit.raan,orbit.argp,orbit.nu].every(Number.isFinite);
-  const validOrbit=finite&&orbit.altitudeKm>=120&&orbit.altitudeKm<=50000&&orbit.e>=0&&orbit.e<1&&orbit.i>=0&&orbit.i<=180;
-  const validPayload=payload.massKg>=0&&payload.fovDeg>0&&payload.fovDeg<=180&&payload.resolutionM>0&&payload.dutyCyclePct>=0&&payload.dutyCyclePct<=100&&payload.focalLengthMm>0&&payload.detectorPitchUm>0;
-  const validSpacecraft=adcs.valid&&thermal.valid&&(spacecraft.actuatorMaxTorqueNm==null||(Number.isFinite(spacecraft.actuatorMaxTorqueNm)&&spacecraft.actuatorMaxTorqueNm>0))&&spacecraft.inertiaX>0&&spacecraft.inertiaY>0&&spacecraft.inertiaZ>0&&spacecraft.settlingTimeS>0&&spacecraft.pointingAccuracyDeg>=0&&spacecraft.pointingAccuracyDeg<90&&spacecraft.solarEfficiency>0&&spacecraft.solarEfficiency<=1&&spacecraft.emissivity>0&&spacecraft.emissivity<=1&&spacecraft.absorptivity>=0&&spacecraft.absorptivity<=1&&spacecraft.batteryEfficiencyPct>0&&spacecraft.batteryEfficiencyPct<=100&&spacecraft.batteryDoDPct>=0&&spacecraft.batteryDoDPct<=100&&spacecraft.transmitterDutyCyclePct>=0&&spacecraft.transmitterDutyCyclePct<=100&&spacecraft.solarDegradationPct>=0&&spacecraft.solarDegradationPct<100&&spacecraft.thermalHotFactor>0&&spacecraft.thermalColdFactor>0;
-  const validTarget=mission.targetPoint.datum==='WGS84'&&mission.targetPoint.latitudeDeg>=-90&&mission.targetPoint.latitudeDeg<=90&&mission.targetPoint.longitudeDeg>=-180&&mission.targetPoint.longitudeDeg<=180;
-  const validStation=mission.groundStation.datum==='WGS84'&&mission.groundStation.latitudeDeg>=-90&&mission.groundStation.latitudeDeg<=90&&mission.groundStation.longitudeDeg>=-180&&mission.groundStation.longitudeDeg<=180&&mission.groundStation.elevationMaskDeg>=0&&mission.groundStation.elevationMaskDeg<90;
-  const validInputs=validOrbit&&validPayload&&validSpacecraft&&power.valid&&comms.valid&&validTarget&&validStation&&mission.revisitDays>0&&mission.lifetimeYears>0&&mission.minElevationDeg>=0&&mission.minElevationDeg<90&&mission.maxMassKg>0;
+  const inputValidation=validateEngineeringInputs(mission,payload,spacecraft,orbit);
+  const validInputs=inputValidation.valid&&geometry.valid&&power.valid&&thermal.valid&&comms.valid&&adcs.valid;
   const gsdM=(()=>{try{return nadirGroundSampleDistanceM(orbit.altitudeKm,payload.focalLengthMm,payload.detectorPitchUm);}catch{return NaN;}})(),gsdPass=Number.isFinite(gsdM)&&gsdM<=payload.resolutionM;
   const maneuver=maneuverDeltaV(orbit,Math.max(120,orbit.altitudeKm+100),orbit.i),maneuverFeasible=propulsion.deltaVms>=maneuver.totalDvMs;
   const checks=[
-    {id:'SYS-INPUT',name:'Engineering inputs valid',value:validInputs?1:0,limit:1,unit:'bool',pass:validInputs},
+    {id:'SYS-INPUT',name:'Engineering inputs valid',value:inputValidation.valid?1:0,limit:1,unit:'bool',pass:inputValidation.valid},
     {id:'SYS-MASS',name:'Spacecraft mass limit',value:massKg,limit:mission.maxMassKg,unit:'kg',pass:massKg<=mission.maxMassKg},
     {id:'MIS-REV',name:'Target revisit',value:geometry.revisitDays,limit:mission.revisitDays,unit:'days',pass:geometry.passesWithinRequirement&&geometry.valid},
     {id:'PAY-GSD',name:'Payload GSD',value:gsdM,limit:payload.resolutionM,unit:'m',pass:gsdPass},
