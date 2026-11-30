@@ -579,8 +579,12 @@ export type EngineeringInputValidation = { valid: boolean; issues: EngineeringVa
 
 export function validateEngineeringInputs(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign):EngineeringInputValidation{
   const issues:EngineeringValidationIssue[]=[];
-  const finiteObject=(prefix:string,value:Record<string,unknown>)=>{
-    for(const [key,item] of Object.entries(value)){
+  const finiteObject=(prefix:string,value:unknown)=>{
+    if(!value||typeof value!=='object'){
+      issues.push({field:prefix,message:'Required object is missing.'});
+      return;
+    }
+    for(const [key,item] of Object.entries(value as Record<string,unknown>)){
       if(typeof item==='number'&&!Number.isFinite(item))issues.push({field:`${prefix}.${key}`,message:'Must be a finite number.'});
     }
   };
