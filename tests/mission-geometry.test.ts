@@ -6,6 +6,7 @@ const mission: Mission = {
   type: 'Earth Observation',
   target: 'User-defined target',
   targetPoint: { latitudeDeg: 12.5, longitudeDeg: 77.25, datum: 'WGS84' },
+  groundStation: { name: 'Fixture station', latitudeDeg: 13.72, longitudeDeg: 80.23, datum: 'WGS84', elevationMaskDeg: 10 },
   revisitDays: 2,
   lifetimeYears: 2,
   minElevationDeg: 10,
