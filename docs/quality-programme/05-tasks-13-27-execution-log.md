@@ -196,3 +196,14 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - Source data: CelesTrak fundamentals-of-astrodynamics repository, `datalib/SGP4-VER.TLE` and `software/cpp/TestSGP4/TestSGP4/00005.e`; official verification tutorial at https://celestrak.org/software/tutorials/sgp4-verification.php.
 - The current CI run for the tolerance adjustment is [46411082757](https://github.com/psytronot/Aryaksha/actions/runs/46411082757); results pending at the time of this log update.
 - This single near-Earth object and two epochs are a starter independent reference check, not full SGP4 verification. Task 16 remains PARTIAL.
+
+
+## Task 18 user-interface integration — 2026-11-30
+
+- Added a dedicated **Regional Coverage** workspace to the main Aryaksha navigation.
+- The workspace accepts editable WGS84 GeoJSON Polygon JSON, with optional interior rings/holes; exposes area-coverage threshold, analysis duration, propagation cadence and grid spacing; and uses the active orbit, payload field of view and mission minimum elevation.
+- Displays maximum instantaneous area coverage, best-coverage epoch, area sample count, threshold-window count, boundary-censored access windows and a decimated coverage timeline. Input/calculation errors are surfaced rather than silently replaced.
+- Starter polygon is a clearly described editable example over central India, not a geocoded region boundary.
+- UI implementation commit: `9f2c1b15692f093e9af9ac187f2ccc26cbb55885`.
+- CI: [46413333635](https://github.com/psytronot/Aryaksha/actions/runs/46413333635) is queued/running; browser E2E acceptance and final workflow result are pending.
+- Task 18 remains PARTIAL / TESTED. The model still uses spherical screening geometry and a latitude-weighted grid; access-window threshold crossings are linearly interpolated, not root-refined. No claim of exact ellipsoidal regional coverage or operational revisit assurance is made.
