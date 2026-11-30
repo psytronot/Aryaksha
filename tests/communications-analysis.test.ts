@@ -60,6 +60,19 @@ describe('explicit ground-station geometry and RF link budget', () => {
     expect(Math.abs(result.contactWindows[0].endSeconds - 665.721)).toBeLessThan(10);
   });
 
+  it('returns no contacts for a high-latitude station beyond the orbit inclination at an extreme elevation mask', () => {
+    const edgeMission: Mission = {
+      ...mission,
+      groundStation: { name: 'Polar edge station', latitudeDeg: 89, longitudeDeg: 0, datum: 'WGS84', elevationMaskDeg: 89 },
+    };
+    const edgeOrbit = { altitudeKm: 621.863, a: 7000, e: 0, i: 180 / 2.2, raan: 90, argp: 0, nu: 0 };
+    const result = communicationsAnalysis(edgeMission, payload, spacecraft, edgeOrbit, new Date('2000-01-01T12:00:00.000Z'));
+    expect(result.valid).toBe(true);
+    if (!result.valid) throw new Error(result.error);
+    expect(result.contactWindows).toHaveLength(0);
+    expect(result.contactsPerDay).toBe(0);
+  });
+
   it('rejects invalid station coordinates instead of falling back to a named location', () => {
     const invalidMission = { ...mission, groundStation: { ...mission.groundStation, latitudeDeg: 95 } };
     const result = communicationsAnalysis(invalidMission, payload, spacecraft, orbitFromAltitude(550, 97.6), new Date('2026-01-01T00:00:00.000Z'));
