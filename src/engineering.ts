@@ -8,6 +8,21 @@ export type OrbitDesign=Elements&{altitudeKm:number};
 export const G0=9.80665, SOLAR_CONSTANT=1361, SIGMA=5.670374419e-8, LIGHT_SPEED=299792458, BOLTZMANN_DBM_HZ=-174;
 
 export function orbitFromAltitude(altitudeKm:number,inclinationDeg:number,e=0.001):OrbitDesign{return{altitudeKm,a:EARTH_RADIUS+altitudeKm,e,i:inclinationDeg,raan:0,argp:0,nu:0};}
+
+/**
+ * Nadir pinhole geometric ground-sample distance. Inputs are altitude km,
+ * focal length mm and detector pitch µm; output is metres per pixel.
+ * This excludes off-nadir projection, terrain, distortion, MTF and motion smear.
+ */
+export function nadirGroundSampleDistanceM(altitudeKm:number,focalLengthMm:number,detectorPitchUm:number):number{
+  if(!Number.isFinite(altitudeKm)||altitudeKm<=0)throw new Error('Imaging altitude must be finite and positive.');
+  if(!Number.isFinite(focalLengthMm)||focalLengthMm<=0)throw new Error('Imaging focal length must be finite and positive.');
+  if(!Number.isFinite(detectorPitchUm)||detectorPitchUm<=0)throw new Error('Imaging detector pitch must be finite and positive.');
+  const altitudeM=altitudeKm*1000;
+  const focalLengthM=focalLengthMm/1000;
+  const detectorPitchM=detectorPitchUm/1e6;
+  return altitudeM*detectorPitchM/focalLengthM;
+}
 export function footprintCentralAngleDeg(altitudeKm:number,fovDeg:number):number{
   const r=EARTH_RADIUS+Math.max(0,altitudeKm);
   const halfFov=Math.min(Math.PI/2,Math.max(1e-7,fovDeg*Math.PI/360));
@@ -434,7 +449,7 @@ export function systemVerification(mission:Mission,payload:Payload,spacecraft:Sp
   const validSpacecraft=adcs.valid&&(spacecraft.actuatorMaxTorqueNm==null||(Number.isFinite(spacecraft.actuatorMaxTorqueNm)&&spacecraft.actuatorMaxTorqueNm>0))&&spacecraft.inertiaX>0&&spacecraft.inertiaY>0&&spacecraft.inertiaZ>0&&spacecraft.settlingTimeS>0&&spacecraft.pointingAccuracyDeg>=0&&spacecraft.pointingAccuracyDeg<90&&spacecraft.solarEfficiency>0&&spacecraft.solarEfficiency<=1&&spacecraft.emissivity>0&&spacecraft.emissivity<=1&&spacecraft.absorptivity>=0&&spacecraft.absorptivity<=1&&spacecraft.batteryEfficiencyPct>0&&spacecraft.batteryEfficiencyPct<=100&&spacecraft.batteryDoDPct>0&&spacecraft.batteryDoDPct<=100&&spacecraft.solarDegradationPct>=0&&spacecraft.solarDegradationPct<100&&spacecraft.thermalHotFactor>0&&spacecraft.thermalColdFactor>0;
   const validTarget=mission.targetPoint.datum==='WGS84'&&mission.targetPoint.latitudeDeg>=-90&&mission.targetPoint.latitudeDeg<=90&&mission.targetPoint.longitudeDeg>=-180&&mission.targetPoint.longitudeDeg<=180;
   const validInputs=validOrbit&&validPayload&&validSpacecraft&&validTarget&&mission.revisitDays>0&&mission.lifetimeYears>0&&mission.minElevationDeg>=0&&mission.minElevationDeg<90&&mission.maxMassKg>0;
-  const gsdM=orbit.altitudeKm*1000*(payload.detectorPitchUm*1e-6)/(payload.focalLengthMm*1e-3),gsdPass=Number.isFinite(gsdM)&&gsdM<=payload.resolutionM;
+  const gsdM=(()=>{try{return nadirGroundSampleDistanceM(orbit.altitudeKm,payload.focalLengthMm,payload.detectorPitchUm);}catch{return NaN;}})(),gsdPass=Number.isFinite(gsdM)&&gsdM<=payload.resolutionM;
   const maneuver=maneuverDeltaV(orbit,Math.max(120,orbit.altitudeKm+100),orbit.i),maneuverFeasible=propulsion.deltaVms>=maneuver.totalDvMs;
   const checks=[
     {id:'SYS-INPUT',name:'Engineering inputs valid',value:validInputs?1:0,limit:1,unit:'bool',pass:validInputs},
