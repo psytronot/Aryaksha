@@ -1,4 +1,4 @@
-import { EARTH_RADIUS, MU, Elements, sampleOrbit } from './orbit';
+import { EARTH_RADIUS, MU, Elements, sampleOrbitAtEpoch } from './orbit';
 
 export type Mission={name:string;type:string;target:string;revisitDays:number;lifetimeYears:number;minElevationDeg:number;maxMassKg:number;launchSite:string};
 export type Payload={name:string;massKg:number;powerW:number;dataRateMbps:number;fovDeg:number;resolutionM:number;dutyCyclePct:number;focalLengthMm:number;detectorPitchUm:number};
@@ -26,10 +26,10 @@ function haversineDeg(lat1:number,lon1:number,lat2:number,lon2:number){const p1=
 function elevationFromCentralAngle(centralAngleDeg:number,altitudeKm:number){const psi=centralAngleDeg*Math.PI/180,r=EARTH_RADIUS+altitudeKm;return Math.atan2(r*Math.cos(psi)-EARTH_RADIUS,r*Math.sin(psi))*180/Math.PI;}
 function targetCoordinates(target:string){const v=target.toLowerCase();if(v.includes('india'))return{lat:22.5,lon:78.96};if(v.includes('bengaluru')||v.includes('bangalore'))return{lat:12.9716,lon:77.5946};if(v.includes('chennai'))return{lat:13.0827,lon:80.2707};if(v.includes('mumbai'))return{lat:19.076,lon:72.8777};if(v.includes('delhi'))return{lat:28.6139,lon:77.209};return null;}
 
-export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesign){
+export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesign,analysisEpoch:Date){
   const target=targetCoordinates(mission.target);
   if(!target) return {target:null,footprintDeg:0,footprintRadiusKm:0,horizonDeg:0,accessCount:0,accessFraction:0,accessSeconds:0,revisitDays:Infinity,passesWithinRequirement:false,valid:false,error:'Unknown mission target'};
-  const footprintDeg=footprintCentralAngleDeg(orbit.altitudeKm,payload.fovDeg), horizonDeg=horizonCentralAngleDeg(orbit.altitudeKm,mission.minElevationDeg), duration=48*3600, step=30, samples=sampleOrbit(orbit,duration,step), starts:number[]=[];
+  const footprintDeg=footprintCentralAngleDeg(orbit.altitudeKm,payload.fovDeg), horizonDeg=horizonCentralAngleDeg(orbit.altitudeKm,mission.minElevationDeg), duration=48*3600, step=30, samples=sampleOrbitAtEpoch(orbit,duration,analysisEpoch,step), starts:number[]=[];
   let inAccess=false,accessStart=0,accessSeconds=0;
   for(const sample of samples){
     const angle=haversineDeg(sample.lla.lat,sample.lla.lon,target.lat,target.lon),elevation=elevationFromCentralAngle(angle,orbit.altitudeKm),visible=angle<=footprintDeg&&elevation>=mission.minElevationDeg;
@@ -267,8 +267,8 @@ export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraf
   const storageOverflowGb=Math.max(0,generatedGbPerDay-spacecraft.dataStorageGb),dataMarginGbPerDay=capacityGb-generatedGbPerDay;
   return{groundStation:station,referenceElevationDeg:elevation,rangeKm,fsplDb,receivedDbm,noiseDbm,cnrDb,marginDb,referenceContactMinutes:contactMin,contactsPerDay,capacityGb,generatedGbPerDay,storageOverflowGb,dataMarginGbPerDay,pass:marginDb>=0&&storageOverflowGb<=0&&dataMarginGbPerDay>=0};
 }
-export function systemVerification(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign){
-  const geometry=missionGeometry(mission,payload,orbit),propulsion=propulsionAnalysis(spacecraft,payload.massKg),power=powerAnalysis(mission,payload,spacecraft,orbit),thermal=thermalAnalysis(payload,spacecraft),comms=communicationsAnalysis(mission,payload,spacecraft,orbit),adcs=adcsAnalysis(spacecraft,payload,orbit),massKg=propulsion.wetMassKg;
+export function systemVerification(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign,analysisEpoch:Date){
+  const geometry=missionGeometry(mission,payload,orbit,analysisEpoch),propulsion=propulsionAnalysis(spacecraft,payload.massKg),power=powerAnalysis(mission,payload,spacecraft,orbit),thermal=thermalAnalysis(payload,spacecraft),comms=communicationsAnalysis(mission,payload,spacecraft,orbit),adcs=adcsAnalysis(spacecraft,payload,orbit),massKg=propulsion.wetMassKg;
   const finite=[mission.revisitDays,mission.lifetimeYears,mission.minElevationDeg,mission.maxMassKg,payload.massKg,payload.powerW,payload.dataRateMbps,payload.fovDeg,payload.resolutionM,payload.dutyCyclePct,payload.focalLengthMm,payload.detectorPitchUm,spacecraft.dryMassKg,spacecraft.panelAreaM2,spacecraft.solarEfficiency,spacecraft.batteryWh,spacecraft.basePowerW,spacecraft.txPowerW,spacecraft.frequencyMHz,spacecraft.bandwidthMHz,spacecraft.downlinkMbps,spacecraft.dataStorageGb,spacecraft.thrustN,spacecraft.ispS,spacecraft.propellantKg,spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ,spacecraft.pointingAccuracyDeg,spacecraft.settlingTimeS,spacecraft.thermalAreaM2,spacecraft.absorptivity,spacecraft.emissivity,spacecraft.batteryEfficiencyPct,spacecraft.batteryDoDPct,spacecraft.solarDegradationPct,spacecraft.thermalHotFactor,spacecraft.thermalColdFactor,orbit.altitudeKm,orbit.e,orbit.i,orbit.raan,orbit.argp,orbit.nu].every(Number.isFinite);
   const validOrbit=finite&&orbit.altitudeKm>=120&&orbit.altitudeKm<=50000&&orbit.e>=0&&orbit.e<1&&orbit.i>=0&&orbit.i<=180;
   const validPayload=payload.massKg>=0&&payload.fovDeg>0&&payload.fovDeg<=180&&payload.resolutionM>0&&payload.dutyCyclePct>=0&&payload.dutyCyclePct<=100&&payload.focalLengthMm>0&&payload.detectorPitchUm>0;
