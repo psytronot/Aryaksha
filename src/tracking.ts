@@ -44,6 +44,9 @@ export function propagateSgp4(t: Tracking, date: Date) {
   return {
     r: [result.position.x, result.position.y, result.position.z],
     v: [result.velocity.x, result.velocity.y, result.velocity.z],
+    frame: 'TEME' as const,
+    positionUnit: 'km' as const,
+    velocityUnit: 'km/s' as const,
     lla: {
       lat: (geo.latitude * 180) / Math.PI,
       lon: (geo.longitude * 180) / Math.PI,
