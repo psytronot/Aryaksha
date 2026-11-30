@@ -172,3 +172,28 @@ The following bounded implementation work was added after the initial audit entr
 - Browser smoke tests: pending at addendum authoring time; check the workflow run before treating it as passed.
 
 **Revised task disposition:** Task 03 PARTIAL; Task 04 PARTIAL; Task 05 PARTIAL; Task 06 BLOCKED; Task 07 PARTIAL; Task 08 PARTIAL; Task 09 PARTIAL; Task 10 BLOCKED; Task 11 PARTIAL; Task 12 BLOCKED. No task in this ten-task group is declared fully closed.
+
+
+## Structural mechanics foundation — 2026-11-30
+
+**Status: IMPLEMENTED SUBSET — analytical cantilever mechanics and one-dimensional sizing only.**
+
+Added `src/structural/beam.ts` and `tests/structural-foundation.test.ts`.
+
+### Implemented model
+- SI-only inputs: m, N, Pa, kg/m³.
+- Material record requires Young's modulus, density, user-supplied allowable bending stress and provenance source/revision. The application supplies no default real-world material allowables.
+- Load case is an explicit fixed-free prismatic rectangular cantilever with a transverse point load at the free end.
+- Euler-Bernoulli small-deflection equations compute second moment of area, maximum bending moment/stress, tip deflection, stress utilisation and beam mass.
+- A deterministic bounded bisection sizing routine minimises section height (and mass for fixed width/length) subject to the supplied bending-stress and tip-deflection limits.
+- Optimiser distinguishes OPTIMAL, INFEASIBLE and MAX_ITERATIONS outcomes; it does not silently relax constraints.
+
+### Model boundary
+This is not a general structural solver or FEM implementation. It does not cover shear stress, distributed loads, self-weight deflection, shear deformation, stress concentrations, fatigue, buckling, plasticity, composites, thermal loads, dynamic loads, joints, plates, shells or 3D geometry. The allowable stress must be supplied by the user with traceable provenance and appropriate design factors already resolved by the responsible engineering process. The synthetic test material is explicitly not an engineering allowable.
+
+### Verification status
+- CI at test-contract commit `cade971a18c3511f1ad1fdbb202c965b21b75081` exposed four TypeScript nullability errors in test assertions; these were corrected in `41db814b2146ab305bd12f1e3f866574e5e46cdb`.
+- The workflow for `41db814b2146ab305bd12f1e3f866574e5e46cdb` was running at the time this addendum was authored. No passing CI claim is made until its final job results are inspected.
+- The red phase was not observed locally because this session has GitHub repository access but no local checkout/test runner. The initial contract commit did trigger CI, but it was a typecheck failure caused by test nullability, not a demonstrated missing-production-behavior failure. This does not satisfy the strict recorded TDD red-green requirement.
+
+**Next engineering gates:** add axial and torsional members; introduce load combinations and boundary-condition schemas; add beam reference benchmarks with independently sourced material/allowable provenance; then build truss/frame solvers and a FEM assembly pipeline. No structural release or certification claim is made.
