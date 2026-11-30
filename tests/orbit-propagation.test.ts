@@ -133,12 +133,12 @@ describe('epoch-explicit ground-track sampling', () => {
 });
 
 describe('inertial/Earth-fixed rotation invariants', () => {
-  it('rejects malformed vectors and invalid Earth-rotation epochs', () => {
+  test('rejects malformed vectors and invalid Earth-rotation epochs', () => {
     expect(() => eciToEcef([1, 2], new Date('2026-01-01T00:00:00.000Z'))).toThrow(/three finite/i);
     expect(() => ecefToEci([1, 2, 3], new Date('invalid'))).toThrow(/epoch/i);
   });
 
-  it('preserves vector norm and round-trips through the same epoch rotation', () => {
+  test('preserves vector norm and round-trips through the same epoch rotation', () => {
     const epoch = new Date('2026-01-01T12:00:00.000Z');
     const inertial: [number, number, number] = [6524.834, 6862.875, 6448.296];
     const earthFixed = eciToEcef(inertial, epoch);
