@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { regionalMissionCoverage, orbitFromAltitude, type Payload } from '../src/engineering';
+import { sampleOrbitAtEpoch } from '../src/orbit';
 import {
   calculateRegionalCoveragePercent,
   sampleWgs84PolygonArea,
@@ -81,16 +82,20 @@ describe('regional coverage over an explicit orbital epoch', () => {
   };
 
   it('reports instantaneous area coverage and threshold windows across a propagated timeline', () => {
+    const epoch = new Date('2026-01-01T00:00:00.000Z');
+    const orbit = orbitFromAltitude(550, 0);
+    const first = sampleOrbitAtEpoch(orbit, 60, epoch, 30)[0];
+    const lat = first.lla.lat, lon = first.lla.lon, delta = 0.15;
+    const region: Wgs84Polygon = {
+      type: 'Polygon', crs: 'WGS84',
+      coordinates: [[
+        [lon - delta, lat - delta], [lon + delta, lat - delta],
+        [lon + delta, lat + delta], [lon - delta, lat + delta],
+        [lon - delta, lat - delta],
+      ]],
+    };
     const result = regionalMissionCoverage(
-      square,
-      orbitFromAltitude(550, 0),
-      payload,
-      0,
-      new Date('2026-01-01T00:00:00.000Z'),
-      60,
-      30,
-      50,
-      0.1,
+      region, orbit, payload, 0, epoch, 60, 30, 50, 0.05,
     );
     expect(result.valid).toBe(true);
     expect(result.timeline).toHaveLength(3);
@@ -99,7 +104,7 @@ describe('regional coverage over an explicit orbital epoch', () => {
     expect(result.minimumCoveragePercent).toBe(50);
     expect(result.accessWindows.length).toBeGreaterThan(0);
     expect(result.accessWindows[0].startCensored).toBe(true);
-    expect(result.gridSpacingDeg).toBe(0.1);
+    expect(result.gridSpacingDeg).toBe(0.05);
     expect(result.areaSampleCount).toBeGreaterThan(0);
     expect(result.semantics).toContain('percentage');
   });
