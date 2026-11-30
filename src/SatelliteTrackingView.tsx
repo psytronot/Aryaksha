@@ -428,6 +428,9 @@ export default function SatelliteTrackingView() {
           {tleAgeHours !== null && tleAgeHours > 72 && (
             <div className="sat-track-warning-panel">Orbital elements are over 72 hours old. Refresh before relying on pass timing.</div>
           )}
+          {tracking?.checksumStatus === 'NOT_PROVIDED' && (
+            <div className="sat-track-warning-panel">The source omitted TLE checksum columns. The record was structurally parsed, but checksum integrity could not be verified.</div>
+          )}
           <label className="sat-track-field">
             <span>IMPORT TLE · NAME + TWO LINES</span>
             <textarea rows={4} value={manualTle} onChange={event => setManualTle(event.target.value)} placeholder={'ISS (ZARYA)\n1 25544 …\n2 25544 …'} />
