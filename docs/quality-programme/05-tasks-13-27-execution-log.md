@@ -27,7 +27,7 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 - Task 13 is IMPLEMENTED / TESTED: a canonical Cartesian state-vector contract now fixes km/km·s⁻¹ field units and explicit frame, time scale and epoch; runtime validation rejects invalid vectors and incompatible frame/time-scale pairings. Classical Keplerian states are labelled `KEPLERIAN_ECI_APPROX`/UTC, SGP4 remains TEME/UTC, and the Orekit schema remains EME2000/TAI. Compatibility checks reject cross-frame or cross-epoch arithmetic; no unsupported conversion is silently performed.
 - Task 14 is PARTIAL / TESTED: the GMST/UTC approximation and omitted UT1, polar motion and EOP corrections are documented; a mathematically inverse `ecefToEci` rotation and finite-vector/date guards were added, with norm-preservation and round-trip tests. Independent EOP/reference cases and high-accuracy transformation remain OPEN.
 - Task 15 is TESTED: `sampleOrbitAtEpoch` requires an explicit valid UTC Date, validates duration/step, includes the exact analysis-window endpoint, and returns Earth-fixed samples tied to that epoch. Mission geometry and system verification receive the analysis epoch explicitly; simulation and telemetry share the same named application epoch. The legacy `sampleOrbit` API remains as a deprecated compatibility wrapper. The browser smoke suite passed on the implementation commit; live deployed integration was skipped on PR events.
-- Task 16 is PARTIAL / TESTED: TLE ingestion enforces 69-column records, checks both checksums, verifies line-pair catalog identity, and retains original lines, catalog number, parsed TLE epoch and source identity. Propagated SGP4 states carry TEME/UTC, km, km/s, TLE epoch, state epoch and source identity. Tests cover valid ingestion, checksum mismatch, mismatched catalog IDs and state metadata. Published Vallado-compatible reference-vector tests and gravity-constant/tolerance provenance remain OPEN.
+- Task 16 is PARTIAL / TESTED: TLE ingestion enforces 69-column records, checks both checksums, verifies line-pair catalog identity, and retains original lines, catalog number, parsed TLE epoch and source identity. Propagated SGP4 states carry TEME/UTC, km, km/s, TLE epoch, state epoch and source identity. Tests cover valid ingestion, checksum mismatch, mismatched catalog IDs and state metadata. Published Vallado-compatible reference-vector tests and gravity-constant/tolerance provenance remain OPEN. TLE sources that omit checksum columns are accepted only as `NOT_PROVIDED` with an explicit provenance warning; present checksums are still verified and mismatches rejected.
 - Task 17 is IMPLEMENTED / TESTED: mission geometry now requires explicit WGS84 geodetic point coordinates in degrees; target text is a label only and no longer maps to hard-coded place coordinates. Latitude/longitude bounds and missing coordinates are rejected, with no silent longitude wrapping. The mission UI exposes coordinate inputs; regional polygon targets remain out of scope for this point-target contract.
 - Task 18 remains BLOCKED pending area-coverage semantics and geometry implementation decision.
 - Task 19 is PARTIAL / TESTED for point targets: access is defined as simultaneous nadir-footprint inclusion and minimum-elevation satisfaction; sampled rise/set transitions are bracketed and refined by bisection to 0.1 seconds, with cadence, tolerance and window-boundary censoring reported. Refinement failures are explicit. Tangent/very short events can still be missed between 30-second samples, and independent reference passes are not yet available.
@@ -118,13 +118,13 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 - Added required WGS84 ground-station coordinates and elevation mask to the mission contract and UI; station name is a label only.
 - Removed station-name coordinate heuristics. Contact opportunities are derived over 24 hours from the explicit orbit/station geometry, with 30-second bracketing and 0.1-second rise/set refinement.
 - RF link budget now exposes receiver noise figure, additional losses and required C/N (defaults 3/2/10 dB, clearly documented); capacity is based on geometric contact duration and configured downlink rate.
-- Added valid/invalid station geometry tests and `docs/engineering/comms-link-budget-contract.md`.
+- Added valid/invalid station geometry tests and `docs/engineering/comms-link-budget-contract.md`. Typecheck and unit tests passed in CI run [46406346560](https://github.com/psytronot/Aryaksha/actions/runs/46406346560); production build was still running at the time of this note.
 
 ## Task 27 implementation evidence
 
 - Added `validateEngineeringInputs` with field-level issues for mission, target, station, payload, spacecraft and orbit inputs.
 - Valid zero duty cycles and equatorial coordinates are preserved; invalid signs/ranges are reported rather than silently coerced.
-- System verification now returns `ENGINEERING_MODEL_VERSION`, `inputValidation` and the combined validity state. Added tests for zero-valued valid inputs and multiple field-level failures.
+- System verification now returns `ENGINEERING_MODEL_VERSION`, `inputValidation` and the combined validity state. Added tests for zero-valued valid inputs and multiple field-level failures. Typecheck and unit tests passed in CI run [46406346560](https://github.com/psytronot/Aryaksha/actions/runs/46406346560); production build was still running at the time of this note.
 - Remaining work: audit every independent model for silent clamping, implicit defaults and missing source/version provenance; not all outputs yet carry full provenance metadata.
 
 ## Immediate next execution sequence
@@ -146,7 +146,7 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 | 14 | PARTIAL / TESTED | Independent UT1/EOP reference cases |
 | 15 | TESTED | No outstanding software gate identified; legacy wrapper remains deprecated |
 | 16 | PARTIAL / TESTED | Independent Vallado-compatible reference vectors |
-| 17 | IMPLEMENTED / TESTED | Browser E2E evidence pending |
+| 17 | IMPLEMENTED / TESTED | Browser smoke suite has a separate satellite-tracking acceptance failure to resolve |
 | 18 | BLOCKED | Coverage semantics and geometry implementation decision |
 | 19 | PARTIAL / TESTED | Tangent-event handling and independent reference passes |
 | 20 | IMPLEMENTED / TESTED | Independent revisit benchmark and broader boundary scenarios |
