@@ -166,6 +166,14 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 | 26 | PARTIAL / TESTED | Attitude/terrain contracts and independent off-nadir reference cases |
 | 27 | PARTIAL / TESTED | Complete per-model clamp/default audit and source provenance |
 
+
+## Latest verification checkpoint — 2026-11-30
+
+- CI run [46407152454](https://github.com/psytronot/Aryaksha/actions/runs/46407152454): TypeScript typecheck, unit tests, production build and Orekit Maven tests all passed.
+- Browser smoke tests are running in the same workflow; no pass claim is made until the job completes.
+- AppDeploy acceptance scenario contract run [46407131815](https://github.com/psytronot/Aryaksha/actions/runs/46407131815) completed successfully.
+- Live Orekit integration smoke tests were skipped on the PR workflow; deployed service health and live calculation remain unverified.
+
 ## Release restrictions
 
 Work remains isolated on the named branch and draft PR. Do not merge, deploy, change hosting, or describe the educational models as certified, flight-ready, or independently validated. Every task must be advanced with code/test evidence and its own status update.
