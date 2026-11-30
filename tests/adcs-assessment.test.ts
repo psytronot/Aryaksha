@@ -28,6 +28,7 @@ describe('ADCS preliminary torque estimate boundary', () => {
   it('compares against an explicitly supplied actuator torque without treating it as validated hardware data', () => {
     const configured = { ...spacecraft, actuatorMaxTorqueNm: 0.05 };
     const result = adcsAnalysis(configured, payload, orbitFromAltitude(550, 97.6));
+    if (!result.valid) throw new Error(result.error);
     expect(result.actuatorMarginNm).toBeCloseTo(0.05 - result.requiredTorqueNm, 12);
     expect(result.actuatorAssessment).toBe('USER_INPUT_NOT_VERIFIED');
   });
