@@ -33,7 +33,9 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 - Task 19 is PARTIAL / TESTED for point targets: access is defined as simultaneous nadir-footprint inclusion and minimum-elevation satisfaction; sampled rise/set transitions are bracketed and refined by bisection to 0.1 seconds, with cadence, tolerance and window-boundary censoring reported. Refinement failures are explicit. Tangent/very short events can still be missed between 30-second samples, and independent reference passes are not yet available.
 - Task 20 is IMPLEMENTED / TESTED: revisit is defined as the maximum observed consecutive start-to-start gap inside the finite analysis interval. Periodic wraparound is removed; zero/one-event cases are not presented as measured revisit; analysis-window length, observed-gap count and first/last boundary censoring are reported.
 - Task 21 remains BLOCKED pending traceable independent benchmark data and tolerances.
-- Tasks 22–26 remain OPEN or input-dependent as defined in the proposed register; no hardware-specific or independent engineering validation is claimed.
+- Task 22 is PARTIAL / TESTED: the fixed 0.002 N·m actuator assumption is removed; rated actuator torque is optional user input and margins are labelled unverified. The manoeuvre-torque estimate has explicit units, input validation and exclusions. Hardware-specific actuator/disturbance validation remains OPEN.
+- Tasks 23–25 remain OPEN or input-dependent as defined in the proposed register; no mission-specific EPS, thermal or communications validation is claimed.
+- Task 26 is PARTIAL / TESTED: a strict nadir pinhole GSD function now validates units and inputs; off-nadir, terrain, distortion, MTF, smear and delivered-resolution effects remain out of scope.
 - Task 27 remains OPEN; a complete engineering input/provenance audit and regression evidence are not yet recorded.
 
 ## Task 13 implementation evidence
@@ -74,6 +76,20 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 - Tests cover root refinement, unbracketed events, no/one/multiple access windows, no-wraparound behavior and censored boundaries. The independent truth-data and tangent-event limitations remain open.
 - Implementation commit: `d1f8ceab22ecb18eba59a71f3ff08a1893eb6e65`; convergence guard: `335232ffd474a7286669eae26300f8d2d84c2e37`; integrated assertions and boundary tests are in subsequent commits.
 
+
+## Task 22 implementation evidence
+
+- Removed the unexplained fixed 0.002 N·m actuator torque assumption.
+- Added optional `actuatorMaxTorqueNm` user input, `NOT_ASSESSED` when absent and `USER_INPUT_NOT_VERIFIED` when supplied. Invalid inertia, pointing and settling inputs produce explicit invalid-result diagnostics.
+- Added `docs/engineering/adcs-preliminary-torque-contract.md` and tests for absent actuator data, explicit rating comparison and invalid inputs.
+- CI run [46404320225](https://github.com/psytronot/Aryaksha/actions/runs/46404320225): typecheck, unit tests, build and Orekit Maven tests passed. Browser E2E was queued; live deployed checks are skipped on PR events.
+
+## Task 26 implementation evidence
+
+- Added `nadirGroundSampleDistanceM` with explicit km/mm/µm-to-SI conversion and positive finite input validation; `systemVerification` now uses the shared function.
+- Added synthetic 500 km / 500 mm / 5 µm reference test (5 m/pixel) and invalid-input tests; documented the nadir-only model and omitted effects in `docs/engineering/nadir-gsd-contract.md`.
+- Latest CI is pending for this change at the time of this checkpoint.
+
 ## Immediate next execution sequence
 
 1. Add traceable Vallado-compatible SGP4 reference vectors and gravity-constant/tolerance provenance.
@@ -82,7 +98,7 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 4. Complete tangent/grazing-event handling and independent point-access reference cases for Task 19.
 5. Add broader independent revisit benchmark scenarios for Task 20.
 6. Complete the independent access/revisit benchmark suite for Task 21.
-7. Improve ADCS, EPS, thermal, communications and imaging assumptions with sourced parameters and boundary tests.
+7. Implement and validate scenario-based EPS energy balance, conceptual thermal assumptions and explicit ground-station/RF link-budget inputs (Tasks 23–25).
 8. Complete the engineering input/provenance audit in Task 27.
 
 ## Current status ledger
@@ -98,11 +114,11 @@ Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18�
 | 19 | PARTIAL / TESTED | Tangent-event handling and independent reference passes |
 | 20 | IMPLEMENTED / TESTED | Independent revisit benchmark and broader boundary scenarios |
 | 21 | BLOCKED | Independent reference dataset and tolerances |
-| 22 | OPEN | Actuator and disturbance parameters |
+| 22 | PARTIAL / TESTED | Manufacturer actuator ratings and disturbance/environmental data |
 | 23 | OPEN | Mission and hardware profile |
 | 24 | OPEN | Geometry, attitude, material properties and reference case |
 | 25 | OPEN | Station coordinates, elevation masks and RF parameters |
-| 26 | OPEN | Attitude and terrain contracts for expanded imaging geometry |
+| 26 | PARTIAL / TESTED | Attitude/terrain contracts and independent off-nadir reference cases |
 | 27 | OPEN | Domain-specific valid ranges and complete input audit |
 
 ## Release restrictions
