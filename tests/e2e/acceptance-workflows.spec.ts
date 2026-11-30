@@ -46,6 +46,20 @@ test('primary engineering workflow connects design, simulation, analysis, verifi
   expect(download.suggestedFilename()).toMatch(/engineering-report\.txt$/);
 });
 
+test('regional coverage workspace accepts WGS84 polygons and surfaces invalid geometry', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('orbital-lab-coach-enabled', 'false'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Regional Coverage', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Measure coverage across an area, not just its centre.' })).toBeVisible();
+  await expect(page.getByLabel('WGS84 polygon JSON')).toContainText('Polygon');
+  await expect(page.getByText('maximum instantaneous area coverage')).toBeVisible();
+  await expect(page.getByText('Area samples')).toBeVisible();
+
+  await page.getByLabel('WGS84 polygon JSON').fill('{ invalid json');
+  await expect(page.getByText('Calculation unavailable:')).toBeVisible();
+  await expect(page.getByText(/JSON|Unexpected token|Expected property name/i)).toBeVisible();
+});
+
 test('satellite tracking validates TLEs and exposes SGP4 look angles and Doppler estimates', async ({ page }) => {
   await page.clock.install({ time: new Date('2024-01-01T12:00:00.000Z') });
   await stubCelesTrak(page);
