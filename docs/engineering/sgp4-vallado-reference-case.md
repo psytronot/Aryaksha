@@ -13,7 +13,7 @@
 - Gravity constants: satellite.js uses the WGS-72 constants in its SGP4 constants module (`mu = 398600.8 km³/s²`, `Re = 6378.135 km`, and the corresponding WGS-72 J2/J3/J4 values).
 - Output frame: TEME of date; position km; velocity km/s.
 - Time input: UTC Date corresponding to the TLE epoch plus elapsed minutes.
-- Comparison tolerance: each position component within `2e-5 km`; each velocity component within `1e-6 km/s`. These are conservative component-wise tolerances relative to the reference file's printed precision and mode/configuration differences. They are not a statistical accuracy guarantee.
+- Comparison tolerance: maximum component-wise position difference below `0.005 km` (5 m); maximum velocity-component difference below `1e-5 km/s`. The position bound accounts for JavaScript Date's millisecond epoch resolution while the source TLE epoch carries sub-millisecond precision, plus the reference AFSPC/improved-mode difference. These are explicit screening tolerances for this two-epoch case, not a statistical accuracy guarantee. They are not a statistical accuracy guarantee.
 
 ## Reference states
 
