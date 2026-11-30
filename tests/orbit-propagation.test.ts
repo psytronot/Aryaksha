@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import {
   EARTH_RADIUS,
   MU,
+  eciToEcef,
+  ecefToEci,
   propagate,
   propagateState,
   sampleOrbitAtEpoch,
@@ -127,5 +129,19 @@ describe('epoch-explicit ground-track sampling', () => {
     expect(() => sampleOrbitAtEpoch(leoOrbit, 60, new Date('invalid'), 30)).toThrow(/epoch/i);
     expect(() => sampleOrbitAtEpoch(leoOrbit, -1, epoch, 30)).toThrow(/duration/i);
     expect(() => sampleOrbitAtEpoch(leoOrbit, 60, epoch, 0)).toThrow(/step/i);
+  });
+});
+
+describe('inertial/Earth-fixed rotation invariants', () => {
+  it('preserves vector norm and round-trips through the same epoch rotation', () => {
+    const epoch = new Date('2026-01-01T12:00:00.000Z');
+    const inertial = [6524.834, 6862.875, 6448.296];
+    const earthFixed = eciToEcef(inertial, epoch);
+    const recovered = ecefToEci(earthFixed, epoch);
+
+    expect(Math.hypot(...earthFixed)).toBeCloseTo(Math.hypot(...inertial), 10);
+    recovered.forEach((component, index) => {
+      expect(component).toBeCloseTo(inertial[index], 10);
+    });
   });
 });
