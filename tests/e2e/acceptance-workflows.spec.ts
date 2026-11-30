@@ -51,7 +51,7 @@ test('regional coverage workspace accepts WGS84 polygons and surfaces invalid ge
   await page.goto('/');
   await page.getByRole('button', { name: 'Regional Coverage', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Measure coverage across an area, not just its centre.' })).toBeVisible();
-  await expect(page.getByLabel('WGS84 polygon JSON')).toContainText('Polygon');
+  await expect(page.getByLabel('WGS84 polygon JSON')).toHaveValue(/Polygon/);
   await expect(page.getByText('maximum instantaneous area coverage')).toBeVisible();
   await expect(page.getByText('Area samples')).toBeVisible();
 
