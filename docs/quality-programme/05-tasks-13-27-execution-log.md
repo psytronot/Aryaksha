@@ -30,8 +30,8 @@ Tasks 13â€“17 now have implementation commits and focused CI evidence; Tasks 18â
 - Task 16 is PARTIAL / TESTED: TLE ingestion enforces 69-column records, checks both checksums, verifies line-pair catalog identity, and retains original lines, catalog number, parsed TLE epoch and source identity. Propagated SGP4 states carry TEME/UTC, km, km/s, TLE epoch, state epoch and source identity. Tests cover valid ingestion, checksum mismatch, mismatched catalog IDs and state metadata. Published Vallado-compatible reference-vector tests and gravity-constant/tolerance provenance remain OPEN.
 - Task 17 is IMPLEMENTED / TESTED: mission geometry now requires explicit WGS84 geodetic point coordinates in degrees; target text is a label only and no longer maps to hard-coded place coordinates. Latitude/longitude bounds and missing coordinates are rejected, with no silent longitude wrapping. The mission UI exposes coordinate inputs; regional polygon targets remain out of scope for this point-target contract.
 - Task 18 remains BLOCKED pending area-coverage semantics and geometry implementation decision.
-- Task 19 remains OPEN pending a defined access predicate, target/station inputs and independent reference cases.
-- Task 20 remains OPEN pending a selected revisit metric and finite-window semantics.
+- Task 19 is PARTIAL / TESTED for point targets: access is defined as simultaneous nadir-footprint inclusion and minimum-elevation satisfaction; sampled rise/set transitions are bracketed and refined by bisection to 0.1 seconds, with cadence, tolerance and window-boundary censoring reported. Refinement failures are explicit. Tangent/very short events can still be missed between 30-second samples, and independent reference passes are not yet available.
+- Task 20 is IMPLEMENTED / TESTED: revisit is defined as the maximum observed consecutive start-to-start gap inside the finite analysis interval. Periodic wraparound is removed; zero/one-event cases are not presented as measured revisit; analysis-window length, observed-gap count and first/last boundary censoring are reported.
 - Task 21 remains BLOCKED pending traceable independent benchmark data and tolerances.
 - Tasks 22â€“26 remain OPEN or input-dependent as defined in the proposed register; no hardware-specific or independent engineering validation is claimed.
 - Task 27 remains OPEN; a complete engineering input/provenance audit and regression evidence are not yet recorded.
@@ -65,14 +65,23 @@ Tasks 13â€“17 now have implementation commits and focused CI evidence; Tasks 18â
 - Implementation commits: `431b002f07667e23260d5554c9b068f6907d3f60` (WGS84 target contract and no name lookup), `469effdd933504c25d873a028d651e47547e85b3` (mission UI coordinate fields), and `5e744283063e14c68f4b4c36e9062fd10e3078fc` (coordinate-contract documentation).
 - CI run: [46403023707](https://github.com/psytronot/Aryaksha/actions/runs/46403023707). Web typecheck, unit tests and build passed; browser E2E was pending at the time of this checkpoint.
 
+
+## Task 19â€“20 implementation evidence
+
+- Implemented `refineThresholdCrossing` using deterministic bisection, with explicit finite-input/bracket validation and convergence failure handling.
+- Mission point-access analysis now brackets rise/set transitions at the 30-second sample cadence and refines event times to a 0.1-second interval tolerance. Results expose the access predicate, cadence, tolerance and boundary-censored windows.
+- Implemented `summarizeRevisit`: maximum observed consecutive start-to-start gap, no periodic wraparound, explicit `NO_ACCESS` / `INSUFFICIENT_EVENTS` states, observed-gap count and first/last boundary-censor flags.
+- Tests cover root refinement, unbracketed events, no/one/multiple access windows, no-wraparound behavior and censored boundaries. The independent truth-data and tangent-event limitations remain open.
+- Implementation commit: `d1f8ceab22ecb18eba59a71f3ff08a1893eb6e65`; convergence guard: `335232ffd474a7286669eae26300f8d2d84c2e37`; integrated assertions and boundary tests are in subsequent commits.
+
 ## Immediate next execution sequence
 
 1. Add traceable Vallado-compatible SGP4 reference vectors and gravity-constant/tolerance provenance.
 2. Obtain authoritative UT1/EOP reference cases to complete Task 14 accuracy validation.
 3. Define polygon/area coverage semantics and select a validated geometry implementation before unblocking Task 18.
-4. Define the point-access predicate and implement deterministic rise/set event bracketing/refinement for Task 19.
-5. Define revisit metrics with finite-window censoring for Task 20.
-6. Complete an independent access/revisit benchmark suite for Task 21.
+4. Complete tangent/grazing-event handling and independent point-access reference cases for Task 19.
+5. Add broader independent revisit benchmark scenarios for Task 20.
+6. Complete the independent access/revisit benchmark suite for Task 21.
 7. Improve ADCS, EPS, thermal, communications and imaging assumptions with sourced parameters and boundary tests.
 8. Complete the engineering input/provenance audit in Task 27.
 
@@ -86,8 +95,8 @@ Tasks 13â€“17 now have implementation commits and focused CI evidence; Tasks 18â
 | 16 | PARTIAL / TESTED | Independent Vallado-compatible reference vectors |
 | 17 | IMPLEMENTED / TESTED | Browser E2E evidence pending |
 | 18 | BLOCKED | Coverage semantics and geometry implementation decision |
-| 19 | OPEN | Access predicate and independent reference cases |
-| 20 | OPEN | Revisit metric and finite-window semantics |
+| 19 | PARTIAL / TESTED | Tangent-event handling and independent reference passes |
+| 20 | IMPLEMENTED / TESTED | Independent revisit benchmark and broader boundary scenarios |
 | 21 | BLOCKED | Independent reference dataset and tolerances |
 | 22 | OPEN | Actuator and disturbance parameters |
 | 23 | OPEN | Mission and hardware profile |
