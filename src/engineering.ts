@@ -3,7 +3,7 @@ import { EARTH_RADIUS, MU, Elements, propagateStateAtEpoch, sampleOrbitAtEpoch, 
 export type GeodeticPointTarget = { latitudeDeg: number; longitudeDeg: number; datum: 'WGS84' };
 export type Mission={name:string;type:string;target:string;targetPoint:GeodeticPointTarget;revisitDays:number;lifetimeYears:number;minElevationDeg:number;maxMassKg:number;launchSite:string};
 export type Payload={name:string;massKg:number;powerW:number;dataRateMbps:number;fovDeg:number;resolutionM:number;dutyCyclePct:number;focalLengthMm:number;detectorPitchUm:number};
-export type Spacecraft={busWidthM:number;busHeightM:number;busDepthM:number;dryMassKg:number;panelAreaM2:number;solarEfficiency:number;batteryWh:number;basePowerW:number;txPowerW:number;frequencyMHz:number;bandwidthMHz:number;txGainDb:number;rxGainDb:number;downlinkMbps:number;dataStorageGb:number;thrustN:number;ispS:number;propellantKg:number;inertiaX:number;inertiaY:number;inertiaZ:number;pointingAccuracyDeg:number;settlingTimeS:number;thermalAreaM2:number;absorptivity:number;emissivity:number;batteryEfficiencyPct:number;batteryDoDPct:number;solarDegradationPct:number;thermalHotFactor:number;thermalColdFactor:number;actuatorMaxTorqueNm?:number|null};
+export type Spacecraft={busWidthM:number;busHeightM:number;busDepthM:number;dryMassKg:number;panelAreaM2:number;solarEfficiency:number;batteryWh:number;basePowerW:number;txPowerW:number;transmitterDutyCyclePct:number;frequencyMHz:number;bandwidthMHz:number;txGainDb:number;rxGainDb:number;downlinkMbps:number;dataStorageGb:number;thrustN:number;ispS:number;propellantKg:number;inertiaX:number;inertiaY:number;inertiaZ:number;pointingAccuracyDeg:number;settlingTimeS:number;thermalAreaM2:number;absorptivity:number;emissivity:number;batteryEfficiencyPct:number;batteryDoDPct:number;solarDegradationPct:number;thermalHotFactor:number;thermalColdFactor:number;actuatorMaxTorqueNm?:number|null};
 export type OrbitDesign=Elements&{altitudeKm:number};
 export const G0=9.80665, SOLAR_CONSTANT=1361, SIGMA=5.670374419e-8, LIGHT_SPEED=299792458, BOLTZMANN_DBM_HZ=-174;
 
@@ -390,20 +390,55 @@ export function adcsAnalysis(spacecraft:Spacecraft,payload:Payload,orbit:OrbitDe
     fidelity:'Preliminary estimate only; excludes momentum storage, actuator saturation, disturbance rejection, control-law dynamics and validated hardware response.',
   };
 }
+export const SOLAR_ARRAY_PERFORMANCE_FACTOR = 0.72;
+
 export function powerAnalysis(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign){
+  const assumptions=[
+    'Circular-orbit, zero-beta-angle eclipse approximation based on semi-major axis.',
+    'Solar-array performance factor 0.72 is an aggregate conceptual assumption, not a sourced hardware value.',
+    'Transmitter duty cycle is an explicit spacecraft input; payload duty cycle is a separate input.',
+    'Average-load model applies the same average load during sunlight and eclipse.',
+    'Battery usable energy is rated capacity multiplied by depth-of-discharge and efficiency fractions.',
+    'Orbit-average generation is not an instantaneous power or state-of-charge simulation.',
+  ];
+  const values=[orbit.a,spacecraft.panelAreaM2,spacecraft.solarEfficiency,spacecraft.solarDegradationPct,spacecraft.batteryWh,spacecraft.batteryDoDPct,spacecraft.batteryEfficiencyPct,spacecraft.basePowerW,spacecraft.txPowerW,spacecraft.transmitterDutyCyclePct,payload.powerW,payload.dutyCyclePct,mission.lifetimeYears];
+  const invalidReason=!values.every(Number.isFinite)
+    ? 'EPS orbit, generation, load, battery and duty-cycle inputs must be finite.'
+    : orbit.a<=EARTH_RADIUS
+      ? 'EPS orbit semi-major axis must be above the Earth reference radius.'
+      : spacecraft.panelAreaM2<=0
+        ? 'Solar panel area must be positive.'
+        : spacecraft.solarEfficiency<=0||spacecraft.solarEfficiency>1
+          ? 'Solar efficiency must be in the range (0, 1].'
+          : spacecraft.solarDegradationPct<0||spacecraft.solarDegradationPct>=100
+            ? 'Solar degradation must be in the range [0, 100).'
+            : spacecraft.batteryWh<=0||spacecraft.batteryDoDPct<0||spacecraft.batteryDoDPct>100||spacecraft.batteryEfficiencyPct<=0||spacecraft.batteryEfficiencyPct>100
+              ? 'Battery capacity must be positive; DoD and efficiency must be within their percentage ranges.'
+              : spacecraft.basePowerW<0||spacecraft.txPowerW<0||payload.powerW<0
+                ? 'EPS load and transmitter power inputs cannot be negative.'
+                : spacecraft.transmitterDutyCyclePct<0||spacecraft.transmitterDutyCyclePct>100||payload.dutyCyclePct<0||payload.dutyCyclePct>100
+                  ? 'Payload and transmitter duty cycles must be between 0 and 100 percent.'
+                  : mission.lifetimeYears<=0
+                    ? 'Mission lifetime must be positive.'
+                    : null;
+  if(invalidReason){
+    return {valid:false as const,error:invalidReason,periodMin:null,eclipseMin:null,eclipseFraction:null,sunlightFraction:null,sunlitGenerationW:null,generationW:null,averageLoadW:null,eclipseEnergyWh:null,usableBatteryWh:null,batteryEndWh:null,unmetEclipseEnergyWh:null,batteryMarginPct:null,marginW:null,pass:false,transmitterDutyCyclePct:spacecraft.transmitterDutyCyclePct,solarArrayPerformanceFactor:SOLAR_ARRAY_PERFORMANCE_FACTOR,assumptions,lifetimeYears:mission.lifetimeYears};
+  }
   const periodMin=2*Math.PI*Math.sqrt(orbit.a**3/MU)/60;
-  const eclipseFraction=Math.asin(Math.min(1,EARTH_RADIUS/orbit.a))/Math.PI;
+  const eclipseFraction=Math.asin(EARTH_RADIUS/orbit.a)/Math.PI;
   const eclipseMin=periodMin*eclipseFraction;
   const sunlightFraction=1-eclipseFraction;
-  const eolFactor=Math.max(0,1-spacecraft.solarDegradationPct/100);
-  const sunlitGenerationW=SOLAR_CONSTANT*Math.max(0,spacecraft.panelAreaM2)*Math.max(0,spacecraft.solarEfficiency)*eolFactor*0.72;
+  const eolFactor=1-spacecraft.solarDegradationPct/100;
+  const sunlitGenerationW=SOLAR_CONSTANT*spacecraft.panelAreaM2*spacecraft.solarEfficiency*eolFactor*SOLAR_ARRAY_PERFORMANCE_FACTOR;
   const generationW=sunlitGenerationW*sunlightFraction;
-  const averageLoadW=Math.max(0,spacecraft.basePowerW)+Math.max(0,payload.powerW)*Math.max(0,payload.dutyCyclePct)/100+Math.max(0,spacecraft.txPowerW)*0.1;
+  const averageLoadW=spacecraft.basePowerW+payload.powerW*payload.dutyCyclePct/100+spacecraft.txPowerW*spacecraft.transmitterDutyCyclePct/100;
   const eclipseEnergyWh=averageLoadW*eclipseMin/60;
-  const usableBatteryWh=Math.max(0,spacecraft.batteryWh)*(spacecraft.batteryDoDPct/100)*(spacecraft.batteryEfficiencyPct/100);
-  const batteryEndWh=Math.max(0,usableBatteryWh-eclipseEnergyWh);
+  const usableBatteryWh=spacecraft.batteryWh*(spacecraft.batteryDoDPct/100)*(spacecraft.batteryEfficiencyPct/100);
+  const batteryEndWh=usableBatteryWh-eclipseEnergyWh;
+  const unmetEclipseEnergyWh=Math.max(0,-batteryEndWh);
+  const batteryMarginPct=usableBatteryWh>0?batteryEndWh/usableBatteryWh*100:0;
   const marginW=generationW-averageLoadW;
-  return{periodMin,eclipseMin,sunlightFraction,sunlitGenerationW,generationW,averageLoadW,eclipseEnergyWh,usableBatteryWh,batteryEndWh,batteryMarginPct:usableBatteryWh>0?batteryEndWh/usableBatteryWh*100:0,marginW,pass:marginW>=0&&batteryEndWh>=0,lifetimeYears:Math.max(0.1,mission.lifetimeYears)};
+  return{valid:true as const,periodMin,eclipseMin,eclipseFraction,sunlightFraction,sunlitGenerationW,generationW,averageLoadW,eclipseEnergyWh,usableBatteryWh,batteryEndWh,unmetEclipseEnergyWh,batteryMarginPct,marginW,pass:marginW>=0&&batteryEndWh>=0,transmitterDutyCyclePct:spacecraft.transmitterDutyCyclePct,solarArrayPerformanceFactor:SOLAR_ARRAY_PERFORMANCE_FACTOR,assumptions,lifetimeYears:mission.lifetimeYears};
 }
 export function thermalAnalysis(payload:Payload,spacecraft:Spacecraft){
   const area=Math.max(0.2,spacecraft.thermalAreaM2);
@@ -443,12 +478,12 @@ export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraf
 }
 export function systemVerification(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign,analysisEpoch:Date){
   const geometry=missionGeometry(mission,payload,orbit,analysisEpoch),propulsion=propulsionAnalysis(spacecraft,payload.massKg),power=powerAnalysis(mission,payload,spacecraft,orbit),thermal=thermalAnalysis(payload,spacecraft),comms=communicationsAnalysis(mission,payload,spacecraft,orbit),adcs=adcsAnalysis(spacecraft,payload,orbit),massKg=propulsion.wetMassKg;
-  const finite=[mission.revisitDays,mission.lifetimeYears,mission.minElevationDeg,mission.maxMassKg,mission.targetPoint.latitudeDeg,mission.targetPoint.longitudeDeg,payload.massKg,payload.powerW,payload.dataRateMbps,payload.fovDeg,payload.resolutionM,payload.dutyCyclePct,payload.focalLengthMm,payload.detectorPitchUm,spacecraft.dryMassKg,spacecraft.panelAreaM2,spacecraft.solarEfficiency,spacecraft.batteryWh,spacecraft.basePowerW,spacecraft.txPowerW,spacecraft.frequencyMHz,spacecraft.bandwidthMHz,spacecraft.downlinkMbps,spacecraft.dataStorageGb,spacecraft.thrustN,spacecraft.ispS,spacecraft.propellantKg,spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ,spacecraft.pointingAccuracyDeg,spacecraft.settlingTimeS,spacecraft.thermalAreaM2,spacecraft.absorptivity,spacecraft.emissivity,spacecraft.batteryEfficiencyPct,spacecraft.batteryDoDPct,spacecraft.solarDegradationPct,spacecraft.thermalHotFactor,spacecraft.thermalColdFactor,orbit.altitudeKm,orbit.e,orbit.i,orbit.raan,orbit.argp,orbit.nu].every(Number.isFinite);
+  const finite=[mission.revisitDays,mission.lifetimeYears,mission.minElevationDeg,mission.maxMassKg,mission.targetPoint.latitudeDeg,mission.targetPoint.longitudeDeg,payload.massKg,payload.powerW,payload.dataRateMbps,payload.fovDeg,payload.resolutionM,payload.dutyCyclePct,payload.focalLengthMm,payload.detectorPitchUm,spacecraft.dryMassKg,spacecraft.panelAreaM2,spacecraft.solarEfficiency,spacecraft.batteryWh,spacecraft.basePowerW,spacecraft.txPowerW,spacecraft.transmitterDutyCyclePct,spacecraft.frequencyMHz,spacecraft.bandwidthMHz,spacecraft.downlinkMbps,spacecraft.dataStorageGb,spacecraft.thrustN,spacecraft.ispS,spacecraft.propellantKg,spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ,spacecraft.pointingAccuracyDeg,spacecraft.settlingTimeS,spacecraft.thermalAreaM2,spacecraft.absorptivity,spacecraft.emissivity,spacecraft.batteryEfficiencyPct,spacecraft.batteryDoDPct,spacecraft.solarDegradationPct,spacecraft.thermalHotFactor,spacecraft.thermalColdFactor,orbit.altitudeKm,orbit.e,orbit.i,orbit.raan,orbit.argp,orbit.nu].every(Number.isFinite);
   const validOrbit=finite&&orbit.altitudeKm>=120&&orbit.altitudeKm<=50000&&orbit.e>=0&&orbit.e<1&&orbit.i>=0&&orbit.i<=180;
   const validPayload=payload.massKg>=0&&payload.fovDeg>0&&payload.fovDeg<=180&&payload.resolutionM>0&&payload.dutyCyclePct>=0&&payload.dutyCyclePct<=100&&payload.focalLengthMm>0&&payload.detectorPitchUm>0;
-  const validSpacecraft=adcs.valid&&(spacecraft.actuatorMaxTorqueNm==null||(Number.isFinite(spacecraft.actuatorMaxTorqueNm)&&spacecraft.actuatorMaxTorqueNm>0))&&spacecraft.inertiaX>0&&spacecraft.inertiaY>0&&spacecraft.inertiaZ>0&&spacecraft.settlingTimeS>0&&spacecraft.pointingAccuracyDeg>=0&&spacecraft.pointingAccuracyDeg<90&&spacecraft.solarEfficiency>0&&spacecraft.solarEfficiency<=1&&spacecraft.emissivity>0&&spacecraft.emissivity<=1&&spacecraft.absorptivity>=0&&spacecraft.absorptivity<=1&&spacecraft.batteryEfficiencyPct>0&&spacecraft.batteryEfficiencyPct<=100&&spacecraft.batteryDoDPct>0&&spacecraft.batteryDoDPct<=100&&spacecraft.solarDegradationPct>=0&&spacecraft.solarDegradationPct<100&&spacecraft.thermalHotFactor>0&&spacecraft.thermalColdFactor>0;
+  const validSpacecraft=adcs.valid&&(spacecraft.actuatorMaxTorqueNm==null||(Number.isFinite(spacecraft.actuatorMaxTorqueNm)&&spacecraft.actuatorMaxTorqueNm>0))&&spacecraft.inertiaX>0&&spacecraft.inertiaY>0&&spacecraft.inertiaZ>0&&spacecraft.settlingTimeS>0&&spacecraft.pointingAccuracyDeg>=0&&spacecraft.pointingAccuracyDeg<90&&spacecraft.solarEfficiency>0&&spacecraft.solarEfficiency<=1&&spacecraft.emissivity>0&&spacecraft.emissivity<=1&&spacecraft.absorptivity>=0&&spacecraft.absorptivity<=1&&spacecraft.batteryEfficiencyPct>0&&spacecraft.batteryEfficiencyPct<=100&&spacecraft.batteryDoDPct>=0&&spacecraft.batteryDoDPct<=100&&spacecraft.transmitterDutyCyclePct>=0&&spacecraft.transmitterDutyCyclePct<=100&&spacecraft.solarDegradationPct>=0&&spacecraft.solarDegradationPct<100&&spacecraft.thermalHotFactor>0&&spacecraft.thermalColdFactor>0;
   const validTarget=mission.targetPoint.datum==='WGS84'&&mission.targetPoint.latitudeDeg>=-90&&mission.targetPoint.latitudeDeg<=90&&mission.targetPoint.longitudeDeg>=-180&&mission.targetPoint.longitudeDeg<=180;
-  const validInputs=validOrbit&&validPayload&&validSpacecraft&&validTarget&&mission.revisitDays>0&&mission.lifetimeYears>0&&mission.minElevationDeg>=0&&mission.minElevationDeg<90&&mission.maxMassKg>0;
+  const validInputs=validOrbit&&validPayload&&validSpacecraft&&power.valid&&validTarget&&mission.revisitDays>0&&mission.lifetimeYears>0&&mission.minElevationDeg>=0&&mission.minElevationDeg<90&&mission.maxMassKg>0;
   const gsdM=(()=>{try{return nadirGroundSampleDistanceM(orbit.altitudeKm,payload.focalLengthMm,payload.detectorPitchUm);}catch{return NaN;}})(),gsdPass=Number.isFinite(gsdM)&&gsdM<=payload.resolutionM;
   const maneuver=maneuverDeltaV(orbit,Math.max(120,orbit.altitudeKm+100),orbit.i),maneuverFeasible=propulsion.deltaVms>=maneuver.totalDvMs;
   const checks=[
@@ -457,7 +492,7 @@ export function systemVerification(mission:Mission,payload:Payload,spacecraft:Sp
     {id:'MIS-REV',name:'Target revisit',value:geometry.revisitDays,limit:mission.revisitDays,unit:'days',pass:geometry.passesWithinRequirement&&geometry.valid},
     {id:'PAY-GSD',name:'Payload GSD',value:gsdM,limit:payload.resolutionM,unit:'m',pass:gsdPass},
     {id:'ADCS-POINT',name:'Pointing ground error',value:adcs.pointingGroundErrorM??Infinity,limit:adcs.allowedGroundErrorM??0,unit:'m',pass:adcs.valid&&adcs.pointingPass},
-    {id:'EPS-MARGIN',name:'Average power margin',value:power.marginW,limit:0,unit:'W',pass:power.pass},
+    {id:'EPS-MARGIN',name:'Average power margin',value:power.marginW??Infinity,limit:0,unit:'W',pass:power.valid&&power.pass},
     {id:'THM-HOT',name:'Thermal hot-case margin',value:thermal.hotMarginC,limit:0,unit:'°C',pass:thermal.pass},
     {id:'THM-COLD',name:'Thermal cold-case margin',value:thermal.coldMarginC,limit:0,unit:'°C',pass:thermal.pass},
     {id:'COMMS-LINK',name:'Communications/data capacity',value:comms.dataMarginGbPerDay,limit:0,unit:'GB/day',pass:comms.pass},
