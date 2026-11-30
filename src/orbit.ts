@@ -139,13 +139,39 @@ export function stateToLla(r: number[], date: Date) {
   const ecef = eciToEcef(r, date);
   return { ecef, lla: ecefToLla(ecef) };
 }
-export function sampleOrbit(el: Elements, duration: number, step = 30) {
-  const out: any[] = [];
-  for (let t = 0; t <= duration + 1e-9; t += Math.min(step, duration || step)) {
-    const s = propagateState(el, t),
-      lla = stateToLla(s.r, new Date(Date.parse(SIMULATION_EPOCH) + t * 1000));
-    out.push({ t, ...s, ...lla });
-    if (duration === 0) break;
+/**
+ * Sample an orbit against Earth-fixed coordinates using an explicit UTC epoch.
+ * The epoch is the instant corresponding to elapsed time t = 0; elapsed times
+ * and step are seconds. This routine uses the existing GMST/UTC approximation
+ * in eciToEcef and is not an ITRF/EOP-grade transformation.
+ */
+export function sampleOrbitAtEpoch(el: Elements, duration: number, epoch: Date, step = 30) {
+  if (!(epoch instanceof Date) || !Number.isFinite(epoch.getTime())) {
+    throw new Error('Ground-track analysis epoch must be a valid Date.');
   }
-  return out;
+  if (!Number.isFinite(duration) || duration < 0) {
+    throw new Error('Ground-track duration must be finite and non-negative.');
+  }
+  if (!Number.isFinite(step) || step <= 0) {
+    throw new Error('Ground-track sample step must be finite and positive.');
+  }
+
+  const sampleTimes: number[] = [0];
+  for (let t = step; t < duration; t += step) sampleTimes.push(t);
+  if (duration > 0) sampleTimes.push(duration);
+
+  return sampleTimes.map(t => {
+    const state = propagateState(el, t);
+    const sampleEpoch = new Date(epoch.getTime() + t * 1000);
+    return { t, ...state, ...stateToLla(state.r, sampleEpoch) };
+  });
+}
+
+/**
+ * @deprecated Supply the analysis epoch explicitly with sampleOrbitAtEpoch.
+ * Retained temporarily for older callers; new engineering paths must not use
+ * this fixed-epoch compatibility wrapper.
+ */
+export function sampleOrbit(el: Elements, duration: number, step = 30) {
+  return sampleOrbitAtEpoch(el, duration, new Date(SIMULATION_EPOCH), step);
 }
