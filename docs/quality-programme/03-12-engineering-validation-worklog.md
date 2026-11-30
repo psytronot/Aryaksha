@@ -126,3 +126,49 @@ Before implementation, define load cases, boundary conditions, geometry idealisa
 | 12 | BLOCKED | Structural requirements, materials and benchmark cases absent |
 
 **Safety and fidelity rule:** a blocked or partial task is not a pass. Do not use these modules for flight certification, detailed design release or safety-critical engineering decisions. The appropriate next implementation sequence is 04 → 05 → 06/08 → 09 → 10 → 11 → 12, with Task 07's model boundaries maintained throughout.
+
+
+## Implementation addendum — 2026-11-30
+
+The following bounded implementation work was added after the initial audit entries above. These additions improve the baseline but do not close the broader engineering tasks.
+
+### Task 03 — Reference regression coverage (implemented subset)
+- `tests/orbit-propagation.test.ts` now checks circular-orbit closed-form values and conservation of specific orbital energy and angular momentum.
+- The formula reference uses the repository's declared Earth μ; it is an analytical regression oracle, not an external truth dataset.
+- Verification at commit `128ca1408f6021865e3d86b3c3d040831ad2c9c4`: web unit suite passed 79/79 tests; typecheck and Vite build passed. Orekit Maven test job passed. Browser smoke suite was still running at the time this addendum was authored.
+
+### Task 04 — Transformation invariants (implemented subset)
+- `tests/earth3dCore.test.ts` now checks that the approximate ECI→ECEF z-axis rotation preserves vector norm and z component for basis and nontrivial vectors.
+- This does not validate UT1/EOP corrections, a high-accuracy terrestrial frame, or element↔state round-trip singularities. Those remain open.
+
+### Task 05 — Orekit (existing service tests re-verified)
+- The same CI run completed the Orekit service build and test job successfully.
+- This still does not establish a matched arbitrary-state differential comparison with the classical engine or live deployed-service availability. Live integration is skipped on pull-request CI.
+
+### Task 08 — SGP4 diagnostics and metadata (implemented subset)
+- `propagateSgp4` now returns explicit `frame: TEME`, `positionUnit: km` and `velocityUnit: km/s` labels.
+- `sampleSgp4Detailed` validates duration/step inputs and returns requested/successful/failed sample counts, failure timestamps/messages and a completeness flag.
+- Existing `sampleSgp4` remains points-only for compatibility; consumers must migrate to the detailed API to surface partial-result diagnostics.
+- Tests cover invalid intervals and accounting for failed samples. A published Vallado reference-vector comparison and live TLE age policy remain open.
+
+### Task 09 — Staging mass closure (implemented subset)
+- Added `stagingMassClosure` for ordered idealised stages with dry mass, loaded propellant, residual propellant and Isp.
+- It reports stage ignition/burnout/post-separation masses, jettison mass, ideal delta-v, final payload mass and closure error; invalid and non-physical inputs are rejected.
+- This is an instantaneous ideal rocket-equation mass model only. It does not yet include thrust-time integration, pressure/mixture variation, feed-system residuals beyond the explicit residual input, gravity/drag/steering losses, or optimiser coupling. Task 09 remains PARTIAL pending those requirements and independent stage reference cases.
+
+### Task 11 — Component mass properties (implemented subset)
+- Added `aggregateMassProperties` for components whose centres and inertia tensors are already expressed in a common spacecraft body-axis frame.
+- It computes total mass, centre of mass and assembly inertia tensor using the parallel-axis theorem, and validates finite mass/position/tensor data plus positive-semidefinite component inertia tensors.
+- Component orientation transforms are not applied internally; callers must transform each component tensor into the common axes first. No CAD geometry extraction, configuration persistence or independent CAD cross-check is present. Task 11 remains PARTIAL.
+
+### Latest CI evidence
+- Commit: `128ca1408f6021865e3d86b3c3d040831ad2c9c4`
+- Workflow: [Aryaksha CI](https://github.com/psytronot/Aryaksha/actions/runs/46371413204)
+- Web typecheck: PASS
+- Web unit tests: PASS — 10 files, 79 tests
+- Vite production build: PASS
+- Orekit service build/tests: PASS
+- Live Orekit integration: SKIPPED (pull-request event)
+- Browser smoke tests: pending at addendum authoring time; check the workflow run before treating it as passed.
+
+**Revised task disposition:** Task 03 PARTIAL; Task 04 PARTIAL; Task 05 PARTIAL; Task 06 BLOCKED; Task 07 PARTIAL; Task 08 PARTIAL; Task 09 PARTIAL; Task 10 BLOCKED; Task 11 PARTIAL; Task 12 BLOCKED. No task in this ten-task group is declared fully closed.
