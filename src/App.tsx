@@ -156,7 +156,7 @@ function App() {
       `Link margin: ${formatNumber(comms.marginDb, 1)} dB`, `Pass capacity: ${formatNumber(comms.capacityGb, 3)} GB`,
       `Estimated daily data: ${formatNumber(comms.generatedGbPerDay, 2)} GB`, '',
       'ADCS',
-      `Required torque: ${formatNumber(adcs.requiredTorqueNm, 5)} Nm`, `Pointing requirement: ${formatNumber(adcs.pointingMarginDeg, 2)} deg margin`, '',
+       `Required torque: ${adcs.valid ? formatNumber(adcs.requiredTorqueNm, 5) + ' Nm' : 'Invalid ADCS inputs'}`, `Pointing requirement: ${adcs.valid ? formatNumber(adcs.pointingMarginDeg, 2) + ' deg margin' : 'Not assessed'}`, '',
       'VERIFICATION',
       ...verification.checks.map(check => `${check.pass ? 'PASS' : 'FAIL'} | ${check.id} | ${check.name} | ${formatNumber(check.value, 3)} ${check.unit}`),
       '',
