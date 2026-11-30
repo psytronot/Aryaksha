@@ -22,19 +22,29 @@ These results establish that those workflows passed for the register commit only
 
 ## Execution status at checkpoint
 
-Task 15 implementation has now been committed and focused CI evidence is available; the remaining tasks retain their initial statuses unless explicitly updated below. In particular:
+Tasks 13–17 now have implementation commits and focused CI evidence; Tasks 18–27 retain their initial statuses unless explicitly updated below. In particular:
 
-- Task 13 remains OPEN pending an explicit project frame/time-scale policy.
-- Task 14 remains PARTIAL candidate; GMST/UTC approximation is not high-accuracy ITRF.
-- Task 15 is IMPLEMENTED / TESTED at unit, typecheck and build level: `sampleOrbitAtEpoch` requires an explicit valid UTC Date, validates duration/step, includes the exact analysis-window endpoint, and returns Earth-fixed samples tied to that epoch. Mission geometry and system verification now receive the analysis epoch explicitly; the simulation and telemetry use the same named application epoch. The old `sampleOrbit` API remains as a deprecated compatibility wrapper. Browser E2E is still running, so do not mark Task 15 CLOSED yet.
-- Task 16 is PARTIAL / TESTED: TLE ingestion now enforces 69-column records, checks both checksums, verifies line-pair catalog identity, and retains the original lines, catalog number, parsed TLE epoch and source identity. Propagated SGP4 states carry TEME, km, km/s, TLE epoch, state epoch and source identity. New tests cover valid ingestion, checksum mismatch and mismatched catalog IDs. Published Vallado-compatible reference-vector tests and gravity-constant/tolerance provenance remain OPEN, so the task is not CLOSED.
-- Task 17 remains OPEN; current mission geometry still uses a small hard-coded target-name lookup.
+- Task 13 is IMPLEMENTED / TESTED: a canonical Cartesian state-vector contract now fixes km/km·s⁻¹ field units and explicit frame, time scale and epoch; runtime validation rejects invalid vectors and incompatible frame/time-scale pairings. Classical Keplerian states are labelled `KEPLERIAN_ECI_APPROX`/UTC, SGP4 remains TEME/UTC, and the Orekit schema remains EME2000/TAI. Compatibility checks reject cross-frame or cross-epoch arithmetic; no unsupported conversion is silently performed.
+- Task 14 is PARTIAL / TESTED: the GMST/UTC approximation and omitted UT1, polar motion and EOP corrections are documented; a mathematically inverse `ecefToEci` rotation and finite-vector/date guards were added, with norm-preservation and round-trip tests. Independent EOP/reference cases and high-accuracy transformation remain OPEN.
+- Task 15 is TESTED: `sampleOrbitAtEpoch` requires an explicit valid UTC Date, validates duration/step, includes the exact analysis-window endpoint, and returns Earth-fixed samples tied to that epoch. Mission geometry and system verification receive the analysis epoch explicitly; simulation and telemetry share the same named application epoch. The legacy `sampleOrbit` API remains as a deprecated compatibility wrapper. The browser smoke suite passed on the implementation commit; live deployed integration was skipped on PR events.
+- Task 16 is PARTIAL / TESTED: TLE ingestion enforces 69-column records, checks both checksums, verifies line-pair catalog identity, and retains original lines, catalog number, parsed TLE epoch and source identity. Propagated SGP4 states carry TEME/UTC, km, km/s, TLE epoch, state epoch and source identity. Tests cover valid ingestion, checksum mismatch, mismatched catalog IDs and state metadata. Published Vallado-compatible reference-vector tests and gravity-constant/tolerance provenance remain OPEN.
+- Task 17 is IMPLEMENTED / TESTED: mission geometry now requires explicit WGS84 geodetic point coordinates in degrees; target text is a label only and no longer maps to hard-coded place coordinates. Latitude/longitude bounds and missing coordinates are rejected, with no silent longitude wrapping. The mission UI exposes coordinate inputs; regional polygon targets remain out of scope for this point-target contract.
 - Task 18 remains BLOCKED pending area-coverage semantics and geometry implementation decision.
 - Task 19 remains OPEN pending a defined access predicate, target/station inputs and independent reference cases.
 - Task 20 remains OPEN pending a selected revisit metric and finite-window semantics.
 - Task 21 remains BLOCKED pending traceable independent benchmark data and tolerances.
 - Tasks 22–26 remain OPEN or input-dependent as defined in the proposed register; no hardware-specific or independent engineering validation is claimed.
 - Task 27 remains OPEN; a complete engineering input/provenance audit and regression evidence are not yet recorded.
+
+## Task 13 implementation evidence
+
+- Added `src/stateContract.ts`, epoch-bound classical state output, SGP4 state-vector validation and `docs/engineering/cartesian-state-vector-contract.md`.
+- CI run [46402216652](https://github.com/psytronot/Aryaksha/actions/runs/46402216652): web typecheck, unit tests, build and Orekit Maven tests passed. Browser smoke was still running at the last check; live deployed tests are skipped for PR events.
+
+## Task 14 implementation evidence
+
+- Added inverse GMST rotation `ecefToEci`, shared rotation-angle calculation and input guards; added norm-preservation, round-trip and invalid-input tests.
+- Independent UT1/EOP reference data is still required for accuracy closure.
 
 ## Task 15 implementation evidence
 
@@ -50,7 +60,7 @@ Task 15 implementation has now been committed and focused CI evidence is availab
 - CI run: [46401698348](https://github.com/psytronot/Aryaksha/actions/runs/46401698348). Web typecheck, unit tests, production build and Orekit Maven tests passed. Browser smoke tests are queued; live integration jobs are not run on PR events.
 - Remaining Task 16 acceptance gap: add independently sourced SGP4 reference vectors with source/version, gravity model and explicit tolerances.
 
-## Immediate next execution sequence
+## Task 16 implementation evidence
 
 1. Agree and document the supported state/frame/time-scale policy without mislabelling TEME or treating UTC as UT1.
 2. Add an explicit-epoch propagation/ground-track API and migrate callers; preserve compatibility only through a visibly deprecated adapter if required.
