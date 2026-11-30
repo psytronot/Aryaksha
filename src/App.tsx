@@ -154,8 +154,8 @@ function App() {
       'THERMAL',
       `Estimated temperature: ${thermal.valid ? formatNumber(thermal.temperatureC, 1) + ' C' : 'Invalid thermal inputs'}`, `Margin: ${thermal.valid ? formatNumber(thermal.marginC, 1) + ' C' : 'Not calculated'}`, '',
       'COMMUNICATIONS',
-      `Link margin: ${formatNumber(comms.marginDb, 1)} dB`, `Pass capacity: ${formatNumber(comms.capacityGb, 3)} GB`,
-      `Estimated daily data: ${formatNumber(comms.generatedGbPerDay, 2)} GB`, '',
+       `Link margin: ${comms.valid ? formatNumber(comms.marginDb, 1) + ' dB' : 'Invalid station/RF inputs'}`, `Pass capacity: ${comms.valid ? formatNumber(comms.capacityGb, 3) + ' GB' : 'Not calculated'}`,
+      `Estimated daily data: ${comms.valid ? formatNumber(comms.generatedGbPerDay, 2) + ' GB' : 'Not calculated'}`, '',
       'ADCS',
        `Required torque: ${adcs.valid ? formatNumber(adcs.requiredTorqueNm, 5) + ' Nm' : 'Invalid ADCS inputs'}`, `Pointing requirement: ${adcs.valid ? formatNumber(adcs.pointingMarginDeg, 2) + ' deg margin' : 'Not assessed'}`, '',
       'VERIFICATION',
@@ -577,7 +577,7 @@ function AnalysisView({ mission, orbit, geometry, power, thermal, comms, adcs, p
     { title: 'Propulsion', icon: <Rocket size={17} />, status: propulsion.deltaVms > 0, metrics: [['Available ΔV', `${formatNumber(propulsion.deltaVms,1)} m/s`],['Burn time', `${formatNumber(propulsion.burnTimeS,1)} s`],['Wet mass', `${formatNumber(propulsion.wetMassKg,2)} kg`]], note: 'Tsiolkovsky rocket equation with constant Isp.' },
     { title: 'Power', icon: <Zap size={17} />, status: power.valid&&power.pass, metrics: [['Generation', power.valid ? `${formatNumber(power.generationW,1)} W` : 'Invalid inputs'],['Average load', power.valid ? `${formatNumber(power.averageLoadW,1)} W` : 'Not calculated'],['Battery reserve', power.valid ? `${formatNumber(power.batteryEndWh,1)} Wh` : 'Not calculated']], note: 'Scenario-based average energy model. Eclipse, solar-array factor, payload duty cycle and transmitter duty cycle assumptions are reported separately; not a battery state-of-charge simulation.' },
     { title: 'Thermal', icon: <Thermometer size={17} />, status: thermal.valid&&thermal.pass, metrics: [['Nominal temp', thermal.valid ? `${formatNumber(thermal.temperatureC,1)} °C` : 'Invalid inputs'],['Hot / cold', thermal.valid ? `${formatNumber(thermal.hotTemperatureC,1)} / ${formatNumber(thermal.coldTemperatureC,1)} °C` : 'Not calculated'],['Hot margin', thermal.valid ? `${formatNumber(thermal.hotMarginC,1)} °C` : 'Not calculated']], note: 'Conceptual lumped-node radiative equilibrium; conductive paths and spatial gradients are not modelled. Assumptions and sensitivity are reported.' },
-    { title: 'Communications', icon: <Radio size={17} />, status: comms.pass, metrics: [['Link margin', `${formatNumber(comms.marginDb,1)} dB`],['Daily capacity', `${formatNumber(comms.capacityGb,2)} GB`],['Data margin', `${formatNumber(comms.dataMarginGbPerDay,2)} GB/day`]], note: `Altitude-dependent preliminary link budget tied to ${comms.groundStation}.` },
+    { title: 'Communications', icon: <Radio size={17} />, status: comms.valid&&comms.pass, metrics: [['Link margin', comms.valid ? `${formatNumber(comms.marginDb,1)} dB` : 'Invalid inputs'],['Daily capacity', comms.valid ? `${formatNumber(comms.capacityGb,2)} GB` : 'Not calculated'],['Geometric contacts', comms.valid ? String(comms.contactsPerDay) : 'Not calculated']], note: comms.valid ? `Geometric contact opportunities from ${comms.groundStation.name} at a ${comms.referenceElevationDeg}° elevation mask; no station schedule is modelled.` : 'Station/RF inputs are invalid; no link result is reported.' },
   ];
   return <div className="page">
     <PageHeader eyebrow="06 · ENGINEERING ANALYSIS" title="See where the spacecraft succeeds or fails." text="Every module consumes the mission, payload, spacecraft and orbit model. The models are labelled so students know what the numbers mean." />
