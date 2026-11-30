@@ -22,11 +22,11 @@ These results establish that those workflows passed for the register commit only
 
 ## Execution status at checkpoint
 
-No new implementation commit or focused test evidence for Tasks 13–27 was verified during this checkpoint. Therefore the register's initial task statuses remain unchanged. In particular:
+Task 15 implementation has now been committed and focused CI evidence is available; the remaining tasks retain their initial statuses unless explicitly updated below. In particular:
 
 - Task 13 remains OPEN pending an explicit project frame/time-scale policy.
 - Task 14 remains PARTIAL candidate; GMST/UTC approximation is not high-accuracy ITRF.
-- Task 15 remains OPEN; `sampleOrbit` still derives sample timestamps from the global `SIMULATION_EPOCH`.
+- Task 15 is IMPLEMENTED / TESTED at unit, typecheck and build level: `sampleOrbitAtEpoch` requires an explicit valid UTC Date, validates duration/step, includes the exact analysis-window endpoint, and returns Earth-fixed samples tied to that epoch. Mission geometry and system verification now receive the analysis epoch explicitly; the simulation and telemetry use the same named application epoch. The old `sampleOrbit` API remains as a deprecated compatibility wrapper. Browser E2E is still running, so do not mark Task 15 CLOSED yet.
 - Task 16 remains PARTIAL candidate; SGP4 states expose TEME, km, km/s and detailed sampling diagnostics, but published reference vectors and full TLE ingestion validation are not evidenced here.
 - Task 17 remains OPEN; current mission geometry still uses a small hard-coded target-name lookup.
 - Task 18 remains BLOCKED pending area-coverage semantics and geometry implementation decision.
@@ -35,6 +35,13 @@ No new implementation commit or focused test evidence for Tasks 13–27 was veri
 - Task 21 remains BLOCKED pending traceable independent benchmark data and tolerances.
 - Tasks 22–26 remain OPEN or input-dependent as defined in the proposed register; no hardware-specific or independent engineering validation is claimed.
 - Task 27 remains OPEN; a complete engineering input/provenance audit and regression evidence are not yet recorded.
+
+## Task 15 implementation evidence
+
+- Test-first red commit: `7f2c42030545dbca69ef649ed0c365f097fa7a57`; the expected TypeScript failure was observed because the new API had not yet been implemented.
+- Implementation commits: `91a475e6ab89dddf416915f1c6ee69e1912aed79` (explicit-epoch sampler), `e8b8f7000eb39cd9236ba9e5aae9aeee9570cb2e` (mission geometry and verification propagation), `4675cde03b90762925d0376d9346bc9781398937` (shared application epoch).
+- CI run: [46401367847](https://github.com/psytronot/Aryaksha/actions/runs/46401367847). Web typecheck, unit tests, production build and Orekit Maven tests passed. Browser smoke tests are pending at the time of this update; live Orekit and deployed UI jobs were skipped because this is a pull-request run.
+- New unit coverage: explicit epoch controls Earth-fixed output, non-step-aligned windows include the endpoint, and invalid epoch/duration/step inputs are rejected.
 
 ## Immediate next execution sequence
 
