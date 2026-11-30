@@ -29,6 +29,7 @@ describe('explicit geodetic point target contract', () => {
   it('uses the supplied WGS84 coordinates instead of resolving a target name', () => {
     const result = missionGeometry(mission, payload, orbitFromAltitude(550, 97.6), new Date('2026-01-01T00:00:00.000Z'));
     expect(result.valid).toBe(true);
+    if (!result.valid) throw new Error(result.error);
     expect(result.target).toEqual({ lat: 12.5, lon: 77.25, datum: 'WGS84' });
     expect(result.accessPredicate).toContain('nadir footprint');
     expect(result.sampleCadenceSeconds).toBe(30);
