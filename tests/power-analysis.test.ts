@@ -4,6 +4,7 @@ import { orbitFromAltitude, powerAnalysis, type Mission, type Payload, type Spac
 const mission: Mission = {
   name: 'EPS fixture', type: 'Technology Demonstration', target: 'Fixture',
   targetPoint: { latitudeDeg: 0, longitudeDeg: 0, datum: 'WGS84' },
+  groundStation: { name: 'Fixture station', latitudeDeg: 13.72, longitudeDeg: 80.23, datum: 'WGS84', elevationMaskDeg: 10 },
   revisitDays: 2, lifetimeYears: 1, minElevationDeg: 10, maxMassKg: 50, launchSite: 'Test',
 };
 const payload: Payload = {
