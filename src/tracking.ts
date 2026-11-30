@@ -5,9 +5,27 @@ export type Tracking = {
   epoch: Date;
   name: string;
   source: string;
+  catalogNumber: string;
+  tleLine1: string;
+  tleLine2: string;
+  sourceIdentity: string;
 };
 
 const lib = () => satellite as any;
+
+function validateTleChecksum(line: string, lineNumber: 1 | 2) {
+  const checksumCharacter = line[68];
+  if (!/^[0-9]$/.test(checksumCharacter || '')) {
+    throw new Error(`TLE line ${lineNumber} has no numeric checksum in column 69.`);
+  }
+  const checksum = [...line.slice(0, 68)].reduce((sum, character) => {
+    if (/^[0-9]$/.test(character)) return sum + Number(character);
+    return sum + (character === '-' ? 1 : 0);
+  }, 0) % 10;
+  if (checksum !== Number(checksumCharacter)) {
+    throw new Error(`TLE line ${lineNumber} checksum mismatch (expected ${checksum}, received ${checksumCharacter}).`);
+  }
+}
 
 export function parseTle(name: string, l1: string, l2: string): Tracking {
   const line1 = l1.trim();
@@ -16,7 +34,16 @@ export function parseTle(name: string, l1: string, l2: string): Tracking {
   if (!line1.startsWith('1 ') || !line2.startsWith('2 ')) {
     throw new Error('Invalid TLE format: line 1 must start with 1 and line 2 with 2.');
   }
-  if (line1.length < 60 || line2.length < 60) throw new Error('TLE lines are too short. Paste complete two-line elements.');
+  if (line1.length !== 69 || line2.length !== 69) {
+    throw new Error('TLE lines must each contain exactly 69 columns, including the checksum.');
+  }
+  validateTleChecksum(line1, 1);
+  validateTleChecksum(line2, 2);
+  const catalogNumber1 = line1.slice(2, 7).trim();
+  const catalogNumber2 = line2.slice(2, 7).trim();
+  if (!catalogNumber1 || catalogNumber1 !== catalogNumber2) {
+    throw new Error('TLE line 1 and line 2 catalog numbers do not match.');
+  }
 
   const s = lib();
   const satrec = s.twoline2satrec(line1, line2);
@@ -31,10 +58,17 @@ export function parseTle(name: string, l1: string, l2: string): Tracking {
     epoch,
     name: name || 'TLE Satellite',
     source: 'Manual TLE · SGP4',
+    catalogNumber: catalogNumber1,
+    tleLine1: line1,
+    tleLine2: line2,
+    sourceIdentity: `NORAD ${catalogNumber1} · TLE epoch ${epoch.toISOString()}`,
   };
 }
 
 export function propagateSgp4(t: Tracking, date: Date) {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
+    throw new Error('SGP4 propagation epoch must be a valid Date.');
+  }
   const s = lib();
   const result = s.propagate(t.satrec, date);
   if (!result?.position || !result?.velocity) {
@@ -47,6 +81,10 @@ export function propagateSgp4(t: Tracking, date: Date) {
     frame: 'TEME' as const,
     positionUnit: 'km' as const,
     velocityUnit: 'km/s' as const,
+    catalogNumber: t.catalogNumber,
+    tleEpoch: t.epoch.toISOString(),
+    sourceIdentity: t.sourceIdentity,
+    stateEpoch: date.toISOString(),
     lla: {
       lat: (geo.latitude * 180) / Math.PI,
       lon: (geo.longitude * 180) / Math.PI,
