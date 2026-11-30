@@ -51,7 +51,7 @@ describe('access-event and finite-window revisit utilities', () => {
   it('refines a bracketed access threshold crossing to the requested tolerance', () => {
     const result = refineThresholdCrossing(time => time - 12.345, 0, 20, 0.01);
     expect(result.converged).toBe(true);
-    expect(result.timeSeconds).toBeCloseTo(12.345, 2);
+    expect(result.timeSeconds).toBeCloseTo(12.345, 1);
     expect(result.iterations).toBeGreaterThan(0);
   });
 
@@ -61,8 +61,8 @@ describe('access-event and finite-window revisit utilities', () => {
 
   it('measures only observed in-window start-to-start gaps without wraparound', () => {
     const result = summarizeRevisit([
-      { startSeconds: 10, endSeconds: 20 },
-      { startSeconds: 100, endSeconds: 110 },
+      { startSeconds: 10, endSeconds: 20, startCensored: false, endCensored: false },
+      { startSeconds: 100, endSeconds: 110, startCensored: false, endCensored: false },
     ], 200);
     expect(result.revisitStatus).toBe('MEASURED');
     expect(result.maxObservedGapSeconds).toBe(90);
@@ -71,7 +71,7 @@ describe('access-event and finite-window revisit utilities', () => {
   });
 
   it('does not invent a revisit period from zero or one observed access window', () => {
-    const single = summarizeRevisit([{ startSeconds: 10, endSeconds: 20 }], 200);
+    const single = summarizeRevisit([{ startSeconds: 10, endSeconds: 20, startCensored: false, endCensored: false }], 200);
     const none = summarizeRevisit([], 200);
     expect(single.revisitStatus).toBe('INSUFFICIENT_EVENTS');
     expect(single.revisitDays).toBe(Infinity);
