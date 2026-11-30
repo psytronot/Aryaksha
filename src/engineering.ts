@@ -571,7 +571,7 @@ export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraf
   const generatedGbPerDay=payload.dataRateMbps*86400*payload.dutyCyclePct/100/8000;
   const storageOverflowGb=Math.max(0,generatedGbPerDay-spacecraft.dataStorageGb);
   const dataMarginGbPerDay=capacityGb-generatedGbPerDay;
-  return{valid:true as const,groundStation:station,referenceElevationDeg:station.elevationMaskDeg,rangeKm,fsplDb,receivedDbm,noiseDbm,cnrDb,marginDb,contactWindows,contactMinutesPerDay,referenceContactMinutes,contactsPerDay,capacityGb,generatedGbPerDay,storageOverflowGb,dataMarginGbPerDay,noiseFigureDb,additionalLinkLossesDb,requiredCnrDb,eventTimeToleranceSeconds,sampleCadenceSeconds:step,assumptions,pass:marginDb>=0&&storageOverflowGb<=0&&dataMarginGbPerDay>=0};
+  return{valid:true as const,groundStation:station,referenceElevationDeg:station.elevationMaskDeg,rangeKm,fsplDb,receivedDbm,noiseDbm,cnrDb,marginDb,contactWindows,contactMinutesPerDay,referenceContactMinutes,contactsPerDay,capacityGb,generatedGbPerDay,storageOverflowGb,dataMarginGbPerDay,noiseFigureDb,additionalLinkLossesDb,requiredCnrDb,eventTimeToleranceSeconds:eventToleranceSeconds,sampleCadenceSeconds:step,assumptions,pass:marginDb>=0&&storageOverflowGb<=0&&dataMarginGbPerDay>=0};
 }
 export function systemVerification(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign,analysisEpoch:Date){
   const geometry=missionGeometry(mission,payload,orbit,analysisEpoch),propulsion=propulsionAnalysis(spacecraft,payload.massKg),power=powerAnalysis(mission,payload,spacecraft,orbit),thermal=thermalAnalysis(payload,spacecraft),comms=communicationsAnalysis(mission,payload,spacecraft,orbit,analysisEpoch),adcs=adcsAnalysis(spacecraft,payload,orbit),massKg=propulsion.wetMassKg;
