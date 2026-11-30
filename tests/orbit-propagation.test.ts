@@ -4,6 +4,7 @@ import {
   MU,
   propagate,
   propagateState,
+  sampleOrbitAtEpoch,
   orbitalSummary,
   type Elements,
 } from '../src/orbit';
@@ -77,5 +78,40 @@ describe('two-body Kepler propagation', () => {
   test('returns to the initial anomaly after one orbital period', () => {
     const periodSeconds = 2 * Math.PI * Math.sqrt(leoOrbit.a ** 3 / MU);
     expect(propagate(leoOrbit, periodSeconds).nu).toBeCloseTo(leoOrbit.nu, 4);
+  });
+});
+
+
+describe('epoch-explicit ground-track sampling', () => {
+  test('uses the caller-supplied epoch for every Earth-fixed sample', () => {
+    const epoch = new Date('2031-04-05T06:07:08.000Z');
+    const samples = sampleOrbitAtEpoch(leoOrbit, 60, epoch, 30);
+
+    expect(samples).toHaveLength(3);
+    expect(samples.map(sample => sample.t)).toEqual([0, 30, 60]);
+    expect(samples[0].lla).toEqual(
+      expect.objectContaining({
+        lat: expect.any(Number),
+        lon: expect.any(Number),
+        alt: expect.any(Number),
+      }),
+    );
+    expect(samples[0].lla).toEqual(
+      expect.objectContaining(
+        (awaitlessStateToLla(leoOrbit, epoch)),
+      ),
+    );
+  });
+
+  test('includes a non-step-aligned analysis-window endpoint', () => {
+    const samples = sampleOrbitAtEpoch(leoOrbit, 45, new Date('2031-04-05T06:07:08.000Z'), 30);
+    expect(samples.map(sample => sample.t)).toEqual([0, 30, 45]);
+  });
+
+  test('rejects invalid epochs, durations and sample steps', () => {
+    const epoch = new Date('2031-04-05T06:07:08.000Z');
+    expect(() => sampleOrbitAtEpoch(leoOrbit, 60, new Date('invalid'), 30)).toThrow(/epoch/i);
+    expect(() => sampleOrbitAtEpoch(leoOrbit, -1, epoch, 30)).toThrow(/duration/i);
+    expect(() => sampleOrbitAtEpoch(leoOrbit, 60, epoch, 0)).toThrow(/step/i);
   });
 });
