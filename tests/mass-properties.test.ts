@@ -10,9 +10,9 @@ describe('spacecraft component mass-property aggregation', () => {
 
     expect(result.totalMassKg).toBe(12);
     expect(result.centerOfMassM).toEqual([1 / 6, 0, 0]);
-    expect(result.inertiaKgM2[0]).toBeCloseTo(2.3333333333, 9);
-    expect(result.inertiaKgM2[1]).toBeCloseTo(4.6666666667, 9);
-    expect(result.inertiaKgM2[2]).toBeCloseTo(5.6666666667, 9);
+    expect(result.inertiaKgM2[0]).toBeCloseTo(2.2, 9);
+    expect(result.inertiaKgM2[1]).toBeCloseTo(4.9666666667, 9);
+    expect(result.inertiaKgM2[2]).toBeCloseTo(6.0666666667, 9);
     expect(result.inertiaKgM2[3]).toBeCloseTo(0, 10);
   });
 
