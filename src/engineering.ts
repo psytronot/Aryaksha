@@ -3,7 +3,7 @@ import { EARTH_RADIUS, MU, Elements, propagateStateAtEpoch, sampleOrbitAtEpoch, 
 export type GeodeticPointTarget = { latitudeDeg: number; longitudeDeg: number; datum: 'WGS84' };
 export type Mission={name:string;type:string;target:string;targetPoint:GeodeticPointTarget;revisitDays:number;lifetimeYears:number;minElevationDeg:number;maxMassKg:number;launchSite:string};
 export type Payload={name:string;massKg:number;powerW:number;dataRateMbps:number;fovDeg:number;resolutionM:number;dutyCyclePct:number;focalLengthMm:number;detectorPitchUm:number};
-export type Spacecraft={busWidthM:number;busHeightM:number;busDepthM:number;dryMassKg:number;panelAreaM2:number;solarEfficiency:number;batteryWh:number;basePowerW:number;txPowerW:number;frequencyMHz:number;bandwidthMHz:number;txGainDb:number;rxGainDb:number;downlinkMbps:number;dataStorageGb:number;thrustN:number;ispS:number;propellantKg:number;inertiaX:number;inertiaY:number;inertiaZ:number;pointingAccuracyDeg:number;settlingTimeS:number;thermalAreaM2:number;absorptivity:number;emissivity:number;batteryEfficiencyPct:number;batteryDoDPct:number;solarDegradationPct:number;thermalHotFactor:number;thermalColdFactor:number};
+export type Spacecraft={busWidthM:number;busHeightM:number;busDepthM:number;dryMassKg:number;panelAreaM2:number;solarEfficiency:number;batteryWh:number;basePowerW:number;txPowerW:number;frequencyMHz:number;bandwidthMHz:number;txGainDb:number;rxGainDb:number;downlinkMbps:number;dataStorageGb:number;thrustN:number;ispS:number;propellantKg:number;inertiaX:number;inertiaY:number;inertiaZ:number;pointingAccuracyDeg:number;settlingTimeS:number;thermalAreaM2:number;absorptivity:number;emissivity:number;batteryEfficiencyPct:number;batteryDoDPct:number;solarDegradationPct:number;thermalHotFactor:number;thermalColdFactor:number;actuatorMaxTorqueNm?:number|null};
 export type OrbitDesign=Elements&{altitudeKm:number};
 export const G0=9.80665, SOLAR_CONSTANT=1361, SIGMA=5.670374419e-8, LIGHT_SPEED=299792458, BOLTZMANN_DBM_HZ=-174;
 
@@ -333,16 +333,47 @@ export function maneuverDeltaV(before:OrbitDesign,afterAltitudeKm:number,afterIn
   return{radialDvMs:radialDv*1000,planeChangeDvMs:planeDv*1000,totalDvMs:(radialDv+planeDv)*1000};
 }
 export function adcsAnalysis(spacecraft:Spacecraft,payload:Payload,orbit:OrbitDesign){
-  const altitudeM=Math.max(1,orbit.altitudeKm*1000);
+  const requiredValues=[spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ,spacecraft.pointingAccuracyDeg,spacecraft.settlingTimeS,orbit.altitudeKm,payload.resolutionM];
+  const invalidReason = !requiredValues.every(Number.isFinite)
+    ? 'ADCS inertia, pointing, settling-time, altitude and payload-resolution inputs must be finite.'
+    : [spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ].some(value=>value<=0)
+      ? 'ADCS inertia values must be positive kg·m² values.'
+      : spacecraft.pointingAccuracyDeg<0||spacecraft.pointingAccuracyDeg>=90
+        ? 'ADCS pointing angle must be in the range [0, 90) degrees.'
+        : spacecraft.settlingTimeS<=0
+          ? 'ADCS settling time must be positive.'
+          : orbit.altitudeKm<=0||payload.resolutionM<=0
+            ? 'Orbit altitude and payload ground resolution must be positive.'
+            : spacecraft.actuatorMaxTorqueNm!=null&&(!Number.isFinite(spacecraft.actuatorMaxTorqueNm)||spacecraft.actuatorMaxTorqueNm<=0)
+              ? 'User-supplied actuator maximum torque must be finite and positive.'
+              : null;
+  if(invalidReason){
+    return {valid:false as const,error:invalidReason,requiredTorqueNm:null,actuatorMarginNm:null,actuatorAssessment:'INVALID_INPUT' as const,pointingMarginDeg:null,pointingGroundErrorM:null,allowedGroundErrorM:null,requiredPointingDeg:null,pointingPass:false,altitudeKm:orbit.altitudeKm,fidelity:'Not calculated: invalid ADCS inputs.'};
+  }
+  const altitudeM=orbit.altitudeKm*1000;
   const maxInertia=Math.max(spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ);
-  const angleRad=Math.max(0,spacecraft.pointingAccuracyDeg*Math.PI/180);
-  const settlingTime=Math.max(0.25,spacecraft.settlingTimeS);
+  const angleRad=spacecraft.pointingAccuracyDeg*Math.PI/180;
+  const settlingTime=spacecraft.settlingTimeS;
   const requiredTorqueNm=maxInertia*4*angleRad/(settlingTime**2);
-  const assumedActuatorTorqueNm=0.002;
+  const suppliedActuatorTorqueNm=spacecraft.actuatorMaxTorqueNm??null;
+  const actuatorMarginNm=suppliedActuatorTorqueNm===null?null:suppliedActuatorTorqueNm-requiredTorqueNm;
   const pointingGroundErrorM=Math.tan(angleRad)*altitudeM;
   const allowedGroundErrorM=Math.max(0.5,payload.resolutionM*0.5);
   const requiredPointingDeg=Math.atan2(allowedGroundErrorM,altitudeM)*180/Math.PI;
-  return{requiredTorqueNm,actuatorMarginNm:assumedActuatorTorqueNm-requiredTorqueNm,pointingMarginDeg:requiredPointingDeg-spacecraft.pointingAccuracyDeg,pointingGroundErrorM,allowedGroundErrorM,requiredPointingDeg,pointingPass:pointingGroundErrorM<=allowedGroundErrorM,altitudeKm:orbit.altitudeKm};
+  return{
+    valid:true as const,
+    requiredTorqueNm,
+    actuatorMarginNm,
+    actuatorAssessment:suppliedActuatorTorqueNm===null?'NOT_ASSESSED' as const:'USER_INPUT_NOT_VERIFIED' as const,
+    pointingMarginDeg:requiredPointingDeg-spacecraft.pointingAccuracyDeg,
+    pointingGroundErrorM,
+    allowedGroundErrorM,
+    requiredPointingDeg,
+    pointingPass:pointingGroundErrorM<=allowedGroundErrorM,
+    altitudeKm:orbit.altitudeKm,
+    torqueModel:'Approximate rigid-body manoeuvre torque: 4 × Imax × pointing angle / settling time².',
+    fidelity:'Preliminary estimate only; excludes momentum storage, actuator saturation, disturbance rejection, control-law dynamics and validated hardware response.',
+  };
 }
 export function powerAnalysis(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign){
   const periodMin=2*Math.PI*Math.sqrt(orbit.a**3/MU)/60;
@@ -400,7 +431,7 @@ export function systemVerification(mission:Mission,payload:Payload,spacecraft:Sp
   const finite=[mission.revisitDays,mission.lifetimeYears,mission.minElevationDeg,mission.maxMassKg,mission.targetPoint.latitudeDeg,mission.targetPoint.longitudeDeg,payload.massKg,payload.powerW,payload.dataRateMbps,payload.fovDeg,payload.resolutionM,payload.dutyCyclePct,payload.focalLengthMm,payload.detectorPitchUm,spacecraft.dryMassKg,spacecraft.panelAreaM2,spacecraft.solarEfficiency,spacecraft.batteryWh,spacecraft.basePowerW,spacecraft.txPowerW,spacecraft.frequencyMHz,spacecraft.bandwidthMHz,spacecraft.downlinkMbps,spacecraft.dataStorageGb,spacecraft.thrustN,spacecraft.ispS,spacecraft.propellantKg,spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ,spacecraft.pointingAccuracyDeg,spacecraft.settlingTimeS,spacecraft.thermalAreaM2,spacecraft.absorptivity,spacecraft.emissivity,spacecraft.batteryEfficiencyPct,spacecraft.batteryDoDPct,spacecraft.solarDegradationPct,spacecraft.thermalHotFactor,spacecraft.thermalColdFactor,orbit.altitudeKm,orbit.e,orbit.i,orbit.raan,orbit.argp,orbit.nu].every(Number.isFinite);
   const validOrbit=finite&&orbit.altitudeKm>=120&&orbit.altitudeKm<=50000&&orbit.e>=0&&orbit.e<1&&orbit.i>=0&&orbit.i<=180;
   const validPayload=payload.massKg>=0&&payload.fovDeg>0&&payload.fovDeg<=180&&payload.resolutionM>0&&payload.dutyCyclePct>=0&&payload.dutyCyclePct<=100&&payload.focalLengthMm>0&&payload.detectorPitchUm>0;
-  const validSpacecraft=spacecraft.solarEfficiency>0&&spacecraft.solarEfficiency<=1&&spacecraft.emissivity>0&&spacecraft.emissivity<=1&&spacecraft.absorptivity>=0&&spacecraft.absorptivity<=1&&spacecraft.batteryEfficiencyPct>0&&spacecraft.batteryEfficiencyPct<=100&&spacecraft.batteryDoDPct>0&&spacecraft.batteryDoDPct<=100&&spacecraft.solarDegradationPct>=0&&spacecraft.solarDegradationPct<100&&spacecraft.thermalHotFactor>0&&spacecraft.thermalColdFactor>0;
+  const validSpacecraft=(spacecraft.actuatorMaxTorqueNm==null||(Number.isFinite(spacecraft.actuatorMaxTorqueNm)&&spacecraft.actuatorMaxTorqueNm>0))&&spacecraft.solarEfficiency>0&&spacecraft.solarEfficiency<=1&&spacecraft.emissivity>0&&spacecraft.emissivity<=1&&spacecraft.absorptivity>=0&&spacecraft.absorptivity<=1&&spacecraft.batteryEfficiencyPct>0&&spacecraft.batteryEfficiencyPct<=100&&spacecraft.batteryDoDPct>0&&spacecraft.batteryDoDPct<=100&&spacecraft.solarDegradationPct>=0&&spacecraft.solarDegradationPct<100&&spacecraft.thermalHotFactor>0&&spacecraft.thermalColdFactor>0;
   const validTarget=mission.targetPoint.datum==='WGS84'&&mission.targetPoint.latitudeDeg>=-90&&mission.targetPoint.latitudeDeg<=90&&mission.targetPoint.longitudeDeg>=-180&&mission.targetPoint.longitudeDeg<=180;
   const validInputs=validOrbit&&validPayload&&validSpacecraft&&validTarget&&mission.revisitDays>0&&mission.lifetimeYears>0&&mission.minElevationDeg>=0&&mission.minElevationDeg<90&&mission.maxMassKg>0;
   const gsdM=orbit.altitudeKm*1000*(payload.detectorPitchUm*1e-6)/(payload.focalLengthMm*1e-3),gsdPass=Number.isFinite(gsdM)&&gsdM<=payload.resolutionM;
@@ -410,7 +441,7 @@ export function systemVerification(mission:Mission,payload:Payload,spacecraft:Sp
     {id:'SYS-MASS',name:'Spacecraft mass limit',value:massKg,limit:mission.maxMassKg,unit:'kg',pass:massKg<=mission.maxMassKg},
     {id:'MIS-REV',name:'Target revisit',value:geometry.revisitDays,limit:mission.revisitDays,unit:'days',pass:geometry.passesWithinRequirement&&geometry.valid},
     {id:'PAY-GSD',name:'Payload GSD',value:gsdM,limit:payload.resolutionM,unit:'m',pass:gsdPass},
-    {id:'ADCS-POINT',name:'Pointing ground error',value:adcs.pointingGroundErrorM,limit:adcs.allowedGroundErrorM,unit:'m',pass:adcs.pointingPass},
+    {id:'ADCS-POINT',name:'Pointing ground error',value:adcs.pointingGroundErrorM??Infinity,limit:adcs.allowedGroundErrorM??0,unit:'m',pass:adcs.valid&&adcs.pointingPass},
     {id:'EPS-MARGIN',name:'Average power margin',value:power.marginW,limit:0,unit:'W',pass:power.pass},
     {id:'THM-HOT',name:'Thermal hot-case margin',value:thermal.hotMarginC,limit:0,unit:'°C',pass:thermal.pass},
     {id:'THM-COLD',name:'Thermal cold-case margin',value:thermal.coldMarginC,limit:0,unit:'°C',pass:thermal.pass},
