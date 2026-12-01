@@ -225,3 +225,14 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - Browser suite: 44 passed, 1 failed. The Regional Coverage UI correctly displayed the malformed-JSON calculation error; the test failed because a broad text regex matched four elements (JSON helper text, field label, textarea and error message) under Playwright strict mode. This is a test-locator defect, not evidence of a calculation failure.
 - The branch version of `tests/e2e/acceptance-workflows.spec.ts` now scopes the assertion to the unique `Calculation unavailable:` prefix. A fresh full browser run on the corrected branch state is required before claiming acceptance.
 - Live Orekit integration and live deployed UI jobs were skipped on this PR workflow. No live service or deployment claim is made.
+
+
+## Task 18 threshold-event refinement — 2026-12-01
+
+- Replaced linear interpolation of regional coverage threshold-window boundaries with bisection against the propagated coverage predicate. Each detected crossing is refined to a 0.1-second interval tolerance using the existing validated event-refinement utility.
+- Added an explicit result field, `accessWindowEventToleranceSeconds: 0.1`, and updated the boundary-method disclosure. This does not solve missed tangent/short events between the configured sample epochs; sampling cadence still bounds event detection completeness.
+- Added a propagated-window test asserting a boundary is refined inside the expected sampled interval, remains uncensored at the end, and reports the tolerance/method.
+- Updated `docs/engineering/regional-coverage-contract.md` to state the event method and remaining limitations.
+- Implementation commit: `c1ee3cd71ea41ab3b46244c7773b263a2220a8f7`; focused test commit: `d54484dcf6e162171f7e498152d674f3d71f235c`; contract update: `992655a417fc1c87755b949e451320fe5eb46f0a`.
+- Local execution is unavailable in this connected repository workflow. No typecheck, unit-test, build, or browser-pass claim is made for these latest commits; CI evidence is required before advancing Task 18.
+- Browser test locator fix commit: `b1273fd39248ed293e182ecfd5529ddb3547bff1`. A fresh PR workflow run was not returned by the commit-workflow lookup; browser acceptance remains unverified.
