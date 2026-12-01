@@ -209,3 +209,12 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - Task 18 remains PARTIAL / TESTED. The model still uses spherical screening geometry and a latitude-weighted grid; access-window threshold crossings are linearly interpolated, not root-refined. No claim of exact ellipsoidal regional coverage or operational revisit assurance is made.
 
 - Added Playwright acceptance coverage in `tests/e2e/acceptance-workflows.spec.ts`: opens the Regional Coverage workspace, verifies the editable WGS84 polygon and computed result surface, then submits malformed JSON and verifies the error is surfaced. Latest CI run [46413447039](https://github.com/psytronot/Aryaksha/actions/runs/46413447039) is in progress on the E2E test commit; do not claim browser acceptance until its browser job completes.
+
+
+## Task 14 reference-test checkpoint — 2026-12-01
+
+- Added a test-only SOFA reference check in commit `7cec987d978ed6baae7f05c796763668717b3821` (`tests/earth3dCore.test.ts`). At MJD 53736 (2006-01-01 00:00:00), the current GMST82 polynomial is compared with the canonical IAU SOFA `t_gmst82` value, 1.754174981860675096 rad.
+- The test explicitly assumes UTC = UT1 to isolate the GMST82 polynomial. This is not an Earth-orientation correction and does not validate actual UT1-UTC, polar motion, celestial-pole offsets, or a high-accuracy ITRF transformation.
+- CI run [46568715576](https://github.com/psytronot/Aryaksha/actions/runs/46568715576) on that exact commit: web typecheck, unit tests and production build PASS; Orekit Maven tests PASS; CodeQL [46568715600](https://github.com/psytronot/Aryaksha/actions/runs/46568715600) PASS; AppDeploy acceptance scenario contract [46568715587](https://github.com/psytronot/Aryaksha/actions/runs/46568715587) PASS. Browser Playwright E2E was still IN PROGRESS at the time of this checkpoint; live Orekit integration was SKIPPED on the PR event. Do not claim browser acceptance until the job completes.
+- Task 14 remains PARTIAL / TESTED. The remaining gate is an engineering decision on the supported transformation convention and fidelity, followed by independently sourced UT1/EOP reference cases and explicit data-version/interpolation/staleness policy. No higher-fidelity transform is selected or implemented by assumption.
+- No merge, deployment, production configuration change, or engineering sign-off is implied by this test.
