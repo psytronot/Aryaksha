@@ -236,3 +236,6 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - Implementation commit: `c1ee3cd71ea41ab3b46244c7773b263a2220a8f7`; focused test commit: `d54484dcf6e162171f7e498152d674f3d71f235c`; contract update: `992655a417fc1c87755b949e451320fe5eb46f0a`.
 - Local execution is unavailable in this connected repository workflow. No typecheck, unit-test, build, or browser-pass claim is made for these latest commits; CI evidence is required before advancing Task 18.
 - Browser test locator fix commit: `b1273fd39248ed293e182ecfd5529ddb3547bff1`. A fresh PR workflow run was not returned by the commit-workflow lookup; browser acceptance remains unverified.
+
+
+- Follow-up fixture correction: the refined crossing is bracketed by the first 0–30 s sample interval for the 550 km, 12° FOV scenario; the test now uses a 180 s overall window (7 samples) and asserts the event lies strictly inside that first bracket. Final test-fixture commit: `24bb81457b608939e03eb5b420a8ffbeb4a68892`.
