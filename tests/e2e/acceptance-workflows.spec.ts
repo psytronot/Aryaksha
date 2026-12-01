@@ -56,8 +56,9 @@ test('regional coverage workspace accepts WGS84 polygons and surfaces invalid ge
   await expect(page.getByText('Area samples')).toBeVisible();
 
   await page.getByLabel('WGS84 polygon JSON').fill('{ invalid json');
-  await expect(page.getByText('Calculation unavailable:')).toBeVisible();
-  await expect(page.getByText(/JSON|Unexpected token|Expected property name/i)).toBeVisible();
+  // Assert the surfaced calculation error, not a parser-specific message;
+  // matching the prefix avoids strict-mode collisions with the JSON field label.
+  await expect(page.getByText(/^Calculation unavailable:/)).toBeVisible();
 });
 
 test('satellite tracking validates TLEs and exposes SGP4 look angles and Doppler estimates', async ({ page }) => {
