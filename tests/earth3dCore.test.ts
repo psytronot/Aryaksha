@@ -71,6 +71,19 @@ describe('Sun direction and Earth-fixed frame coherence', () => {
     }
   });
 
+  it('matches the canonical IAU SOFA GMST82 reference at MJD 53736 when UTC is assumed equal to UT1', () => {
+    // Canonical value from the IAU SOFA test suite t_gmst82:
+    // iauGmst82(2400000.5, 53736.0) = 1.754174981860675096 rad.
+    // This checks the legacy GMST82 polynomial only; UTC=UT1 is an explicit
+    // test assumption, not a real Earth-orientation correction.
+    const date = new Date('2006-01-01T00:00:00.000Z');
+    const expectedGmstRad = 1.754174981860675096;
+    const transformed = eciToEcef([1, 0, 0], date);
+    const actualGmstRad = Math.atan2(-transformed[1], transformed[0]);
+
+    expect(actualGmstRad).toBeCloseTo(expectedGmstRad, 9);
+  });
+
   it('maps the geocentric Sun vector through GMST to the displayed subsolar point', () => {
     const dates = [
       new Date('2026-01-01T00:00:00.000Z'),
