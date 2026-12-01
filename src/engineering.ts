@@ -738,6 +738,24 @@ export function regionalMissionCoverage(
     };
   });
 
+  const coverageMarginAt = (timeSeconds: number) => {
+    const state = propagateStateAtEpoch(orbit, timeSeconds, analysisEpoch);
+    const sampleEpoch = new Date(state.stateVector.epoch);
+    const lla = stateToLla(state.r, sampleEpoch).lla;
+    const altitudeKm = Math.hypot(...state.r) - EARTH_RADIUS;
+    if (!Number.isFinite(altitudeKm) || altitudeKm <= 0) {
+      throw new Error('Regional coverage event refinement produced a non-positive altitude.');
+    }
+    const footprintAngle = footprintCentralAngleDeg(altitudeKm, payload.fovDeg);
+    const elevationLimitAngle = horizonCentralAngleDeg(altitudeKm, minElevationDeg);
+    const coverage = calculateRegionalCoveragePercent(
+      grid,
+      { latitudeDeg: lla.lat, longitudeDeg: lla.lon },
+      Math.min(footprintAngle, elevationLimitAngle),
+    );
+    return coverage.coveragePercent - minimumCoveragePercent;
+  };
+
   const accessWindows: RegionalCoverageWindow[] = [];
   let active = timeline[0].meetsThreshold;
   let activeStart = 0;
@@ -745,20 +763,31 @@ export function regionalMissionCoverage(
   for (let index = 1; index < timeline.length; index += 1) {
     const previous = timeline[index - 1], current = timeline[index];
     if (!previous.meetsThreshold && current.meetsThreshold) {
-      const fraction = (minimumCoveragePercent - previous.coveragePercent)
-        / (current.coveragePercent - previous.coveragePercent);
-      activeStart = previous.timeSeconds
-        + Math.max(0, Math.min(1, fraction)) * (current.timeSeconds - previous.timeSeconds);
+      const crossing = refineThresholdCrossing(
+        coverageMarginAt,
+        previous.timeSeconds,
+        current.timeSeconds,
+        0.1,
+      );
+      if (!crossing.converged) {
+        throw new Error('Regional coverage start-event refinement did not converge to 0.1 seconds.');
+      }
+      activeStart = crossing.timeSeconds;
       activeStartCensored = false;
       active = true;
     } else if (previous.meetsThreshold && !current.meetsThreshold) {
-      const fraction = (minimumCoveragePercent - previous.coveragePercent)
-        / (current.coveragePercent - previous.coveragePercent);
-      const endSeconds = previous.timeSeconds
-        + Math.max(0, Math.min(1, fraction)) * (current.timeSeconds - previous.timeSeconds);
+      const crossing = refineThresholdCrossing(
+        coverageMarginAt,
+        previous.timeSeconds,
+        current.timeSeconds,
+        0.1,
+      );
+      if (!crossing.converged) {
+        throw new Error('Regional coverage end-event refinement did not converge to 0.1 seconds.');
+      }
       accessWindows.push({
         startSeconds: activeStart,
-        endSeconds,
+        endSeconds: crossing.timeSeconds,
         startCensored: activeStartCensored,
         endCensored: false,
       });
@@ -783,7 +812,8 @@ export function regionalMissionCoverage(
     maximumCoveragePercent: best.coveragePercent,
     bestCoverageTimeSeconds: best.timeSeconds,
     accessWindows,
-    accessWindowBoundaryMethod: 'Linear interpolation between adjacent time samples; not a refined orbital event solution.',
+    accessWindowBoundaryMethod: 'Bisection refinement of propagated regional coverage threshold crossings to 0.1-second interval tolerance; event completeness remains limited by the sampling cadence.',
+    accessWindowEventToleranceSeconds: 0.1,
     timeline,
     gridSpacingDeg: grid.spacingDeg,
     areaSampleCount: grid.sampleCount,
