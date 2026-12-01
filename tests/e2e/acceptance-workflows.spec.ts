@@ -57,7 +57,7 @@ test('regional coverage workspace accepts WGS84 polygons and surfaces invalid ge
 
   await page.getByLabel('WGS84 polygon JSON').fill('{ invalid json');
   // Assert the surfaced calculation error, not a parser-specific message;
-  // matching the prefix avoids strict-mode collisions with the JSON field label.
+  // the anchored prefix avoids strict-mode collisions with the JSON field label.
   await expect(page.getByText(/^Calculation unavailable:/)).toBeVisible();
 });
 
