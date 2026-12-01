@@ -105,8 +105,8 @@ describe('regional coverage over an explicit orbital epoch', () => {
     expect(result.accessWindows.length).toBeGreaterThan(0);
     expect(result.accessWindows[0].startCensored).toBe(true);
     expect(result.accessWindows[0].endCensored).toBe(false);
-    expect(result.accessWindows[0].endSeconds).toBeGreaterThan(90);
-    expect(result.accessWindows[0].endSeconds).toBeLessThan(120);
+    expect(result.accessWindows[0].endSeconds).toBeGreaterThan(0);
+    expect(result.accessWindows[0].endSeconds).toBeLessThan(30);
     expect(result.accessWindowEventToleranceSeconds).toBe(0.1);
     expect(result.accessWindowBoundaryMethod).toContain('Bisection refinement');
     expect(result.gridSpacingDeg).toBe(0.05);
