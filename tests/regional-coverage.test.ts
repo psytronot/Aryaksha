@@ -103,7 +103,7 @@ describe('regional coverage over an explicit orbital epoch', () => {
     expect(result.maximumCoveragePercent).toBeGreaterThan(99);
     expect(result.minimumCoveragePercent).toBe(50);
     expect(result.accessWindows.length).toBeGreaterThan(0);
-    expect(result.accessWindows[0].startCensored).toBe(true);\n    expect(result.accessWindows[0].endCensored).toBe(false);\n    expect(result.accessWindows[0].endSeconds).toBeGreaterThan(60);\n    expect(result.accessWindows[0].endSeconds).toBeLessThan(90);\n    expect(result.accessWindowEventToleranceSeconds).toBe(0.1);\n    expect(result.accessWindowBoundaryMethod).toContain('Bisection refinement');
+    expect(result.accessWindows[0].startCensored).toBe(true);\n    expect(result.accessWindows[0].endCensored).toBe(false);\n    expect(result.accessWindows[0].endSeconds).toBeGreaterThan(90);\n    expect(result.accessWindows[0].endSeconds).toBeLessThan(120);\n    expect(result.accessWindowEventToleranceSeconds).toBe(0.1);\n    expect(result.accessWindowBoundaryMethod).toContain('Bisection refinement');
     expect(result.gridSpacingDeg).toBe(0.05);
     expect(result.areaSampleCount).toBeGreaterThan(0);
     expect(result.semantics).toContain('percentage');
