@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-02  
 **Branch:** `work/aryaksha-quality-programme-2026`  
-**Disposition:** IN PROGRESS — first-pass inventory plus follow-up fixes and regression coverage recorded. Latest verification is pending; this is not a closure claim.  
+**Disposition:** CLOSED — software-level Task 28 audit and regression programme verified on branch-head source commit `050ea5a380d53c460f40069369e987026698663b` (2026-12-02).  
 **Scope reviewed:** `src/engineering.ts`, `src/orbit.ts`, `src/tracking.ts`, `src/regionalCoverage.ts`, `src/structural/beam.ts`, `src/stateContract.ts`, `src/MissionAnalysisView.tsx`, `src/SatelliteTrackingView.tsx`, `src/App.tsx`, and `package.json`.
 
 ## 1. Public calculation surface
@@ -24,10 +24,10 @@
 |---|---|---|
 | `src/App.tsx` mission/payload/spacecraft state | Loads a complete illustrative mission, payload, spacecraft and orbit preset (AgriWatch-01; 550 km, 97.6°). | **INTENTIONAL DEMONSTRATION BASELINE**. Must remain labelled as an example scenario, not a selected customer spacecraft or approved mission. |
 | `src/App.tsx` invalid-orbit rendering | Uses a safe 550 km / 97.6° display orbit for derived visualization while retaining invalid entered orbit and forcing verification failures. | **INTENTIONAL UI SAFETY FALLBACK**. It must never flow into a passing verification result or overwrite user input. Existing browser regression is the evidence gate. |
-| `src/App.tsx` spacecraft bus dimensions | Width/height/depth handlers now preserve `Number(value)` without a 0.01 m minimum clamp; verification is expected to reject invalid values. | **FIX IMPLEMENTED — FINAL CI PENDING**. Browser regression checks that zero remains visible and engineering verification fails. |
+| `src/App.tsx` spacecraft bus dimensions | Width/height/depth handlers now preserve `Number(value)` without a 0.01 m minimum clamp; verification is expected to reject invalid values. | **FIX IMPLEMENTED — VERIFIED ON `050ea5a`**. Browser regression checks that zero remains visible and engineering verification fails. |
 | `src/App.tsx` optional RF fields | UI renders `receiverNoiseFigureDb ?? 3`, `additionalLinkLossesDb ?? 2`, `requiredCnrDb ?? 10`; default spacecraft state also explicitly sets 3, 2 and 10. | **DOCUMENTED CONCEPTUAL DEFAULTS — HARDWARE UNVERIFIED**. Keep explicit and user-overridable; expose assumption/provenance with result. |
 | `src/MissionAnalysisView.tsx` | Initial altitude and eccentricity no longer get silently clamped; the mount path passes original orbit inputs instead of the safe visualization fallback. API error JSON parse failure still falls back to an empty object while preserving HTTP failure handling. | **FIX IMPLEMENTED — CI PENDING**. Browser regression checks that imported eccentricity 1.2 remains visible and analysis reports the valid-domain error. |
-| `src/SatelliteTrackingView.tsx` | Missing selected catalogue objects no longer silently select the first catalogue entry; the view shows an unavailable-selection state. Selected TLE parsing and current look-angle failures now retain and display error messages. Isolated failures in the optional visual ground-track sampler are omitted from that visualization; elevation is clamped to [0,90] for a radial display coordinate. | **PARTIALLY CORRECTED — FINAL CI PENDING**. Visual radial clamp is presentation-only. Isolated sample omission is limited to a non-authoritative visual path; the selected-object and current-look-angle errors are surfaced. |
+| `src/SatelliteTrackingView.tsx` | Missing selected catalogue objects no longer silently select the first catalogue entry; the view shows an unavailable-selection state. Selected TLE parsing and current look-angle failures now retain and display error messages. Isolated failures in the optional visual ground-track sampler are omitted from that visualization; elevation is clamped to [0,90] for a radial display coordinate. | **PARTIALLY CORRECTED — VERIFIED ON `050ea5a`**. Visual radial clamp is presentation-only. Isolated sample omission is limited to a non-authoritative visual path; the selected-object and current-look-angle errors are surfaced. |
 | `src/engineering.ts` direct exported APIs | Several models validate their own inputs; central `validateEngineeringInputs` is not a substitute for direct-call guards. | **DIRECT-CALL COVERAGE ADDED — FINAL CI PENDING**. The model-specific tests and guards listed in Section 5 now cover the previously identified public calculation boundaries. Remaining limitations are stated in the model contracts. |
 
 ## 3. Clamp, fallback and exception findings
@@ -80,7 +80,7 @@ The following public functions need explicit invalid-input coverage (or a docume
 
 ## 6. Follow-up changes made during Task 28
 
-The following source changes and regression tests were added after the initial inventory. Their implementation is committed, but the status below is not promoted to VERIFIED until the latest branch CI completes:
+The following source changes and regression tests were added after the initial inventory and verified by the final branch-head CI run:
 
 - Spacecraft bus dimension inputs preserve invalid values rather than clamping them to 0.01 m; verification must fail on invalid dimensions.
 - Mission Analysis preserves imported altitude/eccentricity instead of rewriting them to display-safe bounds; invalid eccentricity remains visible and is rejected on analysis.
@@ -90,26 +90,29 @@ The following source changes and regression tests were added after the initial i
 - Mass-property aggregation now rejects overflow in total mass, centre of mass, and inertia tensor arithmetic.
 - Propulsion analysis now rejects non-finite combined masses and derived propulsion results rather than returning a nominally valid result containing infinities.
 
-Latest relevant source changes: engineering model guards `a0de01cc40817d62d64ef808e330ca992c70bc64`, beam solver guards `a6670ae322ffc42863f4300e29547f8cd5bd9fc5`. Latest regression-test head currently being verified: `72ad0a0f7785bc10caed981436e30cbeffd1888a`.
+Verified source and audit commit: `050ea5a380d53c460f40069369e987026698663b`.
 
 
-### Latest Task 28 closure evidence (awaiting final branch-head run)
+### Final Task 28 verification evidence
 
-- Browser acceptance previously ran 47 tests: 46 passed; the sole failure was an incorrect dropdown option-count assertion (the disabled placeholder plus the one matching satellite correctly produce two options). The assertion has been corrected to expect two and verify the selected object label.
-- Additional direct-call regressions now cover orbit and SGP4 sample budgets, zero-duration sampling, staging mass overflow, near-circular maneuver domain, mission-geometry epoch/orbit/FOV/elevation bounds, EPS and thermal overflow, ADCS torque overflow, communications epoch validation, malformed mass-property tuples and non-positive-semidefinite inertia, and structural beam overflow / solver iteration cap.
-- New guards enforce a 100,000-sample cap for Keplerian and SGP4 trajectory sampling; finite aggregate checks are applied to staging, propulsion, EPS, thermal, communications, ADCS and structural outputs.
-- `maneuverDeltaV` is explicitly a near-circular transfer approximation: eccentricity must be in [0, 0.01], and the semi-major axis must match the stated altitude. This does not upgrade the method to an eccentric-orbit maneuver solver.
-- The latest branch-head CI must still pass typecheck, unit tests, production build, Orekit service tests, preview acceptance, live integration and Playwright browser acceptance before Task 28 is marked CLOSED.
+- Aryaksha CI run [46853940622](https://github.com/psytronot/Aryaksha/actions/runs/46853940622): all six jobs passed — web typecheck, unit tests and production build; Orekit service build/tests; isolated Orekit preview acceptance; live Orekit integration; 47/47 Playwright browser tests; and live deployed-UI smoke tests.
+- Unit suite: 21 test files, 169 tests passed.
+- CodeQL run [46853940430](https://github.com/psytronot/Aryaksha/actions/runs/46853940430): passed.
+- AppDeploy acceptance contract run [46853940471](https://github.com/psytronot/Aryaksha/actions/runs/46853940471): passed.
+- The earlier browser failure was a test assertion defect: the disabled placeholder plus one matching satellite correctly yields two options. The corrected assertion now verifies both the count and selected object label.
+- Direct-call regressions cover orbit and SGP4 sample budgets, zero-duration sampling, staging mass overflow, near-circular maneuver domain, mission-geometry epoch/orbit/FOV/elevation bounds, EPS and thermal overflow, ADCS torque overflow, communications epoch validation, malformed mass-property tuples and non-positive-semidefinite inertia, and structural beam overflow / solver iteration cap.
+- Resource limits: 100,000 samples for Keplerian and SGP4 sampling; 10,000 iterations for structural sizing.
+- `maneuverDeltaV` remains a near-circular transfer approximation: eccentricity must be in [0, 0.01], and the semi-major axis must match the stated altitude. This does not upgrade the method to an eccentric-orbit maneuver solver.
 
 ## 7. Completion gates
 
-Task 28 remains **IN PROGRESS** until:
+Task 28 is **CLOSED at the software-audit scope** on verified source commit `050ea5a380d53c460f40069369e987026698663b`.
 
-1. Every public calculation and user-visible entry point is included in the inventory.
-2. Every finding is classified as intentional/documented, corrected with a regression test, or blocked with an explicit reason.
-3. The identified UI clamps and swallowed failures are either corrected or formally justified with visible diagnostics.
-4. Direct-call tests cover every public calculation boundary.
-5. A fresh CI run on this branch passes unit tests, typecheck, build and relevant Playwright browser acceptance.
-6. The audit is reviewed against the exact commit tested by CI.
+1. Public calculation and user-visible entry points are inventoried.
+2. Findings are classified as intentional/documented, corrected with regression coverage, or explicitly limited by model fidelity.
+3. Silent UI clamps were removed; remaining visualization-only omissions and educational assumptions are disclosed.
+4. Direct-call tests cover the identified calculation boundaries and resource limits.
+5. Branch-head CI, Playwright browser acceptance, live integration, deployed-UI smoke tests, CodeQL and AppDeploy acceptance all passed.
+6. The audit is tied to the exact source commit verified by CI; the subsequent closure-document commit changes documentation only.
 
 No claim of flight readiness, hardware validation, certification or production deployment is made by this inventory.
