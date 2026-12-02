@@ -99,6 +99,51 @@ describe('spacecraft hardware evidence baseline', () => {
     expect(result.errors.join(' ')).toMatch(/unit/i);
   });
 
+
+  it('accepts dimensionless fractional relative tolerances', () => {
+    const relative = structuredClone(baseline);
+    relative.evidence[0].tolerance = { kind: 'RELATIVE', value: 0.05, unit: '1' };
+    const result = validateHardwareBaseline(relative, {
+      now: new Date('2026-12-02T00:00:00.000Z'),
+    });
+    expect(result.valid).toBe(true);
+  });
+
+  it('rejects invalid calendar dates and undeclared operating modes', () => {
+    const invalid = structuredClone(baseline);
+    invalid.effectiveAt = '2026-02-31';
+    invalid.evidence[0].operatingMode = 'SAFE';
+    const result = validateHardwareBaseline(invalid, {
+      now: new Date('2026-12-02T00:00:00.000Z'),
+    });
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(' ')).toMatch(/effectiveAt/i);
+    expect(result.errors.join(' ')).toMatch(/operating mode/i);
+  });
+
+  it('detects contradictory evidence even when the units differ', () => {
+    const conflicting = structuredClone(baseline);
+    conflicting.evidence.push({
+      ...structuredClone(conflicting.evidence[0]),
+      evidenceId: 'DOC-ADCS-003',
+      value: 2,
+      unit: 'm',
+      tolerance: { kind: 'ABSOLUTE', value: 0.1, unit: 'm' },
+      source: { ...conflicting.evidence[0].source, documentNumber: 'DS-RW-100-REV-C', revision: 'C' },
+    });
+    const result = validateHardwareBaseline(conflicting, {
+      now: new Date('2026-12-02T00:00:00.000Z'),
+    });
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(' ')).toMatch(/conflicting hardware evidence/i);
+  });
+
+  it('refuses to create a snapshot from an invalid baseline', async () => {
+    const invalid = structuredClone(baseline);
+    invalid.subsystems[0].partNumber = '';
+    await expect(createHardwareBaselineSnapshot(invalid)).rejects.toThrow(/invalid hardware baseline/i);
+  });
+
   it('creates a detached, immutable scenario snapshot with baseline revision provenance', async () => {
     const snapshot = await createHardwareBaselineSnapshot(baseline);
     expect(snapshot.baselineId).toBe('ARY-EDU-001');
