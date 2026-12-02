@@ -35,6 +35,10 @@ describe('spacecraft component mass-property aggregation', () => {
     }])).toThrow(/overflow|finite aggregate/i);
   });
 
+  it('rejects a component inertia tensor that is not positive semidefinite', () => {
+    expect(() => aggregateMassProperties([{ name: 'Invalid tensor', massKg: 1, positionM: [0, 0, 0], inertiaKgM2: [1, 1, 1, 2, 0, 0] }])).toThrow(/positive semidefinite/i);
+  });
+
   it('rejects malformed component tuple shapes with a domain error', () => {
     expect(() => aggregateMassProperties([{ name: 'Malformed', massKg: 1, positionM: [0, 0] as any, inertiaKgM2: [1, 1, 1, 0, 0, 0] }])).toThrow(/position/i);
     expect(() => aggregateMassProperties([{ name: 'Malformed', massKg: 1, positionM: [0, 0, 0], inertiaKgM2: [1, 1] as any }])).toThrow(/inertia/i);
