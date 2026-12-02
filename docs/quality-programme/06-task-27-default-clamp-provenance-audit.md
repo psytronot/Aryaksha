@@ -95,3 +95,5 @@ The source register distinguishes exact defining constants from conventional or 
 - Hidden-event detection now subdivides all-negative sample intervals into four cells before local-maximum probing. The four-way sub-cadence strategy is documented in `docs/engineering/point-access-and-revisit-contract.md`; it improves detection resolution but is not a completeness proof.
 
 - UI boundary: invalid orbit elements previously threw during React rendering after strict model validation. The workspace now keeps the invalid entered values visible, uses a labelled safe display orbit only for non-verification rendering, and forces verification checks to FAIL/N/A until the input is corrected. Playwright regression is pending CI run 46846133556.
+
+- CI run [46846133556](https://github.com/psytronot/Aryaksha/actions/runs/46846133556) passed the full Playwright browser suite and live deployed UI acceptance after the invalid-orbit render guard was added. Invalid inclination remains visible and Verification correctly reports FAIL rather than crashing.
