@@ -156,7 +156,6 @@ export function detectHiddenThresholdWindows(
     const peakMargin = Math.max(f1, f2);
     if (peakMargin < -marginTolerance) continue;
 
-    const peak = Math.max(0, peakMargin);
     const rise = refineThresholdCrossing(
       timeSeconds => evaluate(timeSeconds) + (peakMargin < 0 ? -peakMargin : 0),
       left.timeSeconds, peakTime, eventToleranceSeconds,
