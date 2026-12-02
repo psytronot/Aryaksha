@@ -24,11 +24,11 @@
 |---|---|---|
 | `src/App.tsx` mission/payload/spacecraft state | Loads a complete illustrative mission, payload, spacecraft and orbit preset (AgriWatch-01; 550 km, 97.6°). | **INTENTIONAL DEMONSTRATION BASELINE**. Must remain labelled as an example scenario, not a selected customer spacecraft or approved mission. |
 | `src/App.tsx` invalid-orbit rendering | Uses a safe 550 km / 97.6° display orbit for derived visualization while retaining invalid entered orbit and forcing verification failures. | **INTENTIONAL UI SAFETY FALLBACK**. It must never flow into a passing verification result or overwrite user input. Existing browser regression is the evidence gate. |
-| `src/App.tsx` spacecraft bus dimensions | Width/height/depth handlers now preserve `Number(value)` without a 0.01 m minimum clamp; verification is expected to reject invalid values. | **FIX IMPLEMENTED — CI PENDING**. Browser regression checks that zero remains visible and engineering verification fails. |
+| `src/App.tsx` spacecraft bus dimensions | Width/height/depth handlers now preserve `Number(value)` without a 0.01 m minimum clamp; verification is expected to reject invalid values. | **FIX IMPLEMENTED — FINAL CI PENDING**. Browser regression checks that zero remains visible and engineering verification fails. |
 | `src/App.tsx` optional RF fields | UI renders `receiverNoiseFigureDb ?? 3`, `additionalLinkLossesDb ?? 2`, `requiredCnrDb ?? 10`; default spacecraft state also explicitly sets 3, 2 and 10. | **DOCUMENTED CONCEPTUAL DEFAULTS — HARDWARE UNVERIFIED**. Keep explicit and user-overridable; expose assumption/provenance with result. |
 | `src/MissionAnalysisView.tsx` | Initial altitude and eccentricity no longer get silently clamped; the mount path passes original orbit inputs instead of the safe visualization fallback. API error JSON parse failure still falls back to an empty object while preserving HTTP failure handling. | **FIX IMPLEMENTED — CI PENDING**. Browser regression checks that imported eccentricity 1.2 remains visible and analysis reports the valid-domain error. |
-| `src/SatelliteTrackingView.tsx` | Missing selected catalogue objects no longer silently select the first catalogue entry; the view shows an unavailable-selection state. Selected TLE parsing and current look-angle failures now retain and display error messages. Isolated failures in the optional visual ground-track sampler are omitted from that visualization; elevation is clamped to [0,90] for a radial display coordinate. | **PARTIALLY CORRECTED — CI PENDING**. Visual radial clamp is presentation-only. Isolated sample omission is limited to a non-authoritative visual path; the selected-object and current-look-angle errors are surfaced. |
-| `src/engineering.ts` direct exported APIs | Several models validate their own inputs; central `validateEngineeringInputs` is not a substitute for direct-call guards. | **OPEN DIRECT-CALL AUDIT**. Verify each exported calculation against invalid/non-finite input and document intentional non-throwing invalid-result conventions. |
+| `src/SatelliteTrackingView.tsx` | Missing selected catalogue objects no longer silently select the first catalogue entry; the view shows an unavailable-selection state. Selected TLE parsing and current look-angle failures now retain and display error messages. Isolated failures in the optional visual ground-track sampler are omitted from that visualization; elevation is clamped to [0,90] for a radial display coordinate. | **PARTIALLY CORRECTED — FINAL CI PENDING**. Visual radial clamp is presentation-only. Isolated sample omission is limited to a non-authoritative visual path; the selected-object and current-look-angle errors are surfaced. |
+| `src/engineering.ts` direct exported APIs | Several models validate their own inputs; central `validateEngineeringInputs` is not a substitute for direct-call guards. | **DIRECT-CALL COVERAGE ADDED — FINAL CI PENDING**. The model-specific tests and guards listed in Section 5 now cover the previously identified public calculation boundaries. Remaining limitations are stated in the model contracts. |
 
 ## 3. Clamp, fallback and exception findings
 
@@ -62,23 +62,23 @@ The current Task 27 register records traceable bases for WGS 84 radius/eccentric
 
 The following public functions need explicit invalid-input coverage (or a documented reason why a particular argument is intentionally optional):
 
-- [ ] `missionGeometry` — mission, payload, orbit and epoch validation; ensure no invalid nested value creates plausible geometry.
-- [ ] `stagingMassClosure` — already requires explicit residual propellant; test aggregate mass overflow and stage ordering.
-- [ ] `aggregateMassProperties` — test malformed tuple shapes, finite coordinates, physically admissible inertia tensor and aggregate overflow.
-- [ ] `propulsionAnalysis` — invalid-result convention and zero-thrust/zero-propellant edge cases.
-- [ ] `maneuverDeltaV` — before-orbit semi-major axis/eccentricity consistency and physically valid transfer domain.
-- [ ] `adcsAnalysis` — verify finite inertia and all output finiteness; clearly label approximation.
-- [ ] `powerAnalysis` — test all percentage boundaries, energy deficit and invalid orbit element combinations.
-- [ ] `thermalAnalysis` — test emissivity/absorptivity bounds and output finite/positive heat balance.
-- [ ] `communicationsAnalysis` — test station coordinates, frequency/bandwidth, noise, losses, C/N and epoch; identify any hidden default.
-- [ ] `regionalMissionCoverage` — verify all time-step, duration, grid-spacing and polygon entry points reject invalid values.
-- [ ] `sampleOrbitAtEpoch` / `sampleOrbit` — verify duration, cadence, zero-duration and resource-bound behaviour.
-- [ ] `sampleSgp4Detailed` / `sampleSgp4` — verify duration/cadence, zero-duration, failure aggregation and resource bounds.
-- [ ] `optimizeRectangularCantilever` — verify all sizing bounds, iteration cap and impossible feasibility ranges.
-- [ ] `calculateRegionalCoveragePercent` — validate every grid sample, not only the top-level grid container, before using externally supplied grids.
+- [x] `missionGeometry` — direct tests cover invalid orbit elements, invalid epoch, target coordinate bounds, FOV and elevation-mask domain.
+- [x] `stagingMassClosure` — tests cover explicit residual propellant, stage-by-stage closure, impossible stage data and aggregate mass overflow.
+- [x] `aggregateMassProperties` — tests cover malformed tuple shapes, finite coordinates, positive-semidefinite inertia, and centre-of-mass / inertia overflow.
+- [x] `propulsionAnalysis` — tests cover invalid propellant and overflow of combined wet mass / derived outputs; zero-thrust and zero-propellant remain explicit supported edge cases.
+- [x] `maneuverDeltaV` — tests cover invalid altitude/inclination and eccentricity outside the documented near-circular approximation; output finiteness is guarded.
+- [x] `adcsAnalysis` — tests cover inertia, settling time, missing actuator rating, user-supplied unverified rating and derived torque overflow.
+- [x] `powerAnalysis` — tests cover invalid battery, energy deficit without clamping and non-finite load arithmetic; the 0.72 array factor remains an explicitly conceptual assumption.
+- [x] `thermalAnalysis` — tests cover emissivity/absorptivity domain and derived hot-case overflow; environmental factors and temperature limits remain conceptual.
+- [x] `communicationsAnalysis` — tests cover explicit station geometry, invalid station latitude, invalid epoch and Orekit rise/set reference comparison; RF defaults remain explicit assumptions.
+- [x] `regionalMissionCoverage` — tests cover threshold, duration, invalid epoch, sample cadence, polygon topology and sampled coverage.
+- [x] `sampleOrbitAtEpoch` / deprecated `sampleOrbit` wrapper — tests cover invalid epoch/duration/cadence, non-aligned endpoint, zero duration and 100,000-sample resource cap.
+- [x] `sampleSgp4Detailed` / points-only `sampleSgp4` wrapper — tests cover explicit failure aggregation, invalid cadence, zero duration and 100,000-sample resource cap.
+- [x] `optimizeRectangularCantilever` — tests cover sizing bounds, optimal/infeasible cases, immediate lower-bound feasibility, derived overflow and 10,000-iteration ceiling.
+- [x] `calculateRegionalCoveragePercent` — tests validate each externally supplied grid sample, WGS84 bounds, positive finite weights, sample count and aggregate area-weight consistency.
 
 
-## 5. Follow-up changes made during Task 28
+## 6. Follow-up changes made during Task 28
 
 The following source changes and regression tests were added after the initial inventory. Their implementation is committed, but the status below is not promoted to VERIFIED until the latest branch CI completes:
 
@@ -90,9 +90,18 @@ The following source changes and regression tests were added after the initial i
 - Mass-property aggregation now rejects overflow in total mass, centre of mass, and inertia tensor arithmetic.
 - Propulsion analysis now rejects non-finite combined masses and derived propulsion results rather than returning a nominally valid result containing infinities.
 
-Latest relevant source commit at the time of this inventory update: `dda75781507bdf0b649e29404bc952b1f46bce25`.
+Latest relevant source changes: engineering model guards `a0de01cc40817d62d64ef808e330ca992c70bc64`, beam solver guards `a6670ae322ffc42863f4300e29547f8cd5bd9fc5`. Latest regression-test head currently being verified: `72ad0a0f7785bc10caed981436e30cbeffd1888a`.
 
-## 6. Completion gates
+
+### Latest Task 28 closure evidence (awaiting final branch-head run)
+
+- Browser acceptance previously ran 47 tests: 46 passed; the sole failure was an incorrect dropdown option-count assertion (the disabled placeholder plus the one matching satellite correctly produce two options). The assertion has been corrected to expect two and verify the selected object label.
+- Additional direct-call regressions now cover orbit and SGP4 sample budgets, zero-duration sampling, staging mass overflow, near-circular maneuver domain, mission-geometry epoch/orbit/FOV/elevation bounds, EPS and thermal overflow, ADCS torque overflow, communications epoch validation, malformed mass-property tuples and non-positive-semidefinite inertia, and structural beam overflow / solver iteration cap.
+- New guards enforce a 100,000-sample cap for Keplerian and SGP4 trajectory sampling; finite aggregate checks are applied to staging, propulsion, EPS, thermal, communications, ADCS and structural outputs.
+- `maneuverDeltaV` is explicitly a near-circular transfer approximation: eccentricity must be in [0, 0.01], and the semi-major axis must match the stated altitude. This does not upgrade the method to an eccentric-orbit maneuver solver.
+- The latest branch-head CI must still pass typecheck, unit tests, production build, Orekit service tests, preview acceptance, live integration and Playwright browser acceptance before Task 28 is marked CLOSED.
+
+## 7. Completion gates
 
 Task 28 remains **IN PROGRESS** until:
 
