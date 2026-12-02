@@ -426,9 +426,9 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
     <div className="spacecraft-grid">
       <Card title="Mass, power & data" icon={<Battery size={17} />}>
         <div className="field-grid">
-          <Field label="BUS WIDTH" value={spacecraft.busWidthM} unit="m" type="number" onChange={v => update({ busWidthM: Math.max(0.01, Number(v)) })} />
-          <Field label="BUS HEIGHT" value={spacecraft.busHeightM} unit="m" type="number" onChange={v => update({ busHeightM: Math.max(0.01, Number(v)) })} />
-          <Field label="BUS DEPTH" value={spacecraft.busDepthM} unit="m" type="number" onChange={v => update({ busDepthM: Math.max(0.01, Number(v)) })} />
+          <Field label="BUS WIDTH" value={spacecraft.busWidthM} unit="m" type="number" onChange={v => update({ busWidthM: Number(v) })} />
+          <Field label="BUS HEIGHT" value={spacecraft.busHeightM} unit="m" type="number" onChange={v => update({ busHeightM: Number(v) })} />
+          <Field label="BUS DEPTH" value={spacecraft.busDepthM} unit="m" type="number" onChange={v => update({ busDepthM: Number(v) })} />
           <Field label="DRY MASS" value={spacecraft.dryMassKg} unit="kg" type="number" onChange={v => update({ dryMassKg: Number(v) })} />
           <Field label="SOLAR PANEL AREA" value={spacecraft.panelAreaM2} unit="m²" type="number" onChange={v => update({ panelAreaM2: Number(v) })} />
           <Field label="SOLAR EFFICIENCY" value={spacecraft.solarEfficiency} unit="fraction" type="number" onChange={v => update({ solarEfficiency: Number(v) })} />
