@@ -122,16 +122,16 @@ export function temeToItrfPosition(
   // TEME -> pseudo-Earth-fixed (PEF), using GMST evaluated at UT1.
   const pef: [number, number, number] = [c * x + s * y, -s * x + c * y, z];
 
-  // PEF -> ITRF polar-motion matrix W = R2(-xp) * R1(-yp).
+  // PEF -> ITRF coordinate-vector transform applies the transpose of the IERS polar-motion matrix.
   const xp = eop.xpArcsec * ARCSEC_TO_RAD;
   const yp = eop.ypArcsec * ARCSEC_TO_RAD;
   const cx = Math.cos(xp), sx = Math.sin(xp);
   const cy = Math.cos(yp), sy = Math.sin(yp);
-  const afterR1: [number, number, number] = [pef[0], cy * pef[1] + sy * pef[2], -sy * pef[1] + cy * pef[2]];
+  const afterR1: [number, number, number] = [pef[0], cy * pef[1] - sy * pef[2], sy * pef[1] + cy * pef[2]];
   const itrf: [number, number, number] = [
-    cx * afterR1[0] - sx * afterR1[2],
+    cx * afterR1[0] + sx * afterR1[2],
     afterR1[1],
-    sx * afterR1[0] + cx * afterR1[2],
+    -sx * afterR1[0] + cx * afterR1[2],
   ];
   if (!itrf.every(Number.isFinite)) throw new Error('TEME-to-ITRF transformation produced a non-finite position.');
   return itrf;
