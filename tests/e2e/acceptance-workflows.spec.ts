@@ -137,3 +137,16 @@ test('spacecraft dimensions preserve invalid entered values and fail engineering
   const inputCheck = page.locator('.verification-row').filter({ hasText: 'Engineering inputs valid' });
   await expect(inputCheck).toContainText('FAIL');
 });
+
+
+test('mission analysis preserves invalid imported orbit values and rejects them', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('orbital-lab-coach-enabled', 'false'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Orbit & Maneuver', exact: true }).click();
+  await page.getByLabel('ECCENTRICITY', { exact: true }).fill('1.2');
+  await page.getByRole('button', { name: 'Mission Analysis', exact: true }).click();
+  const eccentricity = page.getByLabel('Orbit eccentricity', { exact: true });
+  await expect(eccentricity).toHaveValue('1.2');
+  await page.getByRole('button', { name: 'Run analysis', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('eccentricity from 0 to less than 1');
+});
