@@ -59,6 +59,17 @@ class OrekitIssue136BenchmarkTest {
             initialDate,
             Constants.EIGEN5C_EARTH_MU);
 
+        PVCoordinates initialPv = initialOrbit.getPVCoordinates(inertialFrame);
+        System.out.printf(
+            java.util.Locale.ROOT,
+            "OREKIT_ISSUE136_EPOCH_PV_KM=%.12f,%.12f,%.12f,%.12f,%.12f,%.12f%n",
+            initialPv.getPosition().getX() / 1000.0,
+            initialPv.getPosition().getY() / 1000.0,
+            initialPv.getPosition().getZ() / 1000.0,
+            initialPv.getVelocity().getX() / 1000.0,
+            initialPv.getVelocity().getY() / 1000.0,
+            initialPv.getVelocity().getZ() / 1000.0);
+
         Propagator propagator = new EcksteinHechlerPropagator(
             initialOrbit,
             Constants.EGM96_EARTH_EQUATORIAL_RADIUS,
