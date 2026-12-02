@@ -190,3 +190,32 @@ describe('adaptive access-event refinement', () => {
     expect(windows[0].endSeconds).toBeCloseTo(3.491, 1);
   });
 });
+
+describe('40-day Orekit issue136 cross-engine access benchmark', () => {
+  it('reproduces the 314-pass station-access count within the same analysis window', () => {
+    const referenceOrbit = {
+      ...orbitFromAltitude(450, 97.2),
+      a: 6828.137005,
+      e: 7.322641382145889e-10,
+      i: 97.2,
+      raan: 0,
+      argp: 95.0,
+      nu: 0.007007,
+    };
+    const referenceMission = {
+      ...mission,
+      targetPoint: { latitudeDeg: 64, longitudeDeg: -147.5, datum: 'WGS84' as const },
+      minElevationDeg: 5,
+    };
+    const referencePayload = { ...payload, fovDeg: 180 };
+    const result = missionGeometry(
+      referenceMission,
+      referencePayload,
+      referenceOrbit,
+      new Date('2004-01-01T23:30:00.000Z'),
+      { durationSeconds: 40 * 86400, sampleCadenceSeconds: 120, eventTimeToleranceSeconds: 10 },
+    );
+    expect(result.valid).toBe(true);
+    expect(result.accessCount).toBe(314);
+  });
+});
