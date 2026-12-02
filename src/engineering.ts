@@ -564,17 +564,16 @@ export function maneuverDeltaV(before:OrbitDesign,afterAltitudeKm:number,afterIn
           ? 'Maneuver orbit semi-major axis must match its stated altitude for the circular transfer approximation.'
           : before.e<0||before.e>0.01
             ? 'Maneuver delta-v uses a near-circular initial-orbit approximation; eccentricity must be in [0, 0.01].'
-            : before.altitudeKm<=0||afterAltitudeKm<=0
-        ? 'Maneuver orbit altitudes must be positive.'
-        : before.i<0||before.i>180||afterInclinationDeg<0||afterInclinationDeg>180
-          ? 'Maneuver inclinations must be in [0, 180] degrees.'
-          : null;
+            : before.i<0||before.i>180||afterInclinationDeg<0||afterInclinationDeg>180
+              ? 'Maneuver inclinations must be in [0, 180] degrees.'
+              : null;
   if(invalidReason)return{valid:false as const,error:invalidReason,radialDvMs:NaN,planeChangeDvMs:NaN,totalDvMs:NaN};
   const r=EARTH_RADIUS+before.altitudeKm,r2=EARTH_RADIUS+afterAltitudeKm,v1=Math.sqrt(MU/r),v2=Math.sqrt(MU/r2),transferA=(r+r2)/2,transferAtR=Math.sqrt(MU*(2/r-1/transferA)),transferAtR2=Math.sqrt(MU*(2/r2-1/transferA)),radialDv=Math.abs(transferAtR-v1)+Math.abs(v2-transferAtR2),planeDv=2*Math.sin(Math.abs(afterInclinationDeg-before.i)*Math.PI/360)*v2;
   const radialDvMs=radialDv*1000,planeChangeDvMs=planeDv*1000,totalDvMs=(radialDv+planeDv)*1000;
   if (![radialDvMs,planeChangeDvMs,totalDvMs].every(Number.isFinite)) return {valid:false as const,error:'Maneuver delta-v calculation overflowed or produced a non-finite result.',radialDvMs:NaN,planeChangeDvMs:NaN,totalDvMs:NaN};
   return{valid:true as const,radialDvMs,planeChangeDvMs,totalDvMs};
 }
+
 export function adcsAnalysis(spacecraft:Spacecraft,payload:Payload,orbit:OrbitDesign){
   const requiredValues=[spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ,spacecraft.pointingAccuracyDeg,spacecraft.settlingTimeS,orbit.altitudeKm,payload.resolutionM];
   const invalidReason = !requiredValues.every(Number.isFinite)
@@ -603,6 +602,9 @@ export function adcsAnalysis(spacecraft:Spacecraft,payload:Payload,orbit:OrbitDe
   const pointingGroundErrorM=Math.tan(angleRad)*altitudeM;
   const allowedGroundErrorM=Math.max(0.5,payload.resolutionM*0.5);
   const requiredPointingDeg=Math.atan2(allowedGroundErrorM,altitudeM)*180/Math.PI;
+  if (![altitudeM,maxInertia,requiredTorqueNm,pointingGroundErrorM,allowedGroundErrorM,requiredPointingDeg].every(Number.isFinite)) {
+    return {valid:false as const,error:'ADCS derived torque or pointing results overflowed or are not finite.',requiredTorqueNm:null,actuatorMarginNm:null,actuatorAssessment:'INVALID_INPUT' as const,pointingMarginDeg:null,pointingGroundErrorM:null,allowedGroundErrorM:null,requiredPointingDeg:null,pointingPass:false,altitudeKm:orbit.altitudeKm,fidelity:'Not calculated: non-finite ADCS result.'};
+  }
   return{
     valid:true as const,
     requiredTorqueNm,
@@ -666,6 +668,9 @@ export function powerAnalysis(mission:Mission,payload:Payload,spacecraft:Spacecr
   const unmetEclipseEnergyWh=Math.max(0,-batteryEndWh);
   const batteryMarginPct=usableBatteryWh>0?batteryEndWh/usableBatteryWh*100:0;
   const marginW=generationW-averageLoadW;
+  if (![periodMin,eclipseMin,eclipseFraction,sunlightFraction,sunlitGenerationW,generationW,averageLoadW,eclipseEnergyWh,usableBatteryWh,batteryEndWh,unmetEclipseEnergyWh,batteryMarginPct,marginW].every(Number.isFinite)) {
+    return {valid:false as const,error:'EPS derived energy balance overflowed or produced non-finite results.',periodMin:null,eclipseMin:null,eclipseFraction:null,sunlightFraction:null,sunlitGenerationW:null,generationW:null,averageLoadW:null,eclipseEnergyWh:null,usableBatteryWh:null,batteryEndWh:null,unmetEclipseEnergyWh:null,batteryMarginPct:null,marginW:null,pass:false,transmitterDutyCyclePct:spacecraft.transmitterDutyCyclePct,solarArrayPerformanceFactor:SOLAR_ARRAY_PERFORMANCE_FACTOR,assumptions,lifetimeYears:mission.lifetimeYears};
+  }
   return{valid:true as const,periodMin,eclipseMin,eclipseFraction,sunlightFraction,sunlitGenerationW,generationW,averageLoadW,eclipseEnergyWh,usableBatteryWh,batteryEndWh,unmetEclipseEnergyWh,batteryMarginPct,marginW,pass:marginW>=0&&batteryEndWh>=0,transmitterDutyCyclePct:spacecraft.transmitterDutyCyclePct,solarArrayPerformanceFactor:SOLAR_ARRAY_PERFORMANCE_FACTOR,assumptions,lifetimeYears:mission.lifetimeYears};
 }
 export function thermalAnalysis(payload:Payload,spacecraft:Spacecraft){
@@ -714,6 +719,10 @@ export function thermalAnalysis(payload:Payload,spacecraft:Spacecraft){
     absorptivity:toC(solarAbsorbedW*1.1+albedoAbsorbedW*1.1+earthIrAbsorbedW*1.1+internalHeatW)-temperatureC,
     emissivity:toC(nominal,Math.min(1,emissivity*1.1),radiatingAreaM2)-temperatureC,
   };
+  const derived=[nominal,solarAbsorbedW,albedoAbsorbedW,earthIrAbsorbedW,internalHeatW,temperatureC,hotTemperatureC,coldTemperatureC,radiatingAreaM2,...Object.values(sensitivityCForPlus10Percent)];
+  if (!derived.every(Number.isFinite) || derived.some(value => value < 0 && !Object.values(sensitivityCForPlus10Percent).includes(value))) {
+    return {valid:false as const,error:'Thermal derived heat balance or equilibrium temperature overflowed or is not finite.',absorbedW:null,solarAbsorbedW:null,albedoAbsorbedW:null,earthIrAbsorbedW:null,internalHeatW:null,conductiveHeatW:0,conductiveModelled:false,temperatureC:null,hotTemperatureC:null,coldTemperatureC:null,lowerLimitC,upperLimitC,marginC:null,hotMarginC:null,coldMarginC:null,pass:false,radiatingAreaM2:null,sensitivityCForPlus10Percent:null,assumptions};
+  }
   return{valid:true as const,absorbedW:nominal,solarAbsorbedW,albedoAbsorbedW,earthIrAbsorbedW,internalHeatW,conductiveHeatW,conductiveModelled:false,temperatureC,hotTemperatureC,coldTemperatureC,lowerLimitC,upperLimitC,marginC:upperLimitC-hotTemperatureC,hotMarginC:upperLimitC-hotTemperatureC,coldMarginC:coldTemperatureC-lowerLimitC,pass:hotTemperatureC<=upperLimitC&&coldTemperatureC>=lowerLimitC,radiatingAreaM2,sensitivityCForPlus10Percent,assumptions};
 }
 export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign,analysisEpoch:Date){
@@ -728,8 +737,10 @@ export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraf
     'Default receiver noise figure is 3 dB, additional link losses are 2 dB and required C/N is 10 dB unless the user supplies alternatives.',
     'Capacity assumes the configured downlink rate is sustained for every geometric contact window.',
   ];
-  const invalidReason=!station||!station.name.trim()||station.datum!=='WGS84'
-    ? 'An explicit WGS84 ground-station record is required.'
+  const invalidReason=!(analysisEpoch instanceof Date)||!Number.isFinite(analysisEpoch.getTime())
+    ? 'Communications analysis epoch must be a valid Date.'
+    : !station||!station.name.trim()||station.datum!=='WGS84'
+      ? 'An explicit WGS84 ground-station record is required.'
     : ![station.latitudeDeg,station.longitudeDeg,station.elevationMaskDeg,spacecraft.txPowerW,spacecraft.frequencyMHz,spacecraft.bandwidthMHz,spacecraft.txGainDb,spacecraft.rxGainDb,spacecraft.downlinkMbps,payload.dataRateMbps,payload.dutyCyclePct,spacecraft.dataStorageGb,noiseFigureDb,additionalLinkLossesDb,requiredCnrDb,orbit.altitudeKm].every(Number.isFinite)
       ? 'Ground-station, RF, data-rate and orbit inputs must be finite.'
       : station.latitudeDeg < -90 || station.latitudeDeg > 90
