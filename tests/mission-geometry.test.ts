@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { footprintCentralAngleDeg, horizonCentralAngleDeg, detectHiddenThresholdWindows, missionGeometry, orbitFromAltitude, refineThresholdCrossing, summarizeRevisit, type Mission, type Payload } from '../src/engineering';
 
 const mission: Mission = {
@@ -217,5 +218,31 @@ describe('40-day Orekit issue136 cross-engine access benchmark', () => {
     );
     expect(result.valid).toBe(true);
     expect(result.accessCount).toBe(304);\n    expect(314 - result.accessCount).toBe(10);
+  });
+});
+
+describe('independent Orekit revisit reference', () => {
+  it('recomputes the finite-window maximum start-to-start gap from all 314 Orekit rise epochs', () => {
+    const reference = JSON.parse(readFileSync(
+      new URL('./fixtures/orekit-issue136-rise-times.json', import.meta.url),
+      'utf8',
+    )) as {
+      propagationDurationSeconds: number;
+      maximumStartToStartGapSeconds: number;
+      riseTimesSeconds: number[];
+    };
+    expect(reference.riseTimesSeconds).toHaveLength(314);
+    const windows = reference.riseTimesSeconds.map(startSeconds => ({
+      startSeconds,
+      endSeconds: startSeconds + 1,
+      startCensored: false,
+      endCensored: false,
+    }));
+    const summary = summarizeRevisit(windows, reference.propagationDurationSeconds);
+    expect(summary.observedGapCount).toBe(313);
+    expect(summary.maxObservedGapSeconds).toBeCloseTo(reference.maximumStartToStartGapSeconds, 6);
+    expect(summary.revisitDays).toBeCloseTo(reference.maximumStartToStartGapSeconds / 86400, 10);
+    expect(summary.firstBoundaryCensored).toBe(false);
+    expect(summary.lastBoundaryCensored).toBe(false);
   });
 });
