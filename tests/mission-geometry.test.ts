@@ -220,6 +220,18 @@ describe('40-day Orekit issue136 cross-engine access benchmark', () => {
       expect(localEpochState.r[axis]).toBeCloseTo(orekitEpochPositionKm[axis], 6);
       expect(localEpochState.v[axis]).toBeCloseTo(orekitEpochVelocityKmS[axis], 8);
     }
+    for (const elapsedSeconds of [600, 86400]) {
+      const localState = propagateStateAtEpoch(
+        referenceOrbit,
+        elapsedSeconds,
+        new Date('2004-01-01T23:30:00.000Z'),
+        'j2SecularKeplerian',
+      );
+      console.log(`ARYAKSHA_ISSUE136_PV_${elapsedSeconds}S_KM=` + [
+        ...localState.r,
+        ...localState.v,
+      ].map(value => value.toFixed(12)).join(','));
+    }
 
     const referenceMission = {
       ...mission,
