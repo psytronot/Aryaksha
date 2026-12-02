@@ -63,11 +63,15 @@ describe('WGS84 regional polygon contract', () => {
   });
 
   it('matches an independent analytic spherical-cap coverage fraction', () => {
+    // Densify the 80-degree parallel so the GeoJSON's great-circle edges
+    // approximate the analytic latitude boundary rather than a four-edge cap.
+    const boundary = Array.from({ length: 73 }, (_, index) =>
+      [-180 + index * 5, 80] as const,
+    );
+    boundary.push([-180, 80]);
     const polar: Wgs84Polygon = {
       type: 'Polygon', crs: 'WGS84',
-      coordinates: [[
-        [-180, 80], [-90, 80], [0, 80], [90, 80], [180, 80], [-180, 80],
-      ]],
+      coordinates: [boundary],
     };
     const grid = sampleWgs84PolygonArea(polar, 0.25);
     const measured = calculateRegionalCoveragePercent(
