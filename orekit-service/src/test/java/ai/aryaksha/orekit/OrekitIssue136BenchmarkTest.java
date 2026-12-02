@@ -140,13 +140,19 @@ class OrekitIssue136BenchmarkTest {
             initialDate,
             Constants.EIGEN5C_EARTH_MU);
         Propagator propagator = new KeplerianPropagator(initialOrbit);
+        Frame itrfFrame = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
+        Vector3D initialEcef = inertialFrame.getTransformTo(itrfFrame, initialDate)
+            .transformPosition(initialOrbit.getPVCoordinates().getPosition());
+        double stationLongitude = Math.atan2(initialEcef.getY(), initialEcef.getX())
+            + FastMath.toRadians(30.0);
+        stationLongitude = Math.atan2(Math.sin(stationLongitude), Math.cos(stationLongitude));
         OneAxisEllipsoid earth = new OneAxisEllipsoid(
             6378137.0,
             1.0 / 298.257223563,
-            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+            itrfFrame);
         TopocentricFrame topocentric = new TopocentricFrame(
             earth,
-            new GeodeticPoint(FastMath.toRadians(0.0), FastMath.toRadians(0.0), 0.0),
+            new GeodeticPoint(0.0, stationLongitude, 0.0),
             "equatorial-reference");
         ElevationDetector detector = new ElevationDetector(120.0, 1.0, topocentric)
             .withConstantElevation(FastMath.toRadians(0.0))
