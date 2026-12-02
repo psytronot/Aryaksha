@@ -164,4 +164,15 @@ describe('access-event and finite-window revisit utilities', () => {
     expect(single.revisitDays).toBe(Infinity);
     expect(none.revisitStatus).toBe('NO_ACCESS');
   });
+
+describe('mission geometry direct-call validation', () => {
+  it('rejects invalid orbit elements and invalid analysis epochs', () => {
+    const orbit = orbitFromAltitude(550, 97.6);
+    expect(missionGeometry(mission, payload, { ...orbit, e: Number.NaN }, new Date('2026-01-01T00:00:00.000Z'))).toMatchObject({ valid: false, error: expect.stringMatching(/orbit/i) });
+    expect(missionGeometry(mission, payload, orbit, new Date('invalid'))).toMatchObject({ valid: false, error: expect.stringMatching(/epoch/i) });
+    expect(missionGeometry({ ...mission, minElevationDeg: 90 }, payload, orbit, new Date('2026-01-01T00:00:00.000Z'))).toMatchObject({ valid: false, error: expect.stringMatching(/elevation/i) });
+    expect(missionGeometry(mission, { ...payload, fovDeg: 180 }, orbit, new Date('2026-01-01T00:00:00.000Z'))).toMatchObject({ valid: false, error: expect.stringMatching(/field.of.view/i) });
+  });
+});
+
 });
