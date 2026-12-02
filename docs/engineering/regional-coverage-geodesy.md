@@ -59,3 +59,10 @@ A separate topology test module now exercises invalid and valid hole arrangement
 - An antimeridian-crossing outer ring with an antimeridian-crossing interior hole remains valid; sampled cell centres inside the hole are excluded and the geodesic area subtracts the hole.
 
 These tests increase regression coverage for ring relationships, but do not replace full geodesic polygon clipping. Boundary-cell classification remains centre-based, and Task 33 remains partial pending measured polar-cap grid convergence and coverage-percentage convergence.
+
+
+## Coverage-percentage refinement fixture — 2026-12-02
+
+A separate Vitest module now measures area-weighted coverage percentage for a centred 0.75° spherical footprint over a 2° × 2° WGS84 square at 0.1°, 0.05° and 0.025° grid spacing. The 0.025° result is used as a deterministic fine-grid comparison value; the test verifies that the 0.05° result is closer to it than the 0.1° result and within 0.7 percentage points.
+
+This is an empirical refinement regression for this geometry and footprint only. It is not an independent continuous-area truth solution, does not establish a universal convergence rate, and does not remove centre-cell boundary approximation. Polar-cap area convergence remains outstanding.
