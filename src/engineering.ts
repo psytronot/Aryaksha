@@ -28,7 +28,9 @@ export function nadirGroundSampleDistanceM(altitudeKm:number,focalLengthMm:numbe
   const altitudeM=altitudeKm*1000;
   const focalLengthM=focalLengthMm/1000;
   const detectorPitchM=detectorPitchUm/1e6;
-  return altitudeM*detectorPitchM/focalLengthM;
+  const groundSampleDistanceM=altitudeM*detectorPitchM/focalLengthM;
+  if (!Number.isFinite(groundSampleDistanceM) || groundSampleDistanceM <= 0) throw new Error('Imaging ground-sample distance overflowed or is not finite.');
+  return groundSampleDistanceM;
 }
 export function footprintCentralAngleDeg(altitudeKm:number,fovDeg:number):number{
   if(!Number.isFinite(altitudeKm)||altitudeKm<=0)throw new Error('Footprint altitude must be finite and positive.');
@@ -465,10 +467,10 @@ export function aggregateMassProperties(components: MassPropertyComponent[]) {
     if (!Number.isFinite(component.massKg) || component.massKg <= 0) {
       throw new Error(`Component ${component.name} mass must be finite and positive.`);
     }
-    if (component.positionM.length !== 3 || !component.positionM.every(Number.isFinite)) {
+    if (!Array.isArray(component.positionM) || component.positionM.length !== 3 || !component.positionM.every(Number.isFinite)) {
       throw new Error(`Component ${component.name} position must contain three finite metres values.`);
     }
-    if (component.inertiaKgM2.length !== 6 || !component.inertiaKgM2.every(Number.isFinite)) {
+    if (!Array.isArray(component.inertiaKgM2) || component.inertiaKgM2.length !== 6 || !component.inertiaKgM2.every(Number.isFinite)) {
       throw new Error(`Component ${component.name} inertia tensor must contain six finite kg·m² values.`);
     }
     const [ixx, iyy, izz, ixy, ixz, iyz] = component.inertiaKgM2;
@@ -720,7 +722,7 @@ export function thermalAnalysis(payload:Payload,spacecraft:Spacecraft){
     emissivity:toC(nominal,Math.min(1,emissivity*1.1),radiatingAreaM2)-temperatureC,
   };
   const derived=[nominal,solarAbsorbedW,albedoAbsorbedW,earthIrAbsorbedW,internalHeatW,temperatureC,hotTemperatureC,coldTemperatureC,radiatingAreaM2,...Object.values(sensitivityCForPlus10Percent)];
-  if (!derived.every(Number.isFinite) || derived.some(value => value < 0 && !Object.values(sensitivityCForPlus10Percent).includes(value))) {
+  if (!derived.every(Number.isFinite)) {
     return {valid:false as const,error:'Thermal derived heat balance or equilibrium temperature overflowed or is not finite.',absorbedW:null,solarAbsorbedW:null,albedoAbsorbedW:null,earthIrAbsorbedW:null,internalHeatW:null,conductiveHeatW:0,conductiveModelled:false,temperatureC:null,hotTemperatureC:null,coldTemperatureC:null,lowerLimitC,upperLimitC,marginC:null,hotMarginC:null,coldMarginC:null,pass:false,radiatingAreaM2:null,sensitivityCForPlus10Percent:null,assumptions};
   }
   return{valid:true as const,absorbedW:nominal,solarAbsorbedW,albedoAbsorbedW,earthIrAbsorbedW,internalHeatW,conductiveHeatW,conductiveModelled:false,temperatureC,hotTemperatureC,coldTemperatureC,lowerLimitC,upperLimitC,marginC:upperLimitC-hotTemperatureC,hotMarginC:upperLimitC-hotTemperatureC,coldMarginC:coldTemperatureC-lowerLimitC,pass:hotTemperatureC<=upperLimitC&&coldTemperatureC>=lowerLimitC,radiatingAreaM2,sensitivityCForPlus10Percent,assumptions};
