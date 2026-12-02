@@ -211,3 +211,57 @@ describe('externally supplied regional coverage grid validation', () => {
     )).toThrow(/area weight/i);
   });
 });
+
+describe('WGS84 ellipsoidal geodesic polygon area', () => {
+  it('matches independent GeographicLib 2.1 reference areas and perimeters', async () => {
+    const { calculateWgs84GeodesicPolygonArea } = await import('../src/regionalCoverage');
+    const references: Array<{ polygon: Wgs84Polygon; areaM2: number; perimeterM: number }> = [
+      {
+        polygon: { type: 'Polygon', crs: 'WGS84', coordinates: [[[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]] },
+        areaM2: 49238887518.55441,
+        perimeterM: 887508.1464246658,
+      },
+      {
+        polygon: { type: 'Polygon', crs: 'WGS84', coordinates: [[[170, 10], [-170, 10], [-170, 20], [170, 20], [170, 10]]] },
+        areaM2: 2396553402237.116,
+        perimeterM: 6497155.785439912,
+      },
+      {
+        polygon: { type: 'Polygon', crs: 'WGS84', coordinates: [[[-135, 80], [-45, 80], [45, 80], [135, 80], [-135, 80]]] },
+        areaM2: 2507270031169.875,
+        perimeterM: 6301599.963614223,
+      },
+      {
+        polygon: { type: 'Polygon', crs: 'WGS84', coordinates: [[[-5, 40], [0, 40], [0, 45], [-2, 43], [-5, 45], [-5, 40]]] },
+        areaM2: 183765184470.3706,
+        perimeterM: 2139290.209700511,
+      },
+    ];
+    for (const reference of references) {
+      const result = calculateWgs84GeodesicPolygonArea(reference.polygon);
+      expect(result.areaM2).toBeCloseTo(reference.areaM2, -1);
+      expect(result.perimeterM).toBeCloseTo(reference.perimeterM, 2);
+      expect(result.ellipsoid).toBe('WGS84');
+    }
+  });
+
+  it('subtracts holes and is invariant to ring orientation', async () => {
+    const { calculateWgs84GeodesicPolygonArea } = await import('../src/regionalCoverage');
+    const outer: Wgs84Polygon = {
+      type: 'Polygon', crs: 'WGS84',
+      coordinates: [
+        [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]],
+        [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25], [-0.25, -0.25]],
+      ],
+    };
+    const reversed: Wgs84Polygon = {
+      ...outer,
+      coordinates: outer.coordinates.map(ring => [...ring].reverse()),
+    };
+    const a = calculateWgs84GeodesicPolygonArea(outer);
+    const b = calculateWgs84GeodesicPolygonArea(reversed);
+    expect(a.areaM2).toBeGreaterThan(0);
+    expect(a.areaM2).toBeLessThan(calculateWgs84GeodesicPolygonArea(square).areaM2);
+    expect(b.areaM2).toBeCloseTo(a.areaM2, 2);
+  });
+});
