@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { parseTle, propagateSgp4, sampleSgp4Detailed, type Tracking } from '../src/tracking';
+import { parseTle, propagateSgp4, sampleSgp4Detailed, generateContinuousGroundTrack, sgp4Summary, type Tracking } from '../src/tracking';
 
 describe('SGP4 sampled propagation diagnostics', () => {
+  it('rejects malformed ground-track points rather than drawing invalid coordinates', () => {
+    expect(() => generateContinuousGroundTrack([
+      { lat: 91, lon: 0, alt: 500, epoch: 0 },
+    ])).toThrow(/latitude/i);
+    expect(() => generateContinuousGroundTrack([
+      { lat: 0, lon: Number.NaN, alt: 500, epoch: 0 },
+    ])).toThrow(/finite/i);
+  });
+
+  it('rejects non-elliptic or non-finite SGP4 summary elements instead of clamping angular momentum', () => {
+    const tracking = { satrec: { no_kozai: 0.05, ecco: 1.2, inclo: 0.5 } } as unknown as Tracking;
+    expect(() => sgp4Summary(tracking)).toThrow(/eccentricity/i);
+  });
+
   it('reports every requested sample and explicit failures instead of silently dropping points', () => {
     const tracking = {
       name: 'fixture',
