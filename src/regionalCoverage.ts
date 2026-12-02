@@ -1,3 +1,5 @@
+import * as GeographicLib from 'geographiclib-geodesic';
+
 /**
  * Deterministic WGS84 lon/lat polygon validation and sampled area coverage.
  *
@@ -159,6 +161,59 @@ export function validateWgs84Polygon(polygon: Wgs84Polygon): { valid: true; ring
     }
   }
   return { valid: true, ringCount: rings.length };
+}
+
+export type Wgs84GeodesicPolygonArea = {
+  areaM2: number;
+  perimeterM: number;
+  outerAreaM2: number;
+  holeAreaM2: number;
+  ringCount: number;
+  ellipsoid: 'WGS84';
+  algorithm: 'GeographicLib 2.2.0';
+};
+
+/**
+ * Compute polygon area and perimeter on the WGS84 ellipsoid using Karney's
+ * GeographicLib geodesic polygon accumulator. Hole areas are subtracted and
+ * all boundary perimeters are included.
+ */
+export function calculateWgs84GeodesicPolygonArea(
+  polygon: Wgs84Polygon,
+): Wgs84GeodesicPolygonArea {
+  validateWgs84Polygon(polygon);
+  const ringResults = polygon.coordinates.map((ring, ringIndex) => {
+    const accumulator = GeographicLib.Geodesic.WGS84.Polygon(false);
+    for (const [index, [longitude, latitude]] of ring.entries()) {
+      if (index === ring.length - 1) continue; // closure is applied by Compute()
+      accumulator.AddPoint(latitude, longitude);
+    }
+    const result = accumulator.Compute(false, true);
+    if (!Number.isFinite(result.area) || !Number.isFinite(result.perimeter)
+      || result.perimeter <= 0) {
+      throw new Error(`WGS84 geodesic area calculation failed for polygon ring ${ringIndex + 1}.`);
+    }
+    return { areaM2: Math.abs(result.area!), perimeterM: result.perimeter };
+  });
+  const outerAreaM2 = ringResults[0].areaM2;
+  const holeAreaM2 = ringResults.slice(1).reduce((sum, ring) => sum + ring.areaM2, 0);
+  if (outerAreaM2 <= 0 || holeAreaM2 >= outerAreaM2) {
+    throw new Error('WGS84 polygon holes must have a combined geodesic area smaller than the outer ring.');
+  }
+  const areaM2 = outerAreaM2 - holeAreaM2;
+  const perimeterM = ringResults.reduce((sum, ring) => sum + ring.perimeterM, 0);
+  if (![areaM2, perimeterM].every(Number.isFinite) || areaM2 <= 0 || perimeterM <= 0) {
+    throw new Error('WGS84 geodesic polygon result must have positive finite area and perimeter.');
+  }
+  return {
+    areaM2,
+    perimeterM,
+    outerAreaM2,
+    holeAreaM2,
+    ringCount: ringResults.length,
+    ellipsoid: 'WGS84',
+    algorithm: 'GeographicLib 2.2.0',
+  };
 }
 
 /**
