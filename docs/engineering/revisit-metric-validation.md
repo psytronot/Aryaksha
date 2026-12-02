@@ -1,6 +1,6 @@
 # Revisit metric validation — Task 32
 
-**Disposition:** INDEPENDENT FINITE-WINDOW REFERENCE CASE IMPLEMENTED; SECOND-REGIME VALIDATION REMAINS OPEN.
+**Disposition:** OREKIT FINITE-WINDOW REFERENCE AND ANALYTICAL REPEAT-GROUND-TRACK CASE IMPLEMENTED; FULL PROPAGATION-TO-REVISIT VALIDATION REMAINS OPEN.
 
 ## Orekit Issue 136 reference case
 
@@ -27,6 +27,19 @@ The TypeScript regression constructs access-window records from every pinned Ore
 - Zero or one observed access start produces no observed revisit gap; the result must represent that as unavailable rather than zero days.
 - Boundary censoring remains explicit in the summary.
 
+## Analytical repeat-ground-track case
+
+A second deterministic reference uses a circular equatorial orbit with a 15:1 orbital-to-sidereal-day repeat ratio:
+- sidereal day: 86,164.0905 s;
+- orbital period: sidereal day / 15;
+- semi-major axis from Kepler's third law: approximately 6,932.385615 km;
+- expected repeat interval: one sidereal day;
+- finite window: 10 mean solar days;
+- expected observed gaps: 9;
+- expected maximum start-to-start gap: 86,164.0905 s.
+
+The regression supplies the analytically known repeat epochs to `summarizeRevisit` and checks the exact finite-window count and gap. This validates the metric independently of the Orekit event fixture, but it is not a second propagated access-event sequence.
+
 ## Remaining validation
 
-The reference case is one near-circular LEO, high-inclination station-access regime. Task 32 remains open until at least one additional independent regime is added (for example, a different orbit class or a separately published analytical/reference case) and the finite-window boundary behavior is checked against that independent source.
+The metric is now checked against one full Orekit-propagated LEO station-access event sequence and one analytical repeat-ground-track schedule. A second propagated orbit regime and explicit zero/one-event plus censored-boundary reference cases remain desirable before claiming broader mission-level revisit qualification.
