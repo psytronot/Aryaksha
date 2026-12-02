@@ -231,7 +231,8 @@ export default function SatelliteTrackingView() {
   const [selectedPassIndex, setSelectedPassIndex] = useState(0);
   const [predicting, setPredicting] = useState(false);
 
-  const selected = catalog.find(item => item.name === selectedName) || catalog[0] || null;
+  // Never substitute a different satellite when the requested catalogue identity is absent.
+  const selected = selectedName ? catalog.find(item => item.name === selectedName) || null : null;
   const tracking = useMemo(() => {
     if (!selected) return null;
     try { return parseTle(selected.name, selected.line1, selected.line2); }
@@ -413,8 +414,10 @@ export default function SatelliteTrackingView() {
                 setPasses([]);
                 setSelectedPassIndex(0);
               }}>
+                <option value="" disabled>Select a satellite</option>
                 {catalogOptions.map(item => <option key={item.name + item.line1} value={item.name}>{item.name}</option>)}
               </select>
+              {!selected && <span role="status" className="sat-track-note">The previously selected catalogue object is unavailable. Select an available object or refresh the catalogue; no substitute has been selected.</span>}
             </label>
           )}
           {tracking && (
