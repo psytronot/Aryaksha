@@ -195,7 +195,7 @@ describe('TLE ingestion provenance and validation', () => {
     const tracking = parseTle('ISS error fixture', line1, line2);
     tracking.satrec.ecco = 1.2;
     expect(() => propagateSgp4(tracking, tracking.epoch)).toThrow(
-      /SGP4 propagation failed \\(code 1\\).*eccentricity/i,
+      'SGP4 propagation failed (code 1): Mean eccentricity is outside the supported range [0, 1).',
     );
     expect(tracking.satrec.error).toBe(1);
   });
