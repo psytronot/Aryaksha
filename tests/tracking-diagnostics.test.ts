@@ -75,6 +75,56 @@ describe('Vallado/CelesTrak SGP4 reference case', () => {
   });
 });
 
+describe('expanded Vallado/CelesTrak SGP4 reference regimes', () => {
+  it('matches the deep-space object 04632 ephemeris at epoch and -3.6 days', () => {
+    // CelesTrak fundamentals-of-astrodynamics SGP4-VER.TLE and 04632.e.
+    const tracking = parseTle(
+      'Vallado deep-space verification object 04632',
+      '1 04632U 70093B   04031.91070959 -.00000084  00000-0  10000-3 0  9955',
+      '2 04632  11.4628 273.1101 1450506 207.6000 143.9350  1.20231981 44145',
+    );
+    const epoch = propagateSgp4(tracking, tracking.epoch);
+    const minusThreePointSixDays = propagateSgp4(
+      tracking, new Date(tracking.epoch.getTime() - 311040000),
+    );
+    const expected = [
+      { r: [2334.11450085, -41920.44035349, -0.03867437], v: [2.826321032, -0.065091664, 0.570936053] },
+      { r: [-29020.02587128, 13819.84419063, -5713.33679183], v: [-1.768068390, -3.235371192, -0.395206135] },
+    ];
+    for (const [index, actual] of [epoch, minusThreePointSixDays].entries()) {
+      expect(actual.frame).toBe('TEME');
+      expect(actual.timeScale).toBe('UTC');
+      expect(Math.max(...actual.r.map((value, axis) => Math.abs(value - expected[index].r[axis])))).toBeLessThan(0.05);
+      expect(Math.max(...actual.v.map((value, axis) => Math.abs(value - expected[index].v[axis])))).toBeLessThan(1e-4);
+    }
+    expect(tracking.catalogNumber).toBe('04632');
+  });
+
+  it('matches the moderate-drag near-Earth object 06251 ephemeris at epoch and +2 hours', () => {
+    // CelesTrak fundamentals-of-astrodynamics SGP4-VER.TLE and 06251.e.
+    const tracking = parseTle(
+      'Vallado moderate-drag verification object 06251',
+      '1 06251U 62025E   06176.82412014  .00008885  00000-0  12808-3 0  3985',
+      '2 06251  58.0579  54.0425 0030035 139.1568 221.1854 15.56387291  6774',
+    );
+    const epoch = propagateSgp4(tracking, tracking.epoch);
+    const plusTwoHours = propagateSgp4(
+      tracking, new Date(tracking.epoch.getTime() + 7200000),
+    );
+    const expected = [
+      { r: [3988.31022699, 5498.96657235, 0.90055879], v: [-3.290032738, 2.357652820, 6.496623475] },
+      { r: [-3935.69800083, 409.10980837, 5471.33577327], v: [-3.374784183, -6.635211043, -1.942056221] },
+    ];
+    for (const [index, actual] of [epoch, plusTwoHours].entries()) {
+      expect(actual.frame).toBe('TEME');
+      expect(actual.timeScale).toBe('UTC');
+      expect(Math.max(...actual.r.map((value, axis) => Math.abs(value - expected[index].r[axis])))).toBeLessThan(0.01);
+      expect(Math.max(...actual.v.map((value, axis) => Math.abs(value - expected[index].v[axis])))).toBeLessThan(2e-5);
+    }
+    expect(tracking.catalogNumber).toBe('06251');
+  });
+});
+
 describe('TLE ingestion provenance and validation', () => {
   const checksum = (line: string) => {
     const sum = [...line.slice(0, 68)].reduce((total, char) => {
