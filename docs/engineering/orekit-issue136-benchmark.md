@@ -33,9 +33,10 @@ The EOP rows are observed 2004 values from the IERS finals product, mirrored in 
 ## Results
 
 - Orekit reference: **314 rising events and 314 setting events** — passed in CI.
-- Aryaksha local mission-geometry path using the first-order secular J2 option and 60-second sample cadence: **304 access windows**.
-- Residual: **10 fewer windows** than the Orekit reference over 40 days.
-- Event-time diagnostic: only **1 of 314** Orekit rise epochs has a nearest local rise within 60 seconds; median nearest-rise offset is **6,917.395 s** and maximum nearest-rise offset is **19,928.114 s**. This shows the mismatch is not a simple count-only or small event-refinement residual.
+- The fixture now maps the Orekit constructor angles correctly: inclination 97.2142020652°, RAAN 94.9995°, argument of perigee 0°, mean anomaly 0.00700813°. The local epoch Cartesian state matches the Orekit EME2000 reference to sub-millimetre position and better than 1e-8 km/s velocity in the regression assertion.
+- Aryaksha local mission-geometry path using first-order secular J2 and 60-second sample cadence: **307 access windows**.
+- Residual: **7 fewer windows** than the Orekit reference over 40 days.
+- Event-time diagnostic: **10 of 314** Orekit rise epochs have a nearest local rise within 60 seconds; median nearest-rise offset is **1,250.733 s** and maximum nearest-rise offset is **5,487.888 s**. The original larger discrepancy was partly caused by the reversed/rounded orbital-angle fixture; correcting it materially improved the result but did not achieve parity.
 
 This is a measured mismatch, not a passing parity result. Do not claim the local mission-geometry model reproduces the Orekit benchmark yet.
 
@@ -47,6 +48,6 @@ The current local path still differs from the reference in several coupled ways:
 - spherical central-angle/elevation approximation rather than full WGS84 ellipsoid/topocentric geometry;
 - different event detection/refinement implementation.
 
-These are candidate causes, not yet proven attribution. The next comparison must capture all rise/set epochs from both engines, align the event sequences, and first compare the initial Cartesian state and orbital period before isolating propagation, frame and geometry residuals independently. The present nearest-rise diagnostic shows the local sequence is substantially phase-shifted, so adjusting event-count expectations or loosening event tolerances would conceal the underlying problem.
+These are candidate causes, not yet proven attribution. The next comparison must capture all rise/set epochs from both engines and compare states at +600 s, +1 orbit, +1 day and +40 days. Initial-state parity is now established; remaining differences must be isolated among secular propagation versus Eckstein–Hechler short-period terms, Earth-fixed frame conversion and topocentric geometry. Adjusting event-count expectations or loosening event tolerances would conceal the remaining mismatch.
 
 Task 31 remains open until the local model's event sequence is reconciled to the reference or an explicit, accepted fidelity boundary is documented.
