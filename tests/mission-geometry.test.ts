@@ -26,6 +26,25 @@ const payload: Payload = {
   detectorPitchUm: 5,
 };
 
+describe('sub-cadence multiple-peak access detection', () => {
+  it('finds two short windows hidden inside adjacent coarse sample intervals', () => {
+    const evaluate = (timeSeconds: number) => Math.max(
+      0.01 - (timeSeconds - 5) ** 2,
+      0.01 - (timeSeconds - 15) ** 2,
+    );
+    const windows = detectHiddenThresholdWindows(
+      [0, 10, 20].map(timeSeconds => ({ timeSeconds, margin: evaluate(timeSeconds) })),
+      evaluate,
+      0.01,
+    );
+    expect(windows).toHaveLength(2);
+    expect(windows[0].startSeconds).toBeCloseTo(4.9, 2);
+    expect(windows[0].endSeconds).toBeCloseTo(5.1, 2);
+    expect(windows[1].startSeconds).toBeCloseTo(14.9, 2);
+    expect(windows[1].endSeconds).toBeCloseTo(15.1, 2);
+  });
+});
+
 describe('geometry model input boundaries', () => {
   it('rejects invalid altitude and field-of-view inputs instead of silently clamping them', () => {
     expect(() => footprintCentralAngleDeg(-1, 12)).toThrow(/altitude/i);
