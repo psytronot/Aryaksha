@@ -146,10 +146,10 @@ class OrekitIssue136BenchmarkTest {
             FramesFactory.getITRF(IERSConventions.IERS_2010, true));
         TopocentricFrame topocentric = new TopocentricFrame(
             earth,
-            new GeodeticPoint(FastMath.toRadians(0.0), FastMath.toRadians(-101.0), 0.0),
+            new GeodeticPoint(FastMath.toRadians(0.0), FastMath.toRadians(0.0), 0.0),
             "equatorial-reference");
         ElevationDetector detector = new ElevationDetector(120.0, 1.0, topocentric)
-            .withConstantElevation(FastMath.toRadians(10.0))
+            .withConstantElevation(FastMath.toRadians(0.0))
             .withHandler(new ContinueOnEvent());
         EventsLogger logger = new EventsLogger();
         propagator.addEventDetector(logger.monitorDetector(detector));
