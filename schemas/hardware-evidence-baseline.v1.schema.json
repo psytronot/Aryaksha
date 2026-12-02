@@ -47,7 +47,7 @@
           "subsystem": { "type": "string", "minLength": 1 },
           "parameter": { "type": "string", "minLength": 1 },
           "value": { "type": "number" },
-          "unit": { "type": "string", "enum": ["N m", "N m s", "W", "Wh", "J", "kg", "kg m2", "K", "°C", "Hz", "MHz", "GHz", "dB", "dBm", "dBi", "m", "mm", "µm", "deg", "arcsec", "bit/s", "Mbps", "km", "km/s", "V", "A", "kg/m3", "W/m2", "m2", "pixels"] },
+          "unit": { "type": "string", "enum": ["N m", "N m s", "W", "Wh", "J", "kg", "kg m2", "K", "°C", "Hz", "MHz", "GHz", "dB", "dBm", "dBi", "m", "mm", "µm", "deg", "arcsec", "bit/s", "Mbps", "km", "km/s", "V", "A", "kg/m3", "W/m2", "m2", "pixels", "1", "%"] },
           "operatingMode": { "type": "string", "minLength": 1 },
           "tolerance": {
             "type": "object",
@@ -57,7 +57,11 @@
               "kind": { "enum": ["ABSOLUTE", "RELATIVE"] },
               "value": { "type": "number", "minimum": 0 },
               "unit": { "type": "string", "minLength": 1 }
-            }
+            },
+            "oneOf": [
+              { "properties": { "kind": { "const": "ABSOLUTE" } } },
+              { "properties": { "kind": { "const": "RELATIVE" }, "value": { "maximum": 1 }, "unit": { "const": "1" } } }
+            ]
           },
           "conditions": {
             "type": "object",
