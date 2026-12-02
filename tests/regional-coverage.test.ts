@@ -180,3 +180,32 @@ describe('regional coverage over an explicit orbital epoch', () => {
     )).toThrow(/duration/i);
   });
 });
+
+
+describe('externally supplied regional coverage grid validation', () => {
+  const validGrid = sampleWgs84PolygonArea(square, 0.5);
+
+  it('rejects non-finite or out-of-range sample coordinates and non-positive weights', () => {
+    const invalidSamples = [
+      { ...validGrid, samples: [{ latitudeDeg: Number.NaN, longitudeDeg: 0, areaWeight: 1 }] },
+      { ...validGrid, samples: [{ latitudeDeg: 91, longitudeDeg: 0, areaWeight: 1 }] },
+      { ...validGrid, samples: [{ latitudeDeg: 0, longitudeDeg: 181, areaWeight: 1 }] },
+      { ...validGrid, samples: [{ latitudeDeg: 0, longitudeDeg: 0, areaWeight: 0 }] },
+      { ...validGrid, samples: [{ latitudeDeg: 0, longitudeDeg: 0, areaWeight: Number.POSITIVE_INFINITY }] },
+    ];
+    for (const grid of invalidSamples) {
+      expect(() => calculateRegionalCoveragePercent(grid, { latitudeDeg: 0, longitudeDeg: 0 }, 5)).toThrow(/sample|grid/i);
+    }
+  });
+
+  it('rejects a grid whose declared sample count or area weight does not match its samples', () => {
+    expect(() => calculateRegionalCoveragePercent(
+      { ...validGrid, sampleCount: validGrid.sampleCount + 1 },
+      { latitudeDeg: 0, longitudeDeg: 0 }, 5,
+    )).toThrow(/sample count/i);
+    expect(() => calculateRegionalCoveragePercent(
+      { ...validGrid, estimatedAreaWeight: validGrid.estimatedAreaWeight + 1 },
+      { latitudeDeg: 0, longitudeDeg: 0 }, 5,
+    )).toThrow(/area weight/i);
+  });
+});
