@@ -225,7 +225,7 @@ describe('40-day Orekit issue136 cross-engine access benchmark', () => {
       new URL('./fixtures/orekit-issue136-rise-times.json', import.meta.url),
       'utf8',
     )) as { riseTimesSeconds: number[] };
-    const localRiseTimes = result.accessWindows.map(window => window.startSeconds);
+    const localRiseTimes = (result.accessWindows ?? []).map(window => window.startSeconds);
     const nearestOffsets = reference.riseTimesSeconds.map(referenceTime =>
       Math.min(...localRiseTimes.map(localTime => Math.abs(localTime - referenceTime))),
     ).sort((a, b) => a - b);
