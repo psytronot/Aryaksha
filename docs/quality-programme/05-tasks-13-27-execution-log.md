@@ -309,3 +309,8 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - SGP4 orbital summary now rejects non-elliptic eccentricity and invalid inclination rather than clamping a negative angular-momentum radicand.
 - Regression tests in `tests/orbit-propagation.test.ts` and `tests/tracking-diagnostics.test.ts`.
 - CI run [46844705003](https://github.com/psytronot/Aryaksha/actions/runs/46844705003): typecheck, unit tests and production build **PASS**; Orekit Maven tests and deployed preview acceptance **PASS**. Browser and live Orekit integration jobs were still running at this checkpoint.
+
+### Task 27 maneuver-scenario disclosure and latest unit evidence — 2026-12-02
+- `systemVerification` now returns the generated reference maneuver target altitude, target inclination and an explicit basis string stating that it is a demonstration scenario, not a mission requirement.
+- Added a regression assertion for the disclosed scenario metadata.
+- CI run [46844930251](https://github.com/psytronot/Aryaksha/actions/runs/46844930251): TypeScript typecheck, **150 unit tests across 21 files**, production build and Orekit Maven tests **PASS**. Deployed Orekit preview, browser and live integration jobs are queued/in progress at this checkpoint.
