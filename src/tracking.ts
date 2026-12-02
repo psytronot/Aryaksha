@@ -13,6 +13,7 @@ export type Tracking = {
   checksumStatus: 'VALIDATED' | 'NOT_PROVIDED';
   operationMode: 'IMPROVED' | 'AFSPC';
   propagationRegime: 'NEAR_EARTH' | 'DEEP_SPACE';
+  gravityModel: 'WGS72';
 };
 
 const lib = () => satellite as any;
@@ -92,10 +93,11 @@ export function parseTle(name: string, l1: string, l2: string): Tracking {
     catalogNumber: catalogNumber1,
     tleLine1: line1,
     tleLine2: line2,
-    sourceIdentity: `NORAD ${catalogNumber1} · TLE epoch ${epoch.toISOString()} · checksum ${checksumStatus} · SGP4 ${operationMode} · ${propagationRegime}`,
+    sourceIdentity: `NORAD ${catalogNumber1} · TLE epoch ${epoch.toISOString()} · checksum ${checksumStatus} · SGP4 ${operationMode} · ${propagationRegime} · gravity WGS72`,
     checksumStatus,
     operationMode,
     propagationRegime,
+    gravityModel: 'WGS72',
   };
 }
 
@@ -105,8 +107,12 @@ export function propagateSgp4(t: Tracking, date: Date) {
   }
   const s = lib();
   const result = s.propagate(t.satrec, date);
+  const errorCode = Number(t.satrec?.error ?? 0);
+  if (errorCode !== 0) {
+    throw new Error(`SGP4 propagation failed (code ${errorCode}): ${sgp4ErrorDescription(errorCode)}`);
+  }
   if (!result?.position || !result?.velocity) {
-    throw new Error(`SGP4 propagation failed (code ${t.satrec.error ?? 'unknown'}): ${sgp4ErrorDescription(Number(t.satrec.error))}`);
+    throw new Error(`SGP4 propagation failed (code unknown): ${sgp4ErrorDescription(Number.NaN)}`);
   }
   const geo = s.eciToGeodetic(result.position, s.gstime(date));
   const r = [result.position.x, result.position.y, result.position.z];
@@ -132,6 +138,7 @@ export function propagateSgp4(t: Tracking, date: Date) {
     checksumStatus: t.checksumStatus,
     operationMode: t.operationMode,
     propagationRegime: t.propagationRegime,
+    gravityModel: t.gravityModel,
     stateEpoch: date.toISOString(),
     lla: {
       lat: (geo.latitude * 180) / Math.PI,
