@@ -809,6 +809,9 @@ export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraf
   const generatedGbPerDay=payload.dataRateMbps*86400*payload.dutyCyclePct/100/8000;
   const storageOverflowGb=Math.max(0,generatedGbPerDay-spacecraft.dataStorageGb);
   const dataMarginGbPerDay=capacityGb-generatedGbPerDay;
+  if (![rangeKm,fsplDb,txDbm,receivedDbm,noiseDbm,cnrDb,marginDb,totalContactSeconds,referenceContactMinutes,contactMinutesPerDay,capacityGb,generatedGbPerDay,storageOverflowGb,dataMarginGbPerDay].every(Number.isFinite)) {
+    return {valid:false as const,error:'Communications link budget or contact metrics overflowed or produced non-finite results.',groundStation:station,referenceElevationDeg:station.elevationMaskDeg,rangeKm:null,fsplDb:null,receivedDbm:null,noiseDbm:null,cnrDb:null,marginDb:null,contactWindows:[],contactMinutesPerDay:null,referenceContactMinutes:null,contactsPerDay:0,capacityGb:null,generatedGbPerDay:null,storageOverflowGb:null,dataMarginGbPerDay:null,noiseFigureDb,additionalLinkLossesDb,requiredCnrDb,assumptions,pass:false};
+  }
   return{valid:true as const,groundStation:station,referenceElevationDeg:station.elevationMaskDeg,rangeKm,fsplDb,receivedDbm,noiseDbm,cnrDb,marginDb,contactWindows,contactMinutesPerDay,referenceContactMinutes,contactsPerDay,capacityGb,generatedGbPerDay,storageOverflowGb,dataMarginGbPerDay,noiseFigureDb,additionalLinkLossesDb,requiredCnrDb,eventTimeToleranceSeconds:eventToleranceSeconds,sampleCadenceSeconds:step,assumptions,pass:marginDb>=0&&storageOverflowGb<=0&&dataMarginGbPerDay>=0};
 }
 export const ENGINEERING_MODEL_VERSION = '0.2.0';
@@ -948,6 +951,12 @@ export function regionalMissionCoverage(
   }
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
     throw new Error('Regional coverage duration must be finite and positive.');
+  }
+  if (!(analysisEpoch instanceof Date) || !Number.isFinite(analysisEpoch.getTime())) {
+    throw new Error('Regional coverage analysis epoch must be a valid Date.');
+  }
+  if (!Number.isFinite(sampleStepSeconds) || sampleStepSeconds <= 0) {
+    throw new Error('Regional coverage sample step must be finite and positive.');
   }
   const grid = sampleWgs84PolygonArea(polygon, gridSpacingDeg);
   const samples = sampleOrbitAtEpoch(orbit, durationSeconds, analysisEpoch, sampleStepSeconds);
