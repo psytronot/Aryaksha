@@ -122,4 +122,53 @@ class OrekitIssue136BenchmarkTest {
         }.length);
     }
 
+    @Test
+    void emitsIndependentMidInclinationLoeRevisitReference() {
+        AbsoluteDate initialDate = new AbsoluteDate(
+            2004, 1, 2, 0, 0, 0.0, TimeScalesFactory.getUTC());
+        Frame inertialFrame = FramesFactory.getEME2000();
+        Orbit initialOrbit = new KeplerianOrbit(
+            6928.137005,
+            0.001,
+            FastMath.toRadians(51.6),
+            FastMath.toRadians(45.0),
+            FastMath.toRadians(20.0),
+            FastMath.toRadians(10.0),
+            PositionAngleType.MEAN,
+            inertialFrame,
+            initialDate,
+            Constants.EIGEN5C_EARTH_MU);
+        Propagator propagator = new EcksteinHechlerPropagator(
+            initialOrbit,
+            Constants.EGM96_EARTH_EQUATORIAL_RADIUS,
+            Constants.EGM96_EARTH_MU,
+            Constants.EGM96_EARTH_C20,
+            0.0, 0.0, 0.0, 0.0);
+        OneAxisEllipsoid earth = new OneAxisEllipsoid(
+            6378137.0,
+            1.0 / 298.257223563,
+            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+        TopocentricFrame topocentric = new TopocentricFrame(
+            earth,
+            new GeodeticPoint(FastMath.toRadians(40.7128), FastMath.toRadians(-74.0060), 10.0),
+            "new-york-reference");
+        ElevationDetector detector = new ElevationDetector(120.0, 1.0, topocentric)
+            .withConstantElevation(FastMath.toRadians(10.0))
+            .withHandler(new ContinueOnEvent());
+        EventsLogger logger = new EventsLogger();
+        propagator.addEventDetector(logger.monitorDetector(detector));
+        propagator.propagate(initialDate.shiftedBy(10.0 * Constants.JULIAN_DAY));
+
+        long rises = logger.getLoggedEvents().stream()
+            .filter(EventsLogger.LoggedEvent::isIncreasing).count();
+        long sets = logger.getLoggedEvents().size() - rises;
+        assertEquals(rises, sets, "Mid-inclination finite-window rise/set pairs");
+        org.junit.jupiter.api.Assertions.assertTrue(rises > 0, "Reference case must contain access events");
+        List<Double> riseTimes = logger.getLoggedEvents().stream()
+            .filter(EventsLogger.LoggedEvent::isIncreasing)
+            .map(event -> event.getState().getDate().durationFrom(initialDate))
+            .toList();
+        System.out.println("OREKIT_MIDINCL_10DAY_RISE_TIMES_SECONDS=" + riseTimes);
+    }
+
 }
