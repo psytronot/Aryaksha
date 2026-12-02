@@ -3,7 +3,10 @@ package ai.aryaksha.orekit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.hipparchus.util.FastMath;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.orekit.data.ClasspathCrawler;
+import org.orekit.data.DataContext;
 import org.orekit.bodies.GeodeticPoint;
 import org.orekit.bodies.OneAxisEllipsoid;
 import org.orekit.frames.Frame;
@@ -28,6 +31,12 @@ import org.orekit.utils.IERSConventions;
  * settings so that a future Aryaksha comparison does not drift from the oracle.
  */
 class OrekitIssue136BenchmarkTest {
+
+    @BeforeAll
+    static void loadPinnedOrekitData() {
+        DataContext.getDefault().getDataProvidersManager()
+            .addProvider(new ClasspathCrawler("regular-data"));
+    }
 
     @Test
     void reproducesFortyDayIssue136RiseAndSetCounts() {
