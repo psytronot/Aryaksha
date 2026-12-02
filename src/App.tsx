@@ -9,18 +9,22 @@ import AryakshaMark from './AryakshaMark';
 const ScientificCalculator = lazy(() => import('./ScientificCalculator'));
 const SatelliteTrackingView = lazy(() => import('./SatelliteTrackingView'));
 const MissionAnalysisView = lazy(() => import('./MissionAnalysisView'));
-import { EARTH_RADIUS, orbitalSummary, propagateState, sampleOrbit, stateToLla } from './orbit';
+import { EARTH_RADIUS, orbitalSummary, propagateStateAtEpoch, sampleOrbitAtEpoch, SIMULATION_EPOCH, stateToLla } from './orbit';
 import { getGlossaryEntries, getGlossaryEntry, GlossaryEntry } from './glossary';
 import { generateContinuousGroundTrack, SubPoint } from './tracking';
 import { computeDayNightBoundary, solarSubpoint } from './daynight';
 import {
   Mission, Payload, Spacecraft, OrbitDesign, orbitFromAltitude, missionGeometry,
   propulsionAnalysis, maneuverDeltaV, adcsAnalysis, powerAnalysis, thermalAnalysis,
-  communicationsAnalysis, systemVerification, formatNumber
+  communicationsAnalysis, systemVerification, validateEngineeringInputs, regionalMissionCoverage, formatNumber
 } from './engineering';
+
+const ANALYSIS_EPOCH = new Date(SIMULATION_EPOCH);
 
 const missionDefaults: Mission = {
   name: 'AgriWatch-01', type: 'Earth Observation', target: 'India',
+  targetPoint: { latitudeDeg: 22.5, longitudeDeg: 78.96, datum: 'WGS84' },
+  groundStation: { name: 'Sriharikota reference', latitudeDeg: 13.72, longitudeDeg: 80.23, datum: 'WGS84', elevationMaskDeg: 10 },
   revisitDays: 2, lifetimeYears: 2, minElevationDeg: 10, maxMassKg: 50, launchSite: 'Sriharikota, India'
 };
 const payloadDefaults: Payload = {
@@ -30,13 +34,13 @@ const payloadDefaults: Payload = {
 const spacecraftDefaults: Spacecraft = {
   busWidthM: 0.1, busHeightM: 0.2, busDepthM: 0.1,
   dryMassKg: 8, panelAreaM2: 0.6, solarEfficiency: 0.25, batteryWh: 80, basePowerW: 12,
-  txPowerW: 5, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5,
+  txPowerW: 5, transmitterDutyCyclePct: 10, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5, receiverNoiseFigureDb: 3, additionalLinkLossesDb: 2, requiredCnrDb: 10,
   downlinkMbps: 1, dataStorageGb: 8, thrustN: 0.5, ispS: 220, propellantKg: 2,
   inertiaX: 0.08, inertiaY: 0.09, inertiaZ: 0.1, pointingAccuracyDeg: 0.2,
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 
-type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools';
+type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'regionalCoverage' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools';
 const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] = [
   { id: 'mission', label: 'Mission', icon: <Target size={16} />, group: 'DESIGN' },
   { id: 'payload', label: 'Payload', icon: <Globe2 size={16} />, group: 'DESIGN' },
@@ -45,6 +49,7 @@ const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] =
   { id: 'simulation', label: 'Simulation', icon: <Gauge size={16} />, group: 'RUN' },
   { id: 'tracking', label: 'Satellite Tracking', icon: <Radio size={16} />, group: 'RUN' },
   { id: 'missionAnalysis', label: 'Mission Analysis', icon: <Orbit size={16} />, group: 'RUN' },
+  { id: 'regionalCoverage', label: 'Regional Coverage', icon: <Target size={16} />, group: 'RUN' },
   { id: 'analysis', label: 'Engineering Analysis', icon: <Layers3 size={16} />, group: 'RUN' },
   { id: 'verification', label: 'Verification', icon: <Check size={16} />, group: 'RUN' },
   { id: 'report', label: 'Design Report', icon: <Download size={16} />, group: 'OUTPUT' },
@@ -68,22 +73,42 @@ function App() {
   const [maneuverAltitude, setManeuverAltitude] = useState(700);
   const [maneuverInclination, setManeuverInclination] = useState(97.6);
 
-  const summary = useMemo(() => orbitalSummary(orbit), [orbit]);
+  const orbitIsValid = [orbit.altitudeKm, orbit.a, orbit.e, orbit.i, orbit.raan, orbit.argp, orbit.nu].every(Number.isFinite)
+    && orbit.altitudeKm > 0 && orbit.a > EARTH_RADIUS && orbit.e >= 0 && orbit.e < 1 && orbit.i >= 0 && orbit.i <= 180;
+  // Keep the workspace navigable while invalid user-entered elements are shown
+  // and reported. Derived views use a clearly flagged safe display orbit only;
+  // verification checks are invalidated below and never pass on this fallback.
+  const calculationOrbit = useMemo(() => orbitIsValid ? orbit : orbitFromAltitude(550, 97.6), [orbit, orbitIsValid]);
+  const summary = useMemo(() => orbitalSummary(calculationOrbit), [calculationOrbit]);
   const duration = Math.max(3600, summary.period * 2);
-  const model = useMemo(() => sampleOrbit(orbit, duration, 20), [orbit, duration]);
+  const model = useMemo(() => sampleOrbitAtEpoch(calculationOrbit, duration, ANALYSIS_EPOCH, 20), [calculationOrbit, duration]);
   const currentState = useMemo(() => {
-    const s = propagateState(orbit, Math.min(seconds, duration));
-    const lla = stateToLla(s.r, new Date(Date.parse('2026-01-01T00:00:00.000Z') + Math.min(seconds, duration) * 1000));
-    return { ...s, ...lla, time: new Date(Date.parse('2026-01-01T00:00:00.000Z') + Math.min(seconds, duration) * 1000).toISOString() };
-  }, [orbit, seconds, duration]);
-  const geometry = useMemo(() => missionGeometry(mission, payload, orbit), [mission, payload, orbit]);
-  const verification = useMemo(() => systemVerification(mission, payload, spacecraft, orbit), [mission, payload, spacecraft, orbit]);
+    const s = propagateStateAtEpoch(calculationOrbit, Math.min(seconds, duration), ANALYSIS_EPOCH);
+    const epoch = new Date(s.stateVector.epoch);
+    const lla = stateToLla(s.r, epoch);
+    return { ...s, ...lla, time: epoch.toISOString() };
+  }, [calculationOrbit, seconds, duration]);
+  const geometry = useMemo(() => missionGeometry(mission, payload, calculationOrbit, ANALYSIS_EPOCH), [mission, payload, calculationOrbit]);
+  const verification = useMemo(() => {
+    const validation = validateEngineeringInputs(mission, payload, spacecraft, orbit);
+    const result = systemVerification(mission, payload, spacecraft, calculationOrbit, ANALYSIS_EPOCH);
+    if (orbitIsValid && validation.valid) return result;
+    const checks = result.checks.map(check => ({ ...check, value: NaN, pass: false }));
+    return {
+      ...result,
+      validInputs: false,
+      inputValidation: validation,
+      checks,
+      passCount: 0,
+      failCount: checks.length,
+    };
+  }, [mission, payload, spacecraft, orbit, calculationOrbit, orbitIsValid]);
   const propulsion = useMemo(() => propulsionAnalysis(spacecraft, payload.massKg), [spacecraft, payload.massKg]);
-  const power = useMemo(() => powerAnalysis(mission, payload, spacecraft, orbit), [mission, payload, spacecraft, orbit]);
+  const power = useMemo(() => powerAnalysis(mission, payload, spacecraft, calculationOrbit), [mission, payload, spacecraft, calculationOrbit]);
   const thermal = useMemo(() => thermalAnalysis(payload, spacecraft), [payload, spacecraft]);
-  const comms = useMemo(() => communicationsAnalysis(mission, payload, spacecraft, orbit), [mission, payload, spacecraft, orbit]);
-  const adcs = useMemo(() => adcsAnalysis(spacecraft, payload, orbit), [spacecraft, payload, orbit]);
-  const maneuver = useMemo(() => maneuverDeltaV(orbit, maneuverAltitude, maneuverInclination), [orbit, maneuverAltitude, maneuverInclination]);
+  const comms = useMemo(() => communicationsAnalysis(mission, payload, spacecraft, calculationOrbit, ANALYSIS_EPOCH), [mission, payload, spacecraft, calculationOrbit]);
+  const adcs = useMemo(() => adcsAnalysis(spacecraft, payload, calculationOrbit), [spacecraft, payload, calculationOrbit]);
+  const maneuver = useMemo(() => maneuverDeltaV(calculationOrbit, maneuverAltitude, maneuverInclination), [calculationOrbit, maneuverAltitude, maneuverInclination]);
 
   useEffect(() => {
     localStorage.setItem('orbital-lab-coach-enabled', String(coachEnabled));
@@ -144,15 +169,15 @@ function App() {
       `Computed footprint radius: ${formatNumber(geometry.footprintRadiusKm, 1)} km`,
       `Estimated 48 h revisit: ${formatNumber(geometry.revisitDays, 2)} days`, '',
       'POWER',
-      `Generation: ${formatNumber(power.generationW, 1)} W`, `Average load: ${formatNumber(power.averageLoadW, 1)} W`,
-      `Eclipse: ${formatNumber(power.eclipseMin, 1)} min`, `Power margin: ${formatNumber(power.marginW, 1)} W`, '',
+       `Generation: ${power.valid ? formatNumber(power.generationW, 1) + ' W' : 'Invalid EPS inputs'}`, `Average load: ${power.valid ? formatNumber(power.averageLoadW, 1) + ' W' : 'Not calculated'}`,
+      `Eclipse: ${power.valid ? formatNumber(power.eclipseMin, 1) + ' min' : 'Not calculated'}`, `Power margin: ${power.valid ? formatNumber(power.marginW, 1) + ' W' : 'Not calculated'}`, '',
       'THERMAL',
-      `Estimated temperature: ${formatNumber(thermal.temperatureC, 1)} C`, `Margin: ${formatNumber(thermal.marginC, 1)} C`, '',
+      `Estimated temperature: ${thermal.valid ? formatNumber(thermal.temperatureC, 1) + ' C' : 'Invalid thermal inputs'}`, `Margin: ${thermal.valid ? formatNumber(thermal.marginC, 1) + ' C' : 'Not calculated'}`, '',
       'COMMUNICATIONS',
-      `Link margin: ${formatNumber(comms.marginDb, 1)} dB`, `Pass capacity: ${formatNumber(comms.capacityGb, 3)} GB`,
-      `Estimated daily data: ${formatNumber(comms.generatedGbPerDay, 2)} GB`, '',
+       `Link margin: ${comms.valid ? formatNumber(comms.marginDb, 1) + ' dB' : 'Invalid station/RF inputs'}`, `Pass capacity: ${comms.valid ? formatNumber(comms.capacityGb, 3) + ' GB' : 'Not calculated'}`,
+      `Estimated daily data: ${comms.valid ? formatNumber(comms.generatedGbPerDay, 2) + ' GB' : 'Not calculated'}`, '',
       'ADCS',
-      `Required torque: ${formatNumber(adcs.requiredTorqueNm, 5)} Nm`, `Pointing requirement: ${formatNumber(adcs.pointingMarginDeg, 2)} deg margin`, '',
+       `Required torque: ${adcs.valid ? formatNumber(adcs.requiredTorqueNm, 5) + ' Nm' : 'Invalid ADCS inputs'}`, `Pointing requirement: ${adcs.valid ? formatNumber(adcs.pointingMarginDeg, 2) + ' deg margin' : 'Not assessed'}`, '',
       'VERIFICATION',
       ...verification.checks.map(check => `${check.pass ? 'PASS' : 'FAIL'} | ${check.id} | ${check.name} | ${formatNumber(check.value, 3)} ${check.unit}`),
       '',
@@ -248,12 +273,13 @@ function App() {
           {view === 'payload' && <PayloadView payload={payload} setPayload={setPayload} go={setView} />}
           {view === 'spacecraft' && <SpacecraftView spacecraft={spacecraft} setSpacecraft={setSpacecraft} payload={payload} mission={mission} verification={verification} />}
           {view === 'orbit' && <OrbitView orbit={orbit} updateOrbit={updateOrbit} maneuverAltitude={maneuverAltitude} setManeuverAltitude={setManeuverAltitude} maneuverInclination={maneuverInclination} setManeuverInclination={setManeuverInclination} maneuver={maneuver} applyPreset={applyPreset} selectedPreset={selectedPreset} />}
-          {view === 'simulation' && <SimulationView model={model} current={currentState} seconds={seconds} duration={duration} running={running} setRunning={setRunning} playback={playback} setPlayback={setPlayback} setSeconds={setSeconds} mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} footprintAngle={geometry.footprintDeg} applyPreset={applyPreset} selectedPreset={selectedPreset} updateOrbit={updateOrbit} go={setView} />}
+          {view === 'simulation' && <SimulationView model={model} current={currentState} seconds={seconds} duration={duration} running={running} setRunning={setRunning} playback={playback} setPlayback={setPlayback} setSeconds={setSeconds} mission={mission} payload={payload} spacecraft={spacecraft} orbit={calculationOrbit} footprintAngle={geometry.footprintDeg} applyPreset={applyPreset} selectedPreset={selectedPreset} updateOrbit={updateOrbit} go={setView} />}
           {view === 'tracking' && <SatelliteTrackingView />}
           {view === 'missionAnalysis' && <MissionAnalysisView initialAltitudeKm={orbit.altitudeKm} initialInclinationDeg={orbit.i} initialEccentricity={orbit.e} />}
-          {view === 'analysis' && <AnalysisView mission={mission} orbit={orbit} geometry={geometry} power={power} thermal={thermal} comms={comms} adcs={adcs} propulsion={propulsion} />}
+          {view === 'regionalCoverage' && <RegionalCoverageView orbit={calculationOrbit} payload={payload} minElevationDeg={mission.minElevationDeg} />}
+          {view === 'analysis' && <AnalysisView mission={mission} orbit={calculationOrbit} geometry={geometry} power={power} thermal={thermal} comms={comms} adcs={adcs} propulsion={propulsion} />}
           {view === 'verification' && <VerificationView verification={verification} />}
-          {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} summary={summary} geometry={geometry} verification={verification} onExport={exportReport} />}
+          {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={calculationOrbit} summary={summary} geometry={geometry} verification={verification} onExport={exportReport} />}
           {view === 'instructions' && <InstructionsView />}
           {view === 'tools' && <ToolsView />}
           </Suspense>
@@ -263,6 +289,70 @@ function App() {
       {notice && <div className="toast"><Check size={15} /> {notice}</div>}
     </div>
   );
+}
+
+function RegionalCoverageView({ orbit, payload, minElevationDeg }: { orbit: OrbitDesign; payload: Payload; minElevationDeg: number }) {
+  const [polygonJson, setPolygonJson] = useState(JSON.stringify({
+    type: 'Polygon', crs: 'WGS84',
+    coordinates: [[[77.5, 20], [80.5, 20], [80.5, 23], [77.5, 23], [77.5, 20]]]
+  }, null, 2));
+  const [threshold, setThreshold] = useState(50);
+  const [durationHours, setDurationHours] = useState(3);
+  const [stepSeconds, setStepSeconds] = useState(60);
+  const [gridSpacing, setGridSpacing] = useState(0.1);
+  const analysis = useMemo(() => {
+    try {
+      const polygon = JSON.parse(polygonJson);
+      const result = regionalMissionCoverage(
+        polygon, orbit, payload, minElevationDeg, ANALYSIS_EPOCH,
+        durationHours * 3600, stepSeconds, threshold, gridSpacing
+      );
+      return { result, error: '' };
+    } catch (error) {
+      return { result: null, error: error instanceof Error ? error.message : 'Regional coverage calculation failed.' };
+    }
+  }, [polygonJson, orbit, payload, minElevationDeg, threshold, durationHours, stepSeconds, gridSpacing]);
+  const result = analysis.result;
+  return <div className="page">
+    <PageHeader eyebrow="08 · REGIONAL ACCESS ANALYSIS" title="Measure coverage across an area, not just its centre." text="Define a WGS84 polygon and calculate the percentage of its sampled area simultaneously inside the payload footprint and above the mission elevation mask." />
+    <div className="hero-grid">
+      <Card title="Regional target polygon" icon={<Target size={17} />}>
+        <p className="muted">GeoJSON Polygon coordinates use [longitude, latitude] in decimal degrees. The first ring is the exterior; optional subsequent rings are holes. The starter polygon is an editable example over central India.</p>
+        <label className="field-label" htmlFor="regional-polygon-json">WGS84 POLYGON JSON</label>
+        <textarea id="regional-polygon-json" aria-label="WGS84 polygon JSON" value={polygonJson} onChange={event => setPolygonJson(event.target.value)} rows={9} spellCheck={false} style={{ width: '100%', minHeight: 190, resize: 'vertical', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', fontSize: 12, lineHeight: 1.5, padding: 12, borderRadius: 8, border: '1px solid var(--border, #344054)', background: 'var(--surface, #101828)', color: 'inherit' }} />
+        <div className="field-grid">
+          <Field label="MINIMUM AREA COVERAGE" value={threshold} unit="%" type="number" onChange={value => setThreshold(Number(value))} />
+          <Field label="ANALYSIS DURATION" value={durationHours} unit="hours" type="number" onChange={value => setDurationHours(Number(value))} />
+          <Field label="PROPAGATION STEP" value={stepSeconds} unit="seconds" type="number" onChange={value => setStepSeconds(Number(value))} />
+          <Field label="AREA GRID SPACING" value={gridSpacing} unit="degrees" type="number" onChange={value => setGridSpacing(Number(value))} />
+        </div>
+        <div className="callout"><Info size={15} /><span>Uses the current orbit altitude ({formatNumber(orbit.altitudeKm, 1)} km), payload FOV ({formatNumber(payload.fovDeg, 2)}°), and mission elevation mask ({formatNumber(minElevationDeg, 1)}°). Epoch: {ANALYSIS_EPOCH.toISOString()}.</span></div>
+      </Card>
+      <Card title="Regional coverage result" icon={<Activity size={17} />}>
+        {analysis.error ? <div className="callout warning"><TriangleAlert size={16} /><span><b>Calculation unavailable:</b> {analysis.error}</span></div> : result && <>
+          <div className="metric-big"><b>{formatNumber(result.maximumCoveragePercent, 2)}%</b><span>maximum instantaneous area coverage</span></div>
+          <div className="stats-grid">
+            <Stat label="Required coverage" value={`${formatNumber(result.minimumCoveragePercent, 1)}%`} />
+            <Stat label="Best coverage epoch" value={`${formatNumber(result.bestCoverageTimeSeconds / 60, 2)} min`} />
+            <Stat label="Area samples" value={String(result.areaSampleCount)} />
+            <Stat label="Grid spacing" value={`${formatNumber(result.gridSpacingDeg, 3)}°`} />
+            <Stat label="Timeline samples" value={String(result.timeline.length)} />
+            <Stat label="Threshold windows" value={String(result.accessWindows.length)} />
+          </div>
+          <div className="reference-list">
+            <p><b>Threshold windows (seconds from analysis epoch)</b></p>
+            {result.accessWindows.length === 0 ? <p>No sampled interval met the requested area-coverage threshold.</p> : result.accessWindows.map((window, index) => <p key={index}><b>Window {index + 1}:</b> {formatNumber(window.startSeconds, 1)}–{formatNumber(window.endSeconds, 1)} s {window.startCensored ? '· starts before analysis window' : ''} {window.endCensored ? '· continues beyond analysis window' : ''}</p>)}
+          </div>
+          <div className="callout"><Info size={15} /><span>{result.fidelity} Window boundaries are linearly interpolated between time samples; reduce the propagation step for finer screening. This is not a certified coverage or revisit result.</span></div>
+        </>}
+      </Card>
+    </div>
+    {result && <Card title="Coverage timeline" icon={<Activity size={17} />}>
+      <div className="reference-list">
+        {result.timeline.filter((_, index) => index === 0 || index === result.timeline.length - 1 || index % Math.max(1, Math.ceil(result.timeline.length / 12)) === 0).map(sample => <p key={sample.timeSeconds}><b>{formatNumber(sample.timeSeconds / 60, 1)} min:</b> {formatNumber(sample.coveragePercent, 2)}% {sample.meetsThreshold ? '· threshold met' : '· below threshold'}</p>)}
+      </div>
+    </Card>}
+  </div>;
 }
 
 function PageHeader({ eyebrow, title, text, action }: { eyebrow: string; title: string; text: string; action?: React.ReactNode }) {
@@ -277,7 +367,13 @@ function MissionView({ mission, setMission, go }: { mission: Mission; setMission
         <div className="field-grid">
           <Field label="MISSION NAME" value={mission.name} onChange={v => setMission(x => ({ ...x, name: v }))} />
           <SelectField label="MISSION TYPE" value={mission.type} options={['Earth Observation','Communications','Weather & Climate','Science','Technology Demonstration']} onChange={v => setMission(x => ({ ...x, type: v }))} />
-          <Field label="TARGET / REGION" value={mission.target} onChange={v => setMission(x => ({ ...x, target: v }))} />
+          <Field label="TARGET / REGION LABEL" value={mission.target} onChange={v => setMission(x => ({ ...x, target: v }))} />
+          <Field label="TARGET LATITUDE" value={mission.targetPoint.latitudeDeg} unit="deg · WGS84" type="number" onChange={v => setMission(x => ({ ...x, targetPoint: { ...x.targetPoint, latitudeDeg: Number(v) } }))} />
+          <Field label="TARGET LONGITUDE" value={mission.targetPoint.longitudeDeg} unit="deg · WGS84" type="number" onChange={v => setMission(x => ({ ...x, targetPoint: { ...x.targetPoint, longitudeDeg: Number(v) } }))} />
+          <Field label="GROUND STATION NAME" value={mission.groundStation.name} onChange={v => setMission(x => ({ ...x, groundStation: { ...x.groundStation, name: v } }))} />
+          <Field label="STATION LATITUDE" value={mission.groundStation.latitudeDeg} unit="deg · WGS84" type="number" onChange={v => setMission(x => ({ ...x, groundStation: { ...x.groundStation, latitudeDeg: Number(v) } }))} />
+          <Field label="STATION LONGITUDE" value={mission.groundStation.longitudeDeg} unit="deg · WGS84" type="number" onChange={v => setMission(x => ({ ...x, groundStation: { ...x.groundStation, longitudeDeg: Number(v) } }))} />
+          <Field label="STATION ELEVATION MASK" value={mission.groundStation.elevationMaskDeg} unit="deg" type="number" onChange={v => setMission(x => ({ ...x, groundStation: { ...x.groundStation, elevationMaskDeg: Number(v) } }))} />
           <Field label="REVISIT REQUIREMENT" value={mission.revisitDays} unit="days" type="number" onChange={v => setMission(x => ({ ...x, revisitDays: Number(v) }))} />
           <Field label="MISSION LIFETIME" value={mission.lifetimeYears} unit="years" type="number" onChange={v => setMission(x => ({ ...x, lifetimeYears: Number(v) }))} />
           <Field label="MIN ELEVATION" value={mission.minElevationDeg} unit="deg" type="number" onChange={v => setMission(x => ({ ...x, minElevationDeg: Number(v) }))} />
@@ -330,9 +426,9 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
     <div className="spacecraft-grid">
       <Card title="Mass, power & data" icon={<Battery size={17} />}>
         <div className="field-grid">
-          <Field label="BUS WIDTH" value={spacecraft.busWidthM} unit="m" type="number" onChange={v => update({ busWidthM: Math.max(0.01, Number(v)) })} />
-          <Field label="BUS HEIGHT" value={spacecraft.busHeightM} unit="m" type="number" onChange={v => update({ busHeightM: Math.max(0.01, Number(v)) })} />
-          <Field label="BUS DEPTH" value={spacecraft.busDepthM} unit="m" type="number" onChange={v => update({ busDepthM: Math.max(0.01, Number(v)) })} />
+          <Field label="BUS WIDTH" value={spacecraft.busWidthM} unit="m" type="number" onChange={v => update({ busWidthM: Number(v) })} />
+          <Field label="BUS HEIGHT" value={spacecraft.busHeightM} unit="m" type="number" onChange={v => update({ busHeightM: Number(v) })} />
+          <Field label="BUS DEPTH" value={spacecraft.busDepthM} unit="m" type="number" onChange={v => update({ busDepthM: Number(v) })} />
           <Field label="DRY MASS" value={spacecraft.dryMassKg} unit="kg" type="number" onChange={v => update({ dryMassKg: Number(v) })} />
           <Field label="SOLAR PANEL AREA" value={spacecraft.panelAreaM2} unit="m²" type="number" onChange={v => update({ panelAreaM2: Number(v) })} />
           <Field label="SOLAR EFFICIENCY" value={spacecraft.solarEfficiency} unit="fraction" type="number" onChange={v => update({ solarEfficiency: Number(v) })} />
@@ -344,11 +440,15 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
       <Card title="Communications" icon={<Radio size={17} />}>
         <div className="field-grid">
           <Field label="TX POWER" value={spacecraft.txPowerW} unit="W" type="number" onChange={v => update({ txPowerW: Number(v) })} />
+          <Field label="TRANSMITTER DUTY CYCLE" value={spacecraft.transmitterDutyCyclePct} unit="% · explicit scenario input" type="number" onChange={v => update({ transmitterDutyCyclePct: Number(v) })} />
           <Field label="FREQUENCY" value={spacecraft.frequencyMHz} unit="MHz" type="number" onChange={v => update({ frequencyMHz: Number(v) })} />
           <Field label="BANDWIDTH" value={spacecraft.bandwidthMHz} unit="MHz" type="number" onChange={v => update({ bandwidthMHz: Number(v) })} />
           <Field label="DOWNLINK RATE" value={spacecraft.downlinkMbps} unit="Mbps" type="number" onChange={v => update({ downlinkMbps: Number(v) })} />
           <Field label="TX GAIN" value={spacecraft.txGainDb} unit="dBi" type="number" onChange={v => update({ txGainDb: Number(v) })} />
           <Field label="RX GAIN" value={spacecraft.rxGainDb} unit="dBi" type="number" onChange={v => update({ rxGainDb: Number(v) })} />
+          <Field label="RECEIVER NOISE FIGURE" value={spacecraft.receiverNoiseFigureDb ?? 3} unit="dB" type="number" onChange={v => update({ receiverNoiseFigureDb: Number(v) })} />
+          <Field label="ADDITIONAL LINK LOSSES" value={spacecraft.additionalLinkLossesDb ?? 2} unit="dB" type="number" onChange={v => update({ additionalLinkLossesDb: Number(v) })} />
+          <Field label="REQUIRED C/N" value={spacecraft.requiredCnrDb ?? 10} unit="dB" type="number" onChange={v => update({ requiredCnrDb: Number(v) })} />
         </div>
       </Card>
       <Card title="Propulsion & ADCS" icon={<Rocket size={17} />}>
@@ -358,6 +458,7 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
           <Field label="PROPELLANT" value={spacecraft.propellantKg} unit="kg" type="number" onChange={v => update({ propellantKg: Number(v) })} />
           <Field label="POINTING ACCURACY" value={spacecraft.pointingAccuracyDeg} unit="deg" type="number" onChange={v => update({ pointingAccuracyDeg: Number(v) })} />
           <Field label="SETTLING TIME" value={spacecraft.settlingTimeS} unit="s" type="number" onChange={v => update({ settlingTimeS: Number(v) })} />
+          <Field label="ACTUATOR MAX TORQUE · OPTIONAL USER INPUT" value={spacecraft.actuatorMaxTorqueNm ?? ''} unit="N·m" type="number" onChange={v => update({ actuatorMaxTorqueNm: v.trim() === '' ? null : Number(v) })} />
           <Field label="INERTIA X / Y / Z" value={`${spacecraft.inertiaX} / ${spacecraft.inertiaY} / ${spacecraft.inertiaZ}`} onChange={() => {}} />
         </div>
         <div className="field-grid">
@@ -380,12 +481,14 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
 }
 
 function OrbitView({ orbit, updateOrbit, maneuverAltitude, setManeuverAltitude, maneuverInclination, setManeuverInclination, maneuver, applyPreset, selectedPreset }: { orbit: OrbitDesign; updateOrbit: (p: Partial<OrbitDesign>) => void; maneuverAltitude: number; setManeuverAltitude: (n: number) => void; maneuverInclination: number; setManeuverInclination: (n: number) => void; maneuver: ReturnType<typeof maneuverDeltaV>; applyPreset: (name: string, altitude: number, inclination: number) => void; selectedPreset: string }) {
-  const summary = orbitalSummary(orbit);
+  const orbitValid = [orbit.altitudeKm, orbit.a, orbit.e, orbit.i, orbit.raan, orbit.argp, orbit.nu].every(Number.isFinite) && orbit.altitudeKm > 0 && orbit.a > EARTH_RADIUS && orbit.e >= 0 && orbit.e < 1 && orbit.i >= 0 && orbit.i <= 180;
+  const summary = orbitValid ? orbitalSummary(orbit) : { rp: NaN, ra: NaN, period: NaN, speed: NaN, energy: NaN, h: NaN };
   const presets = [['LEO Technology Demo',400,51.6],['ISS-class',420,51.6],['Sun-Synchronous Reference',550,97.6],['SAR / SSO Reference',650,98],['Weather / Polar',820,98.7],['GNSS MEO',20200,55],['GEO Communications',35786,0]] as const;
   return <div className="page">
     <PageHeader eyebrow="04 · ORBIT & MANEUVER" title="Make the orbital mechanics visible." text="Edit the classical elements, inspect the state consequences and design a maneuver from one orbit to another." />
     <div className="orbit-layout">
       <Card title="Classical orbital elements" icon={<Orbit size={17} />}>
+        {!orbitValid && <div role="alert" className="callout"><TriangleAlert size={15}/><span><b>Invalid orbit inputs.</b> Derived orbit metrics are suspended. Open Verification to review the failed input checks.</span></div>}
         <div className="field-grid">
           <Field label="ALTITUDE" value={orbit.altitudeKm} unit="km" type="number" onChange={v => updateOrbit({ altitudeKm: Number(v) })} />
           <Field label="ECCENTRICITY" value={orbit.e} type="number" onChange={v => updateOrbit({ e: Number(v) })} />
@@ -557,11 +660,11 @@ function GroundTrackMap({ model, current }: { model: any[]; current: any }) {
 function AnalysisView({ mission, orbit, geometry, power, thermal, comms, adcs, propulsion }: { mission: Mission; orbit: OrbitDesign; geometry: ReturnType<typeof missionGeometry>; power: ReturnType<typeof powerAnalysis>; thermal: ReturnType<typeof thermalAnalysis>; comms: ReturnType<typeof communicationsAnalysis>; adcs: ReturnType<typeof adcsAnalysis>; propulsion: ReturnType<typeof propulsionAnalysis> }) {
   const modules = [
     { title: 'Mission geometry', icon: <Target size={17} />, status: geometry.passesWithinRequirement && geometry.revisitStatus === 'MEASURED', metrics: [['Footprint radius', `${formatNumber(geometry.footprintRadiusKm,1)} km`],['48 h revisit', `${formatNumber(geometry.revisitDays,2)} d`],['Access samples', String(geometry.accessCount)]], note: `Sampled access/revisit model. Revisit status: ${geometry.revisitStatus}.` },
-    { title: 'ADCS', icon: <Activity size={17} />, status: adcs.pointingPass, metrics: [['Required torque', `${formatNumber(adcs.requiredTorqueNm,5)} Nm`],['Actuator margin', `${formatNumber(adcs.actuatorMarginNm,5)} Nm`],['Ground error', `${formatNumber(adcs.pointingGroundErrorM,1)} m`]], note: 'Pointing is evaluated consistently as ground error at the current orbit altitude.' },
+    { title: 'ADCS', icon: <Activity size={17} />, status: adcs.pointingPass, metrics: [['Required torque', adcs.valid ? `${formatNumber(adcs.requiredTorqueNm,5)} Nm` : 'Invalid inputs'],['Actuator margin', adcs.actuatorMarginNm === null ? 'Not assessed' : `${formatNumber(adcs.actuatorMarginNm,5)} Nm · unverified`],['Ground error', adcs.valid ? `${formatNumber(adcs.pointingGroundErrorM,1)} m` : 'Invalid inputs']], note: 'Preliminary I·θ/t² torque estimate. Actuator margin is shown only when a user-supplied rating exists; it is not validated hardware capability.' },
     { title: 'Propulsion', icon: <Rocket size={17} />, status: propulsion.deltaVms > 0, metrics: [['Available ΔV', `${formatNumber(propulsion.deltaVms,1)} m/s`],['Burn time', `${formatNumber(propulsion.burnTimeS,1)} s`],['Wet mass', `${formatNumber(propulsion.wetMassKg,2)} kg`]], note: 'Tsiolkovsky rocket equation with constant Isp.' },
-    { title: 'Power', icon: <Zap size={17} />, status: power.pass, metrics: [['Generation', `${formatNumber(power.generationW,1)} W`],['Average load', `${formatNumber(power.averageLoadW,1)} W`],['Battery reserve', `${formatNumber(power.batteryEndWh,1)} Wh`]], note: 'Preliminary energy model with battery efficiency, DoD and EOL solar degradation.' },
-    { title: 'Thermal', icon: <Thermometer size={17} />, status: thermal.pass, metrics: [['Nominal temp', `${formatNumber(thermal.temperatureC,1)} °C`],['Hot / cold', `${formatNumber(thermal.hotTemperatureC,1)} / ${formatNumber(thermal.coldTemperatureC,1)} °C`],['Hot margin', `${formatNumber(thermal.hotMarginC,1)} °C`]], note: 'Lumped-node radiative equilibrium with explicit hot/cold cases.' },
-    { title: 'Communications', icon: <Radio size={17} />, status: comms.pass, metrics: [['Link margin', `${formatNumber(comms.marginDb,1)} dB`],['Daily capacity', `${formatNumber(comms.capacityGb,2)} GB`],['Data margin', `${formatNumber(comms.dataMarginGbPerDay,2)} GB/day`]], note: `Altitude-dependent preliminary link budget tied to ${comms.groundStation}.` },
+    { title: 'Power', icon: <Zap size={17} />, status: power.valid&&power.pass, metrics: [['Generation', power.valid ? `${formatNumber(power.generationW,1)} W` : 'Invalid inputs'],['Average load', power.valid ? `${formatNumber(power.averageLoadW,1)} W` : 'Not calculated'],['Battery reserve', power.valid ? `${formatNumber(power.batteryEndWh,1)} Wh` : 'Not calculated']], note: 'Scenario-based average energy model. Eclipse, solar-array factor, payload duty cycle and transmitter duty cycle assumptions are reported separately; not a battery state-of-charge simulation.' },
+    { title: 'Thermal', icon: <Thermometer size={17} />, status: thermal.valid&&thermal.pass, metrics: [['Nominal temp', thermal.valid ? `${formatNumber(thermal.temperatureC,1)} °C` : 'Invalid inputs'],['Hot / cold', thermal.valid ? `${formatNumber(thermal.hotTemperatureC,1)} / ${formatNumber(thermal.coldTemperatureC,1)} °C` : 'Not calculated'],['Hot margin', thermal.valid ? `${formatNumber(thermal.hotMarginC,1)} °C` : 'Not calculated']], note: 'Conceptual lumped-node radiative equilibrium; conductive paths and spatial gradients are not modelled. Assumptions and sensitivity are reported.' },
+    { title: 'Communications', icon: <Radio size={17} />, status: comms.valid&&comms.pass, metrics: [['Link margin', comms.valid ? `${formatNumber(comms.marginDb,1)} dB` : 'Invalid inputs'],['Daily capacity', comms.valid ? `${formatNumber(comms.capacityGb,2)} GB` : 'Not calculated'],['Geometric contacts', comms.valid ? String(comms.contactsPerDay) : 'Not calculated']], note: comms.valid ? `Geometric contact opportunities from ${comms.groundStation.name} at a ${comms.referenceElevationDeg}° elevation mask; no station schedule is modelled.` : 'Station/RF inputs are invalid; no link result is reported.' },
   ];
   return <div className="page">
     <PageHeader eyebrow="06 · ENGINEERING ANALYSIS" title="See where the spacecraft succeeds or fails." text="Every module consumes the mission, payload, spacecraft and orbit model. The models are labelled so students know what the numbers mean." />
@@ -587,7 +690,7 @@ function ReportView({ mission, payload, spacecraft, orbit, summary, geometry, ve
       <Card title="Mission & payload" icon={<Target size={16}/>}><ReportRow k="Revisit requirement" v={`≤ ${mission.revisitDays} days`}/><ReportRow k="Lifetime" v={`${mission.lifetimeYears} years`}/><ReportRow k="Payload" v={payload.name}/><ReportRow k="Payload mass" v={`${payload.massKg} kg`}/><ReportRow k="Resolution requirement" v={`${payload.resolutionM} m`}/><ReportRow k="Estimated nadir GSD" v={`${formatNumber(verification.performance.gsdM,2)} m`}/></Card>
       <Card title="Orbit" icon={<Orbit size={16}/>}><ReportRow k="Altitude" v={`${orbit.altitudeKm} km`}/><ReportRow k="Inclination" v={`${orbit.i}°`}/><ReportRow k="Period" v={`${formatNumber(summary.period/60,3)} min`}/><ReportRow k="Perigee" v={`${formatNumber(summary.rp-EARTH_RADIUS,1)} km`}/><ReportRow k="Apogee" v={`${formatNumber(summary.ra-EARTH_RADIUS,1)} km`}/></Card>
       <Card title="Mission geometry" icon={<Target size={16}/>}><ReportRow k="Footprint radius" v={`${formatNumber(geometry.footprintRadiusKm,1)} km`}/><ReportRow k="48 h revisit estimate" v={`${formatNumber(geometry.revisitDays,2)} days`}/><ReportRow k="FOV" v={`${payload.fovDeg}°`}/></Card>
-      <Card title="Spacecraft" icon={<Satellite size={16}/>}><ReportRow k="Wet mass" v={`${formatNumber(verification.massKg,2)} kg`}/><ReportRow k="Usable battery" v={`${formatNumber(verification.power.usableBatteryWh,1)} Wh`}/><ReportRow k="Propellant" v={`${spacecraft.propellantKg} kg`}/><ReportRow k="Downlink" v={`${spacecraft.downlinkMbps} Mbps`}/><ReportRow k="Data margin" v={`${formatNumber(verification.comms.dataMarginGbPerDay,2)} GB/day`}/></Card>
+      <Card title="Spacecraft" icon={<Satellite size={16}/>}><ReportRow k="Wet mass" v={`${formatNumber(verification.massKg,2)} kg`}/><ReportRow k="Usable battery" v={verification.power.valid ? `${formatNumber(verification.power.usableBatteryWh,1)} Wh` : 'Invalid EPS inputs'}/><ReportRow k="Propellant" v={`${spacecraft.propellantKg} kg`}/><ReportRow k="Downlink" v={`${spacecraft.downlinkMbps} Mbps`}/><ReportRow k="Data margin" v={verification.comms.valid ? `${formatNumber(verification.comms.dataMarginGbPerDay,2)} GB/day` : 'Invalid communications inputs'}/></Card>
     </div>
     <div className="prototype-banner"><b>FUNCTIONAL PROTOTYPE</b><span>Educational preliminary mission-design software. Not flight-certified engineering software.</span></div><div className="report-disclaimer"><b>MODEL FIDELITY & ASSUMPTIONS</b><p>Keplerian propagation omits J2, drag, SRP and third-body gravity. Geometry is sampled over 48 h. Power, thermal, communications, ADCS and optical GSD are preliminary engineering models. Verification is requirement screening under declared assumptions, not flight certification.</p></div>
   </div>;
