@@ -42,4 +42,13 @@ describe('multi-stage launch vehicle mass closure', () => {
       { name: 'Bad stage', dryMassKg: -1, propellantMassKg: 20, residualPropellantKg: 0, ispS: 300 },
     ], 10)).toThrow(/mass/i);
   });
+
+describe('staging mass arithmetic limits', () => {
+  it('rejects finite stage inputs whose aggregate or derived delta-v overflows', () => {
+    expect(() => stagingMassClosure([
+      { name: 'Extreme stage', dryMassKg: Number.MAX_VALUE, propellantMassKg: Number.MAX_VALUE, residualPropellantKg: 0, ispS: 300 },
+    ], 100)).toThrow(/overflow|finite/i);
+  });
+});
+
 });
