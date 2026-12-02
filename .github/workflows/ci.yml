@@ -65,7 +65,12 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - name: Install pinned axe-core for accessibility audits
-        run: npm install --no-save --package-lock=false axe-core@4.10.3
+        shell: bash
+        run: |
+          npm pack axe-core@4.10.3 --pack-destination /tmp
+          mkdir -p node_modules/axe-core
+          tar -xzf /tmp/axe-core-4.10.3.tgz -C node_modules/axe-core --strip-components=1
+          test -f node_modules/axe-core/axe.min.js
       - name: Install Chromium for Playwright
         timeout-minutes: 15
         run: npx playwright install chromium
