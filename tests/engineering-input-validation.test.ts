@@ -23,6 +23,14 @@ const spacecraft: Spacecraft = {
 };
 
 describe('engineering input validation and diagnostics', () => {
+  it('rejects invalid orbit-design inputs instead of creating physically invalid elements', () => {
+    expect(() => orbitFromAltitude(0, 97.6)).toThrow(/altitude/i);
+    expect(() => orbitFromAltitude(-10, 97.6)).toThrow(/altitude/i);
+    expect(() => orbitFromAltitude(550, Number.NaN)).toThrow(/inclination/i);
+    expect(() => orbitFromAltitude(550, 181)).toThrow(/inclination/i);
+    expect(() => orbitFromAltitude(550, 97.6, 1)).toThrow(/eccentricity/i);
+    expect(() => orbitFromAltitude(550, 97.6, -0.1)).toThrow(/eccentricity/i);
+  });
   it('accepts valid inputs and preserves physically meaningful zero duty cycles and equatorial coordinates', () => {
     const result = validateEngineeringInputs(
       mission,
