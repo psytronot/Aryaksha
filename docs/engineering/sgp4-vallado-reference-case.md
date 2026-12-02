@@ -40,3 +40,19 @@ Two additional cases are included from the same CelesTrak/Vallado verification p
 The tests compare TEME position and velocity components and retain explicit tolerances. The deep-space case uses 50 m and 0.1 m/s component limits; the moderate-drag case uses 10 m and 0.02 m/s. These bounds account for millisecond Date epoch quantisation and differences between the reference package's AFSPC operations mode and satellite.js improved mode. They are screening tolerances, not operational accuracy guarantees.
 
 This expands the starter suite to three objects and six independently sourced states across near-Earth, moderate-drag and deep-space regimes. The full 33-object verification suite, remaining resonance/error-code cases, and comprehensive mode/gravity-constant audit remain open.
+
+## Full upstream verification fixture
+
+The branch now vendors the upstream `SGP4-VER.TLE` and `tcppver.out` fixtures from [brandon-rhodes/python-sgp4](https://github.com/brandon-rhodes/python-sgp4/tree/master/sgp4), with attribution and MIT notice in `tests/fixtures/sgp4/NOTICE.md`.
+
+Automated test: `tests/sgp4-vallado-full-suite.test.ts`.
+
+- 33 TLE case records and 33 reference blocks are checked in sequence.
+- 666 successful TEME position/velocity states are compared against the published C++ reference rows.
+- The single invalid-state/error case surfaced by the installed satellite.js SGP4 API is asserted as error code 3.
+- The upstream reference rows are compared with component tolerances of (2\times10^{-7}\,km) for position and (2\times10^{-7}\,km/s) for velocity.
+- The three deliberately bad-checksum records (33333, 33334 and 33335) are still required to fail Aryaksha's strict `parseTle` ingestion; the full propagation fixture uses satellite.js's raw TLE parser to reproduce the upstream propagator test independently of the ingestion policy.
+
+**Verification:** CI run [46843706294](https://github.com/psytronot/Aryaksha/actions/runs/46843706294), web build/unit job: **PASS** (21 test files, 143 tests; includes the 666-state SGP4 fixture). The run's browser and live integration jobs are still in progress at the time of this note.
+
+**Remaining limitation:** this establishes SGP4 numerical agreement for the fixture states under the tested satellite.js configuration. It does not establish all upstream error-code mapping parity, live TLE freshness, long-term orbit prediction accuracy, TEME-to-ITRF conversion accuracy or operational orbit determination.
