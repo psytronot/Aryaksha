@@ -199,10 +199,10 @@ describe('40-day Orekit issue136 cross-engine access benchmark', () => {
       ...orbitFromAltitude(450, 97.2),
       a: 6828.137005,
       e: 7.322641382145889e-10,
-      i: 97.2,
-      raan: 0,
-      argp: 95.0,
-      nu: 0.007007,
+      i: 97.2142020652,
+      raan: 94.9995,
+      argp: 0,
+      nu: 0.00700813,
     };
     const localEpochState = propagateStateAtEpoch(
       referenceOrbit,
@@ -214,6 +214,12 @@ describe('40-day Orekit issue136 cross-engine access benchmark', () => {
       ...localEpochState.r,
       ...localEpochState.v,
     ].map(value => value.toFixed(12)).join(','));
+    const orekitEpochPositionKm = [-594.947504786558, 6802.168159549309, 0.828571545740];
+    const orekitEpochVelocityKmS = [0.955909690065, 0.082684747734, 7.579944813736];
+    for (let axis = 0; axis < 3; axis += 1) {
+      expect(localEpochState.r[axis]).toBeCloseTo(orekitEpochPositionKm[axis], 6);
+      expect(localEpochState.v[axis]).toBeCloseTo(orekitEpochVelocityKmS[axis], 8);
+    }
 
     const referenceMission = {
       ...mission,
