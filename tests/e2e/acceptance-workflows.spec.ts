@@ -123,3 +123,17 @@ test('mobile tracking supports catalogue groups, name filtering and pass CSV exp
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('orbital-lab-pass-predictions.csv');
 });
+
+test('spacecraft dimensions preserve invalid entered values and fail engineering verification', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('orbital-lab-coach-enabled', 'false'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Spacecraft', exact: true }).click();
+
+  const width = page.getByLabel('BUS WIDTH', { exact: true });
+  await width.fill('0');
+  await expect(width).toHaveValue('0');
+
+  await page.getByRole('button', { name: 'Verification', exact: true }).click();
+  const inputCheck = page.locator('.verification-row').filter({ hasText: 'Engineering inputs valid' });
+  await expect(inputCheck).toContainText('FAIL');
+});
