@@ -1,0 +1,41 @@
+# Tasks 29–37 execution status
+
+**Snapshot:** 2026-12-02  
+**Branch:** `work/aryaksha-quality-programme-2026`  
+**Pull request:** [#137 — draft](https://github.com/psytronot/Aryaksha/pull/137)
+
+This is the execution record for the proposed Tasks 28–37 continuation. It is not a reconstruction of the missing original 45-task register.
+
+## Current disposition
+
+| Task | Disposition | Evidence and remaining gate |
+|---:|---|---|
+| 28 | **CLOSED — software-audit scope** | Model-entrypoint/default/clamp audit and 169-test source baseline. Closure evidence is in [Task 28 audit](08-task-28-model-entrypoint-inventory.md). |
+| 29 | **CLOSED — TEME-to-ITRF position scope only** | IERS EOP interpolation, UT1-driven GMST and polar-motion correction; three Orekit 13.1.9 reference vectors pass a 1 m gate, with maximum residual about 0.567 m. This is not a full IAU 2006/2000A transformation and has no validated velocity transform. See [Earth-orientation contract](../engineering/earth-orientation-transform-contract.md). |
+| 30 | **PARTIAL** | Vallado/CelesTrak near-Earth, deep-space and moderate-drag reference cases remain. Improved-mode and WGS-72 gravity-model provenance are now explicit. A real invalid-eccentricity propagation error (code 1) is tested; descriptions for codes 1–6 are tested. Propagation-time fixtures for codes 2–6, full deep-space resonance audit and AFSPC-mode support decision remain. See [SGP4 verification](../engineering/sgp4-verification.md). |
+| 31 | **OPEN — cross-engine mismatch** | Orekit 13.1.9 reproduces 314 rise and 314 set events over 40 days. Aryaksha's local J2-secular path currently reports 304 access windows: 10 fewer than the reference. This is a failing parity result, not a closed benchmark. The propagation, Earth-fixed frame and topocentric geometry differences still need isolation. See [Issue 136 benchmark](../engineering/orekit-issue136-benchmark.md). |
+| 32 | **CLOSED — finite-window metric scope** | All 314 Orekit rise epochs are pinned; 313 observed start-to-start gaps produce a maximum of 40,156.3124 s, with no wraparound. An analytical 15:1 repeat-ground-track schedule independently exercises the metric. A second propagated orbit regime remains desirable. See [revisit validation](../engineering/revisit-metric-validation.md). |
+| 33 | **PARTIAL** | GeographicLib WGS84 geodesic area/perimeter, ellipsoidal cell weights, antimeridian/polar/hole/concave references and an offset-square grid-convergence regression are implemented. In that fixture the 1° grid residual exceeds 5%, while the 0.1° grid residual is below 2%. Boundary cells are still classified by centre point; broader topology and coverage convergence remain. See [regional geodesy](../engineering/regional-coverage-geodesy.md). |
+| 34 | **PARTIAL** | Curvature/near-threshold adaptive subdivision (maximum depth 4), golden-section peak refinement and bisection are implemented. Tests cover two narrow hidden windows, an off-grid asymmetric peak and a tangent grazing contact. The method is bounded, not mathematically complete; independent grazing-event truth and broader completeness limits remain. See [point-access contract](../engineering/point-access-and-revisit-contract.md). |
+| 35 | **CLOSED — software-contract scope only** | Versioned hardware baseline schema, traceable evidence validator, unit/mode/conflict/freshness checks and deterministic SHA-256 snapshots exist. No real spacecraft baseline has been populated. See [hardware evidence contract](../engineering/hardware-evidence-baseline-contract.md). |
+| 36 | **BLOCKED — hardware data required** | ADCS/EPS verification requires selected part numbers, torque/momentum/power limits, inertia tensor, disturbance budget, solar-array and battery data, time-tagged loads and mission conditions. |
+| 37 | **BLOCKED — hardware data required** | Thermal/comms/imaging verification requires material and component thermal data, radio/antenna/ground-station specifications, optical/detector specifications, operating envelopes and mission conditions. |
+
+## Changes made in this continuation
+
+- SGP4 tracking and propagated-state provenance now explicitly records `gravityModel: WGS72`, in addition to the improved operation mode and near-Earth/deep-space regime.
+- SGP4 propagation now checks the post-call engine error code and refuses to return a state for a non-zero error. A real code-1 invalid-eccentricity case is covered.
+- Regional coverage now has an offset-boundary grid-resolution regression against its exact WGS84 geodesic area.
+- Access-event documentation now reflects the implemented curvature-triggered subdivision and its bounded limitations.
+
+## Verification evidence
+
+- Commit `69033da2cce38be9cb461f553da0f89bf619d999`: SGP4 provenance/error-path changes plus documentation.
+- Commit `af94933da851cc934569b2a6c4e44edb0d705499`: regional grid-convergence regression.
+- GitHub Actions run [46866162669](https://github.com/psytronot/Aryaksha/actions/runs/46866162669): web typecheck/build and **199 unit tests passed**; Orekit service tests, deployed preview acceptance and live Orekit integration passed. Browser smoke tests were still running at the time of this snapshot.
+- AppDeploy acceptance for the latest documented status commit passed: [run 46866324260](https://github.com/psytronot/Aryaksha/actions/runs/46866324260).
+- CodeQL and browser smoke checks for the final documentation head are not claimed complete here; verify the latest run before release.
+
+## Release boundary
+
+All changes remain on the isolated development branch and draft PR #137. No merge, production deployment or production configuration change has been made. Aryaksha remains an educational engineering workbench, not flight-certified or design-release software.
