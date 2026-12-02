@@ -23,6 +23,15 @@ describe('WGS84 regional polygon contract', () => {
     expect(a.spacingDeg).toBe(0.25);
   });
 
+
+  it('reports WGS84 ellipsoid cell weights and a geodesic area residual', () => {
+    const grid = sampleWgs84PolygonArea(square, 0.25);
+    expect(grid.geodesicAreaM2).toBeGreaterThan(0);
+    expect(grid.estimatedAreaM2).toBe(grid.estimatedAreaWeight);
+    expect(Number.isFinite(grid.areaErrorPercent)).toBe(true);
+    expect(Math.abs(grid.areaErrorPercent!)).toBeLessThan(3);
+  });
+
   it('rejects unclosed, out-of-range and self-intersecting rings', () => {
     expect(() => validateWgs84Polygon({ ...square, coordinates: [[[-1, -1], [1, -1], [1, 1], [-1, 1]]] })).toThrow(/closed/i);
     expect(() => validateWgs84Polygon({ ...square, coordinates: [[[-181, 0], [1, 0], [1, 1], [-181, 0]]] })).toThrow(/bounds/i);
@@ -239,8 +248,8 @@ describe('WGS84 ellipsoidal geodesic polygon area', () => {
     ];
     for (const reference of references) {
       const result = calculateWgs84GeodesicPolygonArea(reference.polygon);
-      expect(result.areaM2).toBeCloseTo(reference.areaM2, -1);
-      expect(result.perimeterM).toBeCloseTo(reference.perimeterM, 2);
+      expect(Math.abs(result.areaM2 - reference.areaM2) / reference.areaM2).toBeLessThan(1e-12);
+      expect(Math.abs(result.perimeterM - reference.perimeterM)).toBeLessThan(1e-6);
       expect(result.ellipsoid).toBe('WGS84');
     }
   });
