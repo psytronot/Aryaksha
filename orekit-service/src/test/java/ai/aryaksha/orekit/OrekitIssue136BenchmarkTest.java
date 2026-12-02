@@ -36,7 +36,7 @@ class OrekitIssue136BenchmarkTest {
     @BeforeAll
     static void loadPinnedOrekitData() {
         DataContext.getDefault().getDataProvidersManager()
-            .addProvider(new DirectoryCrawler(Paths.get("orekit-service/src/test/resources/regular-data").toFile()));
+            .addProvider(new DirectoryCrawler(Paths.get("src/test/resources/regular-data").toFile()));
     }
 
     @Test
