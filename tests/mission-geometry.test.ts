@@ -217,7 +217,8 @@ describe('40-day Orekit issue136 cross-engine access benchmark', () => {
       { durationSeconds: 40 * 86400, sampleCadenceSeconds: 60, eventTimeToleranceSeconds: 10, propagationModel: 'J2_SECULAR' },
     );
     expect(result.valid).toBe(true);
-    expect(result.accessCount).toBe(304);\n    expect(314 - result.accessCount).toBe(10);
+    expect(result.accessCount).toBe(304);
+    expect(314 - result.accessCount).toBe(10);
   });
 });
 
