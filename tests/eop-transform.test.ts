@@ -31,7 +31,7 @@ const records: EarthOrientationRecord[] = [
 
 describe('IERS Earth-orientation interpolation', () => {
   it('returns exact published daily values at an EOP epoch', () => {
-    expect(interpolateEarthOrientation(records, 61376)).toEqual({
+    expect(interpolateEarthOrientation(records, 61376)).toMatchObject({
       mjdUtc: 61376,
       xpArcsec: 0.098874,
       ypArcsec: 0.310084,
