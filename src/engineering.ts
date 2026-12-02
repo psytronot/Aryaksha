@@ -133,7 +133,11 @@ export function detectHiddenThresholdWindows(
   const hidden: AccessWindow[] = [];
   const marginTolerance = 1e-6;
   const maximumToleranceSeconds = Math.min(0.001, eventToleranceSeconds / 10);
-  const subdivisionsPerInterval = 4;
+  const adaptiveOptions = {
+    maxSubdivisionDepth: 2,
+    curvatureTolerance: 0.02,
+    nearThresholdMargin: 0.05,
+  };
   const ratio = (Math.sqrt(5) - 1) / 2;
 
   const refineMaximum = (leftSeconds: number, rightSeconds: number): AccessWindow | null => {
@@ -201,15 +205,31 @@ export function detectHiddenThresholdWindows(
     const left = samples[index];
     const right = samples[index + 1];
     if (left.margin >= 0 || right.margin >= 0) continue;
-    const dense: { timeSeconds: number; margin: number }[] = [left];
-    for (let part = 1; part < subdivisionsPerInterval; part += 1) {
-      const timeSeconds = left.timeSeconds
-        + (right.timeSeconds - left.timeSeconds) * part / subdivisionsPerInterval;
-      const margin = evaluate(timeSeconds);
-      if (!Number.isFinite(margin)) throw new Error('Hidden-event subdivision evaluator must return finite margins.');
-      dense.push({ timeSeconds, margin });
-    }
-    dense.push(right);
+    const adaptiveSubdivide = (
+      start: { timeSeconds: number; margin: number },
+      end: { timeSeconds: number; margin: number },
+      depth: number,
+    ): { timeSeconds: number; margin: number }[] => {
+      const midpoint = (start.timeSeconds + end.timeSeconds) / 2;
+      const middle = { timeSeconds: midpoint, margin: evaluate(midpoint) };
+      if (!Number.isFinite(middle.margin)) {
+        throw new Error('Adaptive hidden-event evaluator must return finite margins.');
+      }
+      const linearMidpoint = (start.margin + end.margin) / 2;
+      const curvature = Math.abs(middle.margin - linearMidpoint);
+      const nearThreshold = Math.max(start.margin, middle.margin, end.margin)
+        >= -adaptiveOptions.nearThresholdMargin;
+      const possibleCrossing = Math.min(start.margin, middle.margin, end.margin) <= 0
+        && Math.max(start.margin, middle.margin, end.margin) >= 0;
+      if (depth < adaptiveOptions.maxSubdivisionDepth
+        && (curvature > adaptiveOptions.curvatureTolerance || nearThreshold || possibleCrossing)) {
+        const leftHalf = adaptiveSubdivide(start, middle, depth + 1);
+        const rightHalf = adaptiveSubdivide(middle, end, depth + 1);
+        return [...leftHalf, ...rightHalf.slice(1)];
+      }
+      return [start, middle, end];
+    };
+    const dense = adaptiveSubdivide(left, right, 0);
 
     for (let peakIndex = 1; peakIndex < dense.length - 1; peakIndex += 1) {
       const peak = dense[peakIndex];
