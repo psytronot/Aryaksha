@@ -21,6 +21,7 @@ import org.orekit.orbits.Orbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.analytical.EcksteinHechlerPropagator;
+import org.orekit.propagation.analytical.KeplerianPropagator;
 import org.orekit.propagation.events.ElevationDetector;
 import org.orekit.propagation.events.EventsLogger;
 import org.orekit.propagation.events.handlers.ContinueOnEvent;
@@ -128,7 +129,7 @@ class OrekitIssue136BenchmarkTest {
             2004, 1, 2, 0, 0, 0.0, TimeScalesFactory.getUTC());
         Frame inertialFrame = FramesFactory.getEME2000();
         Orbit initialOrbit = new KeplerianOrbit(
-            7500.0,
+            6928.137005,
             0.001,
             FastMath.toRadians(51.6),
             FastMath.toRadians(45.0),
@@ -138,12 +139,7 @@ class OrekitIssue136BenchmarkTest {
             inertialFrame,
             initialDate,
             Constants.EIGEN5C_EARTH_MU);
-        Propagator propagator = new EcksteinHechlerPropagator(
-            initialOrbit,
-            Constants.EGM96_EARTH_EQUATORIAL_RADIUS,
-            Constants.EGM96_EARTH_MU,
-            Constants.EGM96_EARTH_C20,
-            0.0, 0.0, 0.0, 0.0);
+        Propagator propagator = new KeplerianPropagator(initialOrbit);
         OneAxisEllipsoid earth = new OneAxisEllipsoid(
             6378137.0,
             1.0 / 298.257223563,
