@@ -87,6 +87,7 @@ describe('Vallado/CelesTrak SGP4 reference case', () => {
     expect(tracking.catalogNumber).toBe('00005');
     expect(tracking.checksumStatus).toBe('VALIDATED');
     expect(tracking.operationMode).toBe('IMPROVED');
+    expect(tracking.propagationRegime).toBe('NEAR_EARTH');
     expect(epochState.operationMode).toBe('IMPROVED');
   });
 });
@@ -99,6 +100,8 @@ describe('expanded Vallado/CelesTrak SGP4 reference regimes', () => {
       '1 04632U 70093B   04031.91070959 -.00000084  00000-0  10000-3 0  9955',
       '2 04632  11.4628 273.1101 1450506 207.6000 143.9350  1.20231981 44145',
     );
+    expect(tracking.operationMode).toBe('IMPROVED');
+    expect(tracking.propagationRegime).toBe('DEEP_SPACE');
     const epoch = propagateSgp4(tracking, tracking.epoch);
     const minusThreePointSixDays = propagateSgp4(
       tracking, new Date(tracking.epoch.getTime() - 311040000),
