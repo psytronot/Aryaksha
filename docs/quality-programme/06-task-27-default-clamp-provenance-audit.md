@@ -82,3 +82,10 @@ The source register distinguishes exact defining constants from conventional or 
 - Regression tests were added in `tests/orbit-propagation.test.ts` and `tests/tracking-diagnostics.test.ts`. CI for these latest commits is pending.
 
 - CI run [46844705003](https://github.com/psytronot/Aryaksha/actions/runs/46844705003) passed typecheck, the full unit suite and production build with these Keplerian, ECEF/LLA, ground-track and SGP4-summary guards. Orekit Maven and deployed preview acceptance also passed; browser and live integration jobs were still running at the checkpoint.
+
+## Event-detection numerical policy
+
+- `refineThresholdCrossing`: default 0.1 s event tolerance; maximum 80 bisection iterations; invalid/non-bracketing predicates reject.
+- `detectHiddenThresholdWindows`: default 0.1 s event tolerance; maximum-peak bracket tolerance is `min(0.001 s, eventTolerance/10)`; peak margin tolerance is 1e-6 in the model's elevation/coverage-margin units; maximum 100 golden-section iterations.
+- These are numerical convergence controls, not a proof that every event is detected. The three-sample local-maximum search can miss multiple extrema inside a coarse interval; no global completeness guarantee is claimed.
+- `systemVerification` synthesizes a reference maneuver target altitude as `max(120 km, current altitude + 100 km)`. This is a demonstration scenario, not a mission requirement or an operator-entered maneuver target; the output should retain and label this scenario input.
