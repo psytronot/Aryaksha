@@ -34,8 +34,6 @@ describe('regional coverage percentage grid convergence', () => {
     expect(referenceError(refined)).toBeLessThan(referenceError(coarse));
     expect(referenceError(refined)).toBeLessThan(0.7);
   });
-});
-
 
   it('measures WGS84 polar-cap area residual under grid refinement', () => {
     const boundaryLatitude = 80.13;
