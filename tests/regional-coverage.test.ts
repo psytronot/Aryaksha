@@ -272,6 +272,44 @@ describe('WGS84 ellipsoidal geodesic polygon area', () => {
     expect(fine.geodesicAreaM2).toBe(coarse.geodesicAreaM2);
   });
 
+  it('measures grid convergence on antimeridian and concave regional polygons', () => {
+    const antimeridian: Wgs84Polygon = {
+      type: 'Polygon', crs: 'WGS84',
+      coordinates: [[[179, -1], [-179, -1], [-179, 1], [179, 1], [179, -1]]],
+    };
+    const concave: Wgs84Polygon = {
+      type: 'Polygon', crs: 'WGS84',
+      coordinates: [[[-5, 40], [0, 40], [0, 45], [-2, 43], [-5, 45], [-5, 40]]],
+    };
+
+    const antimeridianGrid = sampleWgs84PolygonArea(antimeridian, 0.25);
+    expect(Math.abs(antimeridianGrid.areaErrorPercent ?? Number.POSITIVE_INFINITY)).toBeLessThan(0.05);
+
+    const coarse = sampleWgs84PolygonArea(concave, 1);
+    const medium = sampleWgs84PolygonArea(concave, 0.5);
+    const fine = sampleWgs84PolygonArea(concave, 0.1);
+    const error = (grid: ReturnType<typeof sampleWgs84PolygonArea>) =>
+      Math.abs(grid.areaErrorPercent ?? Number.POSITIVE_INFINITY);
+    expect(error(coarse)).toBeGreaterThan(4);
+    expect(error(medium)).toBeLessThan(error(coarse));
+    expect(error(fine)).toBeLessThan(1);
+    expect(fine.geodesicAreaM2).toBe(coarse.geodesicAreaM2);
+  });
+
+  it('quantifies the holed-polygon grid at a boundary-aligned refinement spacing', () => {
+    const withHole: Wgs84Polygon = {
+      type: 'Polygon', crs: 'WGS84',
+      coordinates: [
+        square.coordinates[0],
+        [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25], [-0.25, -0.25]],
+      ],
+    };
+    const grid = sampleWgs84PolygonArea(withHole, 0.25);
+    expect(grid.geodesicAreaM2).toBeGreaterThan(0);
+    expect(grid.estimatedAreaM2).toBeGreaterThan(0);
+    expect(Math.abs(grid.areaErrorPercent ?? Number.POSITIVE_INFINITY)).toBeLessThan(0.1);
+  });
+
   it('subtracts holes and is invariant to ring orientation', async () => {
     const { calculateWgs84GeodesicPolygonArea } = await import('../src/regionalCoverage');
     const outer: Wgs84Polygon = {
