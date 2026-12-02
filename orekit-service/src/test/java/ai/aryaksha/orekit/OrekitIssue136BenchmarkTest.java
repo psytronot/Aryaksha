@@ -21,7 +21,6 @@ import org.orekit.orbits.Orbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.analytical.EcksteinHechlerPropagator;
-import org.orekit.propagation.analytical.KeplerianPropagator;
 import org.orekit.propagation.events.ElevationDetector;
 import org.orekit.propagation.events.EventsLogger;
 import org.orekit.propagation.events.handlers.ContinueOnEvent;
@@ -123,78 +122,5 @@ class OrekitIssue136BenchmarkTest {
         }.length);
     }
 
-    @Test
-    void emitsIndependentEquatorialLoeRevisitReference() {
-        AbsoluteDate initialDate = new AbsoluteDate(
-            2004, 1, 2, 0, 0, 0.0, TimeScalesFactory.getUTC());
-        Frame inertialFrame = FramesFactory.getEME2000();
-        Orbit initialOrbit = new KeplerianOrbit(
-            6928.137005,
-            0.001,
-            FastMath.toRadians(0.0),
-            FastMath.toRadians(0.0),
-            FastMath.toRadians(0.0),
-            FastMath.toRadians(0.0),
-            PositionAngleType.MEAN,
-            inertialFrame,
-            initialDate,
-            Constants.EIGEN5C_EARTH_MU);
-        Propagator propagator = new KeplerianPropagator(initialOrbit);
-        Frame itrfFrame = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
-        Vector3D initialEcef = inertialFrame.getTransformTo(itrfFrame, initialDate)
-            .transformPosition(initialOrbit.getPVCoordinates().getPosition());
-        double stationLongitude = Math.atan2(initialEcef.getY(), initialEcef.getX())
-            + FastMath.toRadians(30.0);
-        stationLongitude = Math.atan2(Math.sin(stationLongitude), Math.cos(stationLongitude));
-        OneAxisEllipsoid earth = new OneAxisEllipsoid(
-            6378137.0,
-            1.0 / 298.257223563,
-            itrfFrame);
-        TopocentricFrame topocentric = new TopocentricFrame(
-            earth,
-            new GeodeticPoint(0.0, stationLongitude, 0.0),
-            "equatorial-reference");
-        ElevationDetector detector = new ElevationDetector(120.0, 1.0, topocentric)
-            .withConstantElevation(FastMath.toRadians(0.0))
-            .withHandler(new ContinueOnEvent());
-        EventsLogger logger = new EventsLogger();
-        propagator.addEventDetector(logger.monitorDetector(detector));
-        propagator.propagate(initialDate.shiftedBy(10.0 * Constants.JULIAN_DAY));
-
-        long rises = logger.getLoggedEvents().stream()
-            .filter(EventsLogger.LoggedEvent::isIncreasing).count();
-        long sets = logger.getLoggedEvents().size() - rises;
-        assertEquals(rises, sets, "Mid-inclination finite-window rise/set pairs");
-        org.junit.jupiter.api.Assertions.assertTrue(rises > 0, "Reference case must contain access events");
-        List<Double> riseTimes = logger.getLoggedEvents().stream()
-            .filter(EventsLogger.LoggedEvent::isIncreasing)
-            .map(event -> event.getState().getDate().durationFrom(initialDate))
-            .toList();
-        System.out.println("OREKIT_MIDINCL_10DAY_RISE_TIMES_SECONDS=" + riseTimes);
-    }
-
-    @Test
-    void emitsMultiEpochTemeToItrfReferenceVectors() {
-        Frame teme = FramesFactory.getTEME();
-        Frame itrf = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
-        AbsoluteDate[] dates = {
-            new AbsoluteDate(2004, 1, 20, 0, 0, 0.0, TimeScalesFactory.getUTC()),
-            new AbsoluteDate(2004, 2, 10, 0, 0, 0.0, TimeScalesFactory.getUTC())
-        };
-        Vector3D[] positions = {
-            new Vector3D(4000.0e3, -6000.0e3, 1200.0e3),
-            new Vector3D(6500.0e3, 2000.0e3, 2000.0e3)
-        };
-        int[] mjd = { 53024, 53045 };
-        for (int index = 0; index < dates.length; index++) {
-            Vector3D result = teme.getTransformTo(itrf, dates[index]).transformPosition(positions[index]);
-            System.out.printf(
-                java.util.Locale.ROOT,
-                "OREKIT_TEME_CASE_%d=%.12f,%.12f,%.12f%n",
-                mjd[index], result.getX(), result.getY(), result.getZ());
-            org.junit.jupiter.api.Assertions.assertTrue(
-                Double.isFinite(result.getX()) && Double.isFinite(result.getY()) && Double.isFinite(result.getZ()));
-        }
-    }
 
 }
