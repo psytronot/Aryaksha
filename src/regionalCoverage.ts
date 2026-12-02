@@ -337,7 +337,7 @@ export function calculateRegionalCoveragePercent(
     declaredAreaWeight += sample.areaWeight;
   }
   if (!Number.isFinite(grid.estimatedAreaWeight) || grid.estimatedAreaWeight <= 0
-    || Math.abs(declaredAreaWeight - grid.estimatedAreaWeight) > Math.max(1e-9, declaredAreaWeight * 1e-9)) {
+    || Math.abs(declaredAreaWeight - grid.estimatedAreaWeight) > Math.max(1e-6, declaredAreaWeight * 1e-13)) {
     throw new Error('Coverage grid estimated area weight metadata must match the supplied sample weights.');
   }
   const { latitudeDeg, longitudeDeg } = subSatellitePoint;
@@ -355,5 +355,5 @@ export function calculateRegionalCoveragePercent(
     }
   }
   if (total <= 0) throw new Error('Coverage grid has no positive area weight.');
-  return { coveragePercent: 100 * covered / total, coveredSampleCount, totalSampleCount: grid.samples.length };
+  return { coveragePercent: Math.min(100, Math.max(0, 100 * covered / total)), coveredSampleCount, totalSampleCount: grid.samples.length };
 }
