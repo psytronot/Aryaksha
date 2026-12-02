@@ -90,7 +90,7 @@ The following source changes and regression tests were added after the initial i
 - Mass-property aggregation now rejects overflow in total mass, centre of mass, and inertia tensor arithmetic.
 - Propulsion analysis now rejects non-finite combined masses and derived propulsion results rather than returning a nominally valid result containing infinities.
 
-Latest relevant source commit at the time of this inventory update: `a9796038fa4bf4d57ae7e8536b6bad606122d26b`.
+Latest relevant source commit at the time of this inventory update: `dda75781507bdf0b649e29404bc952b1f46bce25`.
 
 ## 6. Completion gates
 
