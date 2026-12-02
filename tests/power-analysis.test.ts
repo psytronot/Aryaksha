@@ -45,4 +45,9 @@ describe('scenario-based EPS energy balance', () => {
     expect(result.unmetEclipseEnergyWh).toBeGreaterThan(0);
     expect(result.pass).toBe(false);
   });
+  it('rejects finite EPS inputs whose energy arithmetic overflows', () => {
+    const result = powerAnalysis(mission, payload, { ...spacecraft, basePowerW: Number.MAX_VALUE }, orbitFromAltitude(550, 97.6));
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/overflow|finite/i);
+  });
 });
