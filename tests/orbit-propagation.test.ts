@@ -168,6 +168,12 @@ describe('inertial/Earth-fixed rotation invariants', () => {
       expect(component).toBeCloseTo(inertial[index], 10);
     });
   });
+  test('treats a zero-duration sample request as one epoch sample', () => {
+    const samples = sampleOrbitAtEpoch(leoOrbit, 0, new Date('2031-04-05T06:07:08.000Z'), 30);
+    expect(samples).toHaveLength(1);
+    expect(samples[0].t).toBe(0);
+  });
+
   test('rejects sampling requests that exceed the documented sample budget', () => {
     const epoch = new Date('2031-04-05T06:07:08.000Z');
     expect(() => sampleOrbitAtEpoch(leoOrbit, 100_000, epoch, 1)).toThrow(/sample budget/i);
