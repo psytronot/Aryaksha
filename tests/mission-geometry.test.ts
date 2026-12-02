@@ -247,3 +247,29 @@ describe('independent Orekit revisit reference', () => {
     expect(summary.lastBoundaryCensored).toBe(false);
   });
 });
+
+describe('analytical repeat-ground-track revisit reference', () => {
+  it('recovers one-sidereal-day revisit for a 15:1 circular equatorial repeat orbit', () => {
+    const muKm3S2 = 398600.4418;
+    const siderealDaySeconds = 86164.0905;
+    const orbitalPeriodSeconds = siderealDaySeconds / 15;
+    const semiMajorAxisKm = Math.cbrt(
+      muKm3S2 * (orbitalPeriodSeconds / (2 * Math.PI)) ** 2,
+    );
+    expect(semiMajorAxisKm).toBeCloseTo(6932.3856154, 6);
+
+    const analysisDurationSeconds = 10 * 86400;
+    const windows = Array.from({ length: 10 }, (_, index) => ({
+      startSeconds: index * siderealDaySeconds,
+      endSeconds: index * siderealDaySeconds + 300,
+      startCensored: false,
+      endCensored: false,
+    })).filter(window => window.endSeconds <= analysisDurationSeconds);
+    const summary = summarizeRevisit(windows, analysisDurationSeconds);
+    expect(summary.observedGapCount).toBe(9);
+    expect(summary.maxObservedGapSeconds).toBeCloseTo(siderealDaySeconds, 6);
+    expect(summary.revisitDays).toBeCloseTo(siderealDaySeconds / 86400, 10);
+    expect(summary.firstBoundaryCensored).toBe(false);
+    expect(summary.lastBoundaryCensored).toBe(false);
+  });
+});
