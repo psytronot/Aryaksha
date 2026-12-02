@@ -15,6 +15,10 @@ The validator checks finite values and domain ranges without coercing or silentl
 
 System verification reports `ENGINEERING_MODEL_VERSION` and the central input-validation result. Individual model contracts document assumptions and exclusions where implemented.
 
+## Preliminary orbit-design constructor
+
+`orbitFromAltitude` rejects non-finite or non-positive altitude, inclination outside [0, 180] degrees, and eccentricity outside [0, 1). It no longer constructs an orbit record from invalid design inputs. The constructor guard is separate from `validateEngineeringInputs`, which remains the field-level diagnostic path for complete mission records.
+
 ## Remaining audit work
 
 - Review every remaining model function for `Math.max/min` clamps, truthy fallbacks, implicit unit coercion and swallowed exceptions.
