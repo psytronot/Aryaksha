@@ -79,4 +79,9 @@ describe('explicit ground-station geometry and RF link budget', () => {
     expect(result.valid).toBe(false);
     expect(result.error).toMatch(/latitude/i);
   });
+  it('rejects invalid analysis epochs before propagation', () => {
+    const result = communicationsAnalysis(mission, payload, spacecraft, orbitFromAltitude(550, 97.6), new Date('invalid'));
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/epoch/i);
+  });
 });
