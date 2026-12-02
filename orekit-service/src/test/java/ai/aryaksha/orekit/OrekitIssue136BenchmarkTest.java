@@ -128,7 +128,7 @@ class OrekitIssue136BenchmarkTest {
             2004, 1, 2, 0, 0, 0.0, TimeScalesFactory.getUTC());
         Frame inertialFrame = FramesFactory.getEME2000();
         Orbit initialOrbit = new KeplerianOrbit(
-            7200.0,
+            7500.0,
             0.001,
             FastMath.toRadians(51.6),
             FastMath.toRadians(45.0),
