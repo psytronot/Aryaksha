@@ -464,9 +464,15 @@ export function aggregateMassProperties(components: MassPropertyComponent[]) {
   }
 
   const totalMassKg = components.reduce((sum, component) => sum + component.massKg, 0);
+  if (!Number.isFinite(totalMassKg) || totalMassKg <= 0) {
+    throw new Error('Mass-property aggregate total mass overflowed or is not finite.');
+  }
   const centerOfMassM: [number, number, number] = [0, 1, 2].map(axis =>
     components.reduce((sum, component) => sum + component.massKg * component.positionM[axis], 0) / totalMassKg
   ) as [number, number, number];
+  if (!centerOfMassM.every(Number.isFinite)) {
+    throw new Error('Mass-property aggregate centre of mass overflowed or is not finite.');
+  }
 
   const inertia = [0, 0, 0, 0, 0, 0];
   for (const component of components) {
@@ -479,6 +485,9 @@ export function aggregateMassProperties(components: MassPropertyComponent[]) {
     inertia[3] += ixy - mass * dx * dy;
     inertia[4] += ixz - mass * dx * dz;
     inertia[5] += iyz - mass * dy * dz;
+  }
+  if (!inertia.every(Number.isFinite)) {
+    throw new Error('Mass-property aggregate inertia tensor overflowed or is not finite.');
   }
 
   return {
