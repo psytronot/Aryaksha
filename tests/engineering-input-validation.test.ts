@@ -88,4 +88,11 @@ describe('engineering input validation and diagnostics', () => {
     expect(result.error).toMatch(/mass|overflow|finite/i);
   });
 
+  it('rejects non-circular initial orbits for the circular Hohmann maneuver approximation', () => {
+    const eccentricOrbit = { ...orbitFromAltitude(550, 97.6), e: 0.1 };
+    const result = maneuverDeltaV(eccentricOrbit, 650, 97.6);
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/circular/i);
+  });
+
 });
