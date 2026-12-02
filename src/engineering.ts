@@ -798,7 +798,8 @@ export function systemVerification(mission:Mission,payload:Payload,spacecraft:Sp
   const inputValidation=validateEngineeringInputs(mission,payload,spacecraft,orbit);
   const validInputs=inputValidation.valid&&geometry.valid&&propulsion.valid&&power.valid&&thermal.valid&&comms.valid&&adcs.valid;
   const gsdM=(()=>{try{return nadirGroundSampleDistanceM(orbit.altitudeKm,payload.focalLengthMm,payload.detectorPitchUm);}catch{return NaN;}})(),gsdPass=Number.isFinite(gsdM)&&gsdM<=payload.resolutionM;
-  const maneuver=maneuverDeltaV(orbit,Math.max(120,orbit.altitudeKm+100),orbit.i),maneuverFeasible=propulsion.valid&&maneuver.valid&&propulsion.deltaVms>=maneuver.totalDvMs;
+  const maneuverTargetAltitudeKm=Math.max(120,orbit.altitudeKm+100);
+  const maneuver=maneuverDeltaV(orbit,maneuverTargetAltitudeKm,orbit.i),maneuverFeasible=propulsion.valid&&maneuver.valid&&propulsion.deltaVms>=maneuver.totalDvMs;
   const checks=[
     {id:'SYS-INPUT',name:'Engineering inputs valid',value:inputValidation.valid?1:0,limit:1,unit:'bool',pass:inputValidation.valid},
     {id:'SYS-MASS',name:'Spacecraft mass limit',value:massKg,limit:mission.maxMassKg,unit:'kg',pass:propulsion.valid&&massKg<=mission.maxMassKg},
@@ -811,7 +812,7 @@ export function systemVerification(mission:Mission,payload:Payload,spacecraft:Sp
     {id:'COMMS-LINK',name:'Communications/data capacity',value:comms.dataMarginGbPerDay??-Infinity,limit:0,unit:'GB/day',pass:comms.valid&&comms.pass},
     {id:'PROP-DV',name:'Available propulsion ΔV',value:propulsion.deltaVms,limit:maneuver.totalDvMs,unit:'m/s',pass:maneuverFeasible&&maneuver.valid}
   ];
-  return{modelVersion:ENGINEERING_MODEL_VERSION,validInputs,inputValidation,geometry,propulsion,power,thermal,comms,adcs,massKg,maneuver,performance:{gsdM,requirementM:payload.resolutionM,pass:gsdPass},checks,passCount:checks.filter(x=>x.pass).length,failCount:checks.filter(x=>!x.pass).length};
+  return{modelVersion:ENGINEERING_MODEL_VERSION,validInputs,inputValidation,geometry,propulsion,power,thermal,comms,adcs,massKg,maneuver,maneuverScenario:{targetAltitudeKm:maneuverTargetAltitudeKm,targetInclinationDeg:orbit.i,basis:'Demonstration transfer scenario; not a mission requirement.'},performance:{gsdM,requirementM:payload.resolutionM,pass:gsdPass},checks,passCount:checks.filter(x=>x.pass).length,failCount:checks.filter(x=>!x.pass).length};
 }
 export function formatNumber(value:number,digits=2){return Number.isFinite(value)?value.toFixed(digits):'N/A';}
 
