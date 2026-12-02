@@ -61,6 +61,24 @@ describe('IERS Earth-orientation interpolation', () => {
 });
 
 describe('TEME to ITRF Earth-orientation correction', () => {
+  it('matches an independent Orekit 13.1.9 TEME-to-ITRF reference within one metre', () => {
+    const eop2004 = interpolateEarthOrientation([{
+      mjdUtc: 53006,
+      xpArcsec: 0.028844,
+      ypArcsec: 0.153868,
+      ut1MinusUtcSeconds: -0.3900767,
+      status: 'OBSERVED',
+    }], 53006);
+    const actual = temeToItrfPosition(
+      [7000, 1200, -900],
+      new Date('2004-01-02T00:00:00.000Z'),
+      eop2004,
+    );
+    const orekitKm = [-155.5565131875351, -7100.407904958694, -900.0054190975511];
+    const residualKm = Math.hypot(...actual.map((value, index) => value - orekitKm[index]));
+    expect(residualKm).toBeLessThan(0.001);
+  });
+
   it('applies UT1 rotation and polar motion to a TEME position', () => {
     const epoch = new Date('2026-12-02T00:00:00.000Z');
     const teme: [number, number, number] = [7000, 1200, -900];
