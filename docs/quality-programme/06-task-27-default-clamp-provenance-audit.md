@@ -64,3 +64,11 @@ Tasks 22–26 cannot be closed using synthetic test fixtures, generic internet v
 | `SOLAR_CONSTANT` | 1361 W/m² | Solar irradiance scenario value, not a timeless exact constant | Add selected TSI source, averaging interval, uncertainty and mission solar-distance treatment before hardware validation |
 
 The source register distinguishes exact defining constants from conventional or scenario assumptions. A correct number without an applicability statement is not sufficient provenance.
+
+## Direct-call validation corrections — 2026-12-02
+
+- `propulsionAnalysis` no longer silently clamps negative propellant to zero. It now returns `valid: false`, a field-relevant error and non-finite result fields for invalid direct calls; valid zero propellant remains a supported zero-ΔV case.
+- `maneuverDeltaV` now validates finite positive orbit altitudes and inclinations in [0,180] degrees and reports an invalid result rather than propagating invalid geometry.
+- `stagingMassClosure` now requires `residualPropellantKg` to be explicitly supplied, including an explicit zero when no residual is assumed; the implicit `?? 0` fallback was removed.
+- Regression tests were added in `tests/engineering-input-validation.test.ts` and `tests/staging-mass-closure.test.ts`. The implementation is committed; current CI run 46844186034 is pending at the time of this note.
+- This closes those three direct-call/default paths only. Other exported model functions and every source-level fallback still require the same audit and regression treatment.
