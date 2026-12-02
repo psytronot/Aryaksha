@@ -1,6 +1,6 @@
 # Spacecraft hardware evidence baseline — Task 35
 
-**Disposition:** SOFTWARE CONTRACT IMPLEMENTED; production hardware baseline remains **BLOCKED — DATA REQUIRED**.
+**Disposition:** CLOSED AT SOFTWARE-CONTRACT SCOPE; production hardware baseline population remains **BLOCKED — DATA REQUIRED**.
 
 ## Baseline identity
 
