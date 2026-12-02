@@ -3,9 +3,10 @@ package ai.aryaksha.orekit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.hipparchus.util.FastMath;
+import java.nio.file.Paths;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.orekit.data.ClasspathCrawler;
+import org.orekit.data.DirectoryCrawler;
 import org.orekit.data.DataContext;
 import org.orekit.bodies.GeodeticPoint;
 import org.orekit.bodies.OneAxisEllipsoid;
@@ -35,7 +36,7 @@ class OrekitIssue136BenchmarkTest {
     @BeforeAll
     static void loadPinnedOrekitData() {
         DataContext.getDefault().getDataProvidersManager()
-            .addProvider(new ClasspathCrawler("regular-data"));
+            .addProvider(new DirectoryCrawler(Paths.get("src/test/resources/regular-data").toFile()));
     }
 
     @Test
