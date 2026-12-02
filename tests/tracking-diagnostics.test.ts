@@ -191,13 +191,27 @@ describe('TLE ingestion provenance and validation', () => {
     expect(state).toHaveProperty('gravityModel', 'WGS72');
   });
 
-  it('surfaces a real SGP4 propagation-time error instead of returning a state', () => {
-    const tracking = parseTle('ISS error fixture', line1, line2);
-    tracking.satrec.ecco = 1.2;
-    expect(() => propagateSgp4(tracking, tracking.epoch)).toThrow(
+  it('surfaces real SGP4 propagation-time errors instead of returning states', () => {
+    const invalidEccentricity = parseTle('ISS eccentricity error fixture', line1, line2);
+    invalidEccentricity.satrec.ecco = 1.2;
+    expect(() => propagateSgp4(invalidEccentricity, invalidEccentricity.epoch)).toThrow(
       'SGP4 propagation failed (code 1): Mean eccentricity is outside the supported range [0, 1).',
     );
-    expect(tracking.satrec.error).toBe(1);
+    expect(invalidEccentricity.satrec.error).toBe(1);
+
+    const nonPositiveMeanMotion = parseTle('ISS mean-motion error fixture', line1, line2);
+    nonPositiveMeanMotion.satrec.no = 0;
+    expect(() => propagateSgp4(nonPositiveMeanMotion, nonPositiveMeanMotion.epoch)).toThrow(
+      'SGP4 propagation failed (code 2): Mean motion is less than or equal to zero.',
+    );
+    expect(nonPositiveMeanMotion.satrec.error).toBe(2);
+
+    const subOrbital = parseTle('ISS sub-orbital error fixture', line1, line2);
+    subOrbital.satrec.no = 1000;
+    expect(() => propagateSgp4(subOrbital, subOrbital.epoch)).toThrow(
+      /SGP4 propagation failed \\(code 5\\).*sub-orbital/i,
+    );
+    expect(subOrbital.satrec.error).toBe(5);
   });
 
   it('rejects a checksum mismatch and mismatched catalog numbers', () => {
