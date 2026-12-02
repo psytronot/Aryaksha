@@ -29,4 +29,9 @@ describe('conceptual thermal balance contract', () => {
     expect(result.valid).toBe(false);
     expect(result.error).toMatch(/emissivity/i);
   });
+  it('rejects finite thermal inputs whose hot-case calculation overflows', () => {
+    const result = thermalAnalysis({ powerW: Number.MAX_VALUE } as any, spacecraft);
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/overflow|finite/i);
+  });
 });
