@@ -1,6 +1,6 @@
-export type StateFrame = 'KEPLERIAN_ECI_APPROX' | 'TEME' | 'EME2000';
+export type StateFrame = 'KEPLERIAN_ECI_APPROX' | 'KEPLERIAN_J2_SECULAR_APPROX' | 'TEME' | 'EME2000';
 export type StateTimeScale = 'UTC' | 'TAI';
-export type StateModel = 'classicalKeplerian' | 'sgp4' | 'orekit';
+export type StateModel = 'classicalKeplerian' | 'j2SecularKeplerian' | 'sgp4' | 'orekit';
 
 export type CartesianStateVector = {
   positionKm: [number, number, number];
@@ -12,6 +12,7 @@ export type CartesianStateVector = {
 
 export const STATE_MODEL_CONTRACTS: Record<StateModel, Pick<CartesianStateVector, 'frame' | 'timeScale'>> = {
   classicalKeplerian: { frame: 'KEPLERIAN_ECI_APPROX', timeScale: 'UTC' },
+  j2SecularKeplerian: { frame: 'KEPLERIAN_J2_SECULAR_APPROX', timeScale: 'UTC' },
   sgp4: { frame: 'TEME', timeScale: 'UTC' },
   orekit: { frame: 'EME2000', timeScale: 'TAI' },
 };
@@ -44,7 +45,7 @@ export function validateStateVector(value: unknown, model?: StateModel): Cartesi
   if (!isVector3(candidate.positionKm) || !isVector3(candidate.velocityKmS)) {
     throw new Error('State vector positionKm and velocityKmS must contain three finite components.');
   }
-  if (candidate.frame !== 'KEPLERIAN_ECI_APPROX' && candidate.frame !== 'TEME' && candidate.frame !== 'EME2000') {
+  if (candidate.frame !== 'KEPLERIAN_ECI_APPROX' && candidate.frame !== 'KEPLERIAN_J2_SECULAR_APPROX' && candidate.frame !== 'TEME' && candidate.frame !== 'EME2000') {
     throw new Error('State vector frame is missing or unsupported.');
   }
   if (candidate.timeScale !== 'UTC' && candidate.timeScale !== 'TAI') {
@@ -53,7 +54,7 @@ export function validateStateVector(value: unknown, model?: StateModel): Cartesi
   if (candidate.frame === 'EME2000' && candidate.timeScale !== 'TAI') {
     throw new Error('Frame/time scale mismatch: EME2000 state vectors in this application contract must use TAI.');
   }
-  if ((candidate.frame === 'TEME' || candidate.frame === 'KEPLERIAN_ECI_APPROX') && candidate.timeScale !== 'UTC') {
+  if ((candidate.frame === 'TEME' || candidate.frame === 'KEPLERIAN_ECI_APPROX' || candidate.frame === 'KEPLERIAN_J2_SECULAR_APPROX') && candidate.timeScale !== 'UTC') {
     throw new Error(`Frame/time scale mismatch: ${candidate.frame} state vectors in this application contract must use UTC.`);
   }
   if (typeof candidate.epoch !== 'string'
