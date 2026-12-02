@@ -44,3 +44,11 @@ This is the execution record for the proposed Tasks 28–37 continuation. It is 
 ## Release boundary
 
 All changes remain on the isolated development branch and draft PR #137. No merge, production deployment or production configuration change has been made. Aryaksha remains an educational engineering workbench, not flight-certified or design-release software.
+
+
+## Task 33 topology follow-up — 2026-12-02
+
+- Added `tests/regional-coverage-topology.test.ts` with regressions for a hole crossing the outer boundary, overlapping holes, nested holes, and an antimeridian-crossing outer polygon with an antimeridian-crossing hole.
+- The antimeridian fixture checks that sampled cell centres inside the hole are excluded and that GeographicLib hole area is subtracted from the outer area.
+- Task 33 remains **PARTIAL**. These are topology regressions, not evidence that centre-cell boundary sampling or coverage-percentage convergence is solved.
+- The new test file has been committed on the isolated branch; CI verification is pending.
