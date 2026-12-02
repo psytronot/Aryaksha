@@ -30,11 +30,11 @@ The standard Vallado SGP4 codes are mapped to deterministic descriptions:
 5. sub-orbital epoch elements;
 6. satellite decay.
 
-Unknown codes remain explicit and are not silently converted into a successful state. The propagation wrapper now checks the library's post-propagation error field and refuses to return a state when the SGP4 engine reports a non-zero code. A real invalid-eccentricity propagation case verifies error code 1 and its surfaced diagnostic; the full standard-code description map (1–6) is also tested.
+Unknown codes remain explicit and are not silently converted into a successful state. The propagation wrapper now checks the library's post-propagation error field and refuses to return a state when the SGP4 engine reports a non-zero code. Real invalid-eccentricity, non-positive-mean-motion and decayed-satellite propagation cases verify error codes 1, 2 and 6 end-to-end; the full standard-code description map (1–6) is also tested.
 
 ## Remaining acceptance gates
 
-- Add independent fixtures that force propagation-time error codes 2–6; only the real error-1 path is currently forced end-to-end.
+- Add independent fixtures that force propagation-time error codes 3–5; the real error paths for codes 1, 2 and 6 are currently forced end-to-end.
 - Verify the deep-space resonance branches and operation-mode behavior against independent reference vectors.
 - Decide whether AFSPC support is required; if so, select a library/API that exposes it and pin its exact version.
 - Include gravity-constant model selection and source provenance in the SGP4 result contract.
