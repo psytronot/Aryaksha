@@ -60,3 +60,10 @@ All changes remain on the isolated development branch and draft PR #137. No merg
 - The test checks that the 0.05° result is closer to the 0.025° fine-grid comparison than the 0.1° result, within a 0.7 percentage-point tolerance.
 - This is a fixture-specific refinement regression, not an independent continuous-area truth solution or a universal convergence guarantee.
 - Task 33 remains **PARTIAL** pending polar-cap grid convergence, broader topology truth cases, and a more independent continuous-area coverage benchmark.
+
+
+## Task 33 polar-cap follow-up — 2026-12-02
+
+- Added a north-polar area-grid refinement regression comparing 1° and 0.25° spacing against the polygon's exact WGS84 geodesic area.
+- Acceptance is fixture-specific: both residuals below 0.2%, with the refined grid improving on the coarse grid.
+- Combined with the coverage-percentage refinement fixture and hole-topology tests, this expands Task 33 evidence. Task 33 remains **PARTIAL** pending broader independent topology truth data and a continuous-area coverage benchmark.
