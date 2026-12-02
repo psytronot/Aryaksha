@@ -296,6 +296,7 @@ export type MissionGeometryAnalysisOptions = {
   durationSeconds?: number;
   sampleCadenceSeconds?: number;
   eventTimeToleranceSeconds?: number;
+  propagationModel?: 'KEPLERIAN' | 'J2_SECULAR';
 };
 
 export function missionGeometry(
@@ -333,11 +334,14 @@ export function missionGeometry(
   if (!Number.isFinite(duration) || duration <= 0) return invalid('Mission geometry analysis duration must be finite and positive.');
   if (!Number.isFinite(step) || step <= 0) return invalid('Mission geometry sample cadence must be finite and positive.');
   if (!Number.isFinite(eventToleranceSeconds) || eventToleranceSeconds <= 0) return invalid('Mission geometry event tolerance must be finite and positive.');
+  const propagationModel = options.propagationModel ?? 'KEPLERIAN';
+  if (propagationModel !== 'KEPLERIAN' && propagationModel !== 'J2_SECULAR') return invalid('Mission geometry propagation model must be KEPLERIAN or J2_SECULAR.');
   if (Math.ceil(duration / step) + 1 > 100_000) return invalid('Mission geometry analysis exceeds the 100,000-sample budget.');
+  const stateModel = propagationModel === 'J2_SECULAR' ? 'j2SecularKeplerian' : 'classicalKeplerian';
   const footprintDeg=footprintCentralAngleDeg(orbit.altitudeKm,payload.fovDeg), horizonDeg=horizonCentralAngleDeg(orbit.altitudeKm,mission.minElevationDeg);
-  const samples=sampleOrbitAtEpoch(orbit,duration,analysisEpoch,step);
+  const samples=sampleOrbitAtEpoch(orbit,duration,analysisEpoch,step,stateModel);
   const accessMarginAt = (timeSeconds:number) => {
-    const state=propagateStateAtEpoch(orbit,timeSeconds,analysisEpoch);
+    const state=propagateStateAtEpoch(orbit,timeSeconds,analysisEpoch,stateModel);
     const sampleEpoch=new Date(state.stateVector.epoch);
     const lla=stateToLla(state.r,sampleEpoch).lla;
     const angle=haversineDeg(lla.lat,lla.lon,target.lat,target.lon);
@@ -388,7 +392,7 @@ export function missionGeometry(
     revisitDays:revisit.revisitDays,revisitStatus:revisit.revisitStatus,revisit,
     accessPredicate:'Point target is inside the nadir footprint and meets the minimum elevation angle.',
     grazingEventDetection:'Three-sample local maxima are refined by golden-section maximisation; short and tangent windows are captured when the margin is locally unimodal across the sampled neighbourhood.',
-    sampleCadenceSeconds:step,eventTimeToleranceSeconds:eventToleranceSeconds,
+    sampleCadenceSeconds:step,eventTimeToleranceSeconds:eventToleranceSeconds,propagationModel,
     passesWithinRequirement:revisit.revisitStatus==='MEASURED'&&revisit.revisitDays<=mission.revisitDays,valid:true
   };
 }
