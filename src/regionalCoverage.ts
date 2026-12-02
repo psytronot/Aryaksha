@@ -22,6 +22,9 @@ export type PolygonCoverageGrid = {
   spacingDeg: number;
   sampleCount: number;
   estimatedAreaWeight: number;
+  geodesicAreaM2?: number;
+  estimatedAreaM2?: number;
+  areaErrorPercent?: number;
 };
 
 type XY = { x: number; y: number };
@@ -216,10 +219,31 @@ export function calculateWgs84GeodesicPolygonArea(
   };
 }
 
+const WGS84_SEMI_MAJOR_M = 6378137;
+const WGS84_FLATTENING = 1 / 298.257223563;
+const WGS84_E2 = WGS84_FLATTENING * (2 - WGS84_FLATTENING);
+
+function ellipsoidAreaPrimitive(latitudeRad: number): number {
+  const eccentricity = Math.sqrt(WGS84_E2);
+  const u = Math.sin(latitudeRad);
+  return WGS84_SEMI_MAJOR_M ** 2 * (1 - WGS84_E2)
+    * (u / (2 * (1 - WGS84_E2 * u * u)) + Math.atanh(eccentricity * u) / (2 * eccentricity));
+}
+
+/** Exact WGS84 ellipsoid area of one equal-angle longitude/latitude cell. */
+function wgs84CellAreaM2(latitudeCentreDeg: number, spacingDeg: number): number {
+  const halfStep = spacingDeg * Math.PI / 360;
+  const centre = latitudeCentreDeg * Math.PI / 180;
+  const south = Math.max(-Math.PI / 2, centre - halfStep);
+  const north = Math.min(Math.PI / 2, centre + halfStep);
+  const longitudeWidth = spacingDeg * Math.PI / 180;
+  return longitudeWidth * (ellipsoidAreaPrimitive(north) - ellipsoidAreaPrimitive(south));
+}
+
 /**
  * Build an equal-angle grid of cell-centre samples. Each sample is weighted by
- * cos(latitude), approximating spherical cell area. The reported grid spacing
- * is part of the result and must be retained when comparing coverage values.
+ * the exact WGS84 ellipsoid area of its latitude/longitude cell; boundary
+ * inclusion remains a centre-sampling approximation at the declared spacing.
  */
 export function sampleWgs84PolygonArea(
   polygon: Wgs84Polygon,
@@ -251,7 +275,7 @@ export function sampleWgs84PolygonArea(
   const samples: PolygonCoverageSample[] = [];
   let estimatedAreaWeight = 0;
   for (let lat = minY + spacingDeg / 2; lat < maxY; lat += spacingDeg) {
-    const weight = Math.max(0, Math.cos(lat * Math.PI / 180));
+    const weight = wgs84CellAreaM2(lat, spacingDeg);
     for (let lon = minX + spacingDeg / 2; lon < maxX; lon += spacingDeg) {
       const point = { x: lon, y: lat };
       if (!pointInRing(point, aligned[0])) continue;
@@ -266,7 +290,17 @@ export function sampleWgs84PolygonArea(
   if (samples.length === 0 || estimatedAreaWeight <= 0) {
     throw new Error('Coverage grid produced no area samples; reduce grid spacing or check polygon size.');
   }
-  return { samples, spacingDeg, sampleCount: samples.length, estimatedAreaWeight };
+  const geodesicAreaM2 = calculateWgs84GeodesicPolygonArea(polygon).areaM2;
+  const areaErrorPercent = 100 * (estimatedAreaWeight - geodesicAreaM2) / geodesicAreaM2;
+  return {
+    samples,
+    spacingDeg,
+    sampleCount: samples.length,
+    estimatedAreaWeight,
+    geodesicAreaM2,
+    estimatedAreaM2: estimatedAreaWeight,
+    areaErrorPercent,
+  };
 }
 
 function centralAngleDeg(lat1: number, lon1: number, lat2: number, lon2: number): number {
