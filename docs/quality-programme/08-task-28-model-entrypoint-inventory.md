@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-02  
 **Branch:** `work/aryaksha-quality-programme-2026`  
-**Disposition:** IN PROGRESS — first-pass inventory recorded from the branch source. This is not a closure claim.  
+**Disposition:** IN PROGRESS — first-pass inventory plus follow-up fixes and regression coverage recorded. Latest verification is pending; this is not a closure claim.  
 **Scope reviewed:** `src/engineering.ts`, `src/orbit.ts`, `src/tracking.ts`, `src/regionalCoverage.ts`, `src/structural/beam.ts`, `src/stateContract.ts`, `src/MissionAnalysisView.tsx`, `src/SatelliteTrackingView.tsx`, `src/App.tsx`, and `package.json`.
 
 ## 1. Public calculation surface
@@ -16,7 +16,7 @@
 | `src/structural/beam.ts` | `analyzeRectangularCantilever`, `optimizeRectangularCantilever` | Solver tolerance defaults to 1e-7 m and iteration cap to 100. Material provenance is required; no production material allowables are embedded. Synthetic test materials are not engineering evidence. |
 | `src/stateContract.ts` | `validateStateVector`, `assertCompatibleStateVectors` | Explicit frame/time-scale/model contract. This is a validation boundary rather than a propagator. Supported model-frame mappings must be reviewed when adding models. |
 | `src/time.ts` | `formatIstTime`, `formatIstDateTime` | Presentation-only Asia/Kolkata formatting; not an engineering epoch conversion. |
-| `src/ScientificCalculator.tsx` | Local expression parser and UI | Empty token stream fallback to an empty token list; parser errors are presented as user errors. Memory-add catches invalid expressions intentionally, but the empty catch is not observable to the user and should be documented or surfaced. |
+| `src/ScientificCalculator.tsx` | Local expression parser and UI | Empty token stream fallback to an empty token list; parser errors are presented as user errors. Preview parsing now returns a structured error rather than setting state inside `useMemo`; memory-add failures are surfaced instead of swallowed. **CI PENDING.** |
 
 ## 2. User-visible entry points and defaults
 
@@ -24,26 +24,26 @@
 |---|---|---|
 | `src/App.tsx` mission/payload/spacecraft state | Loads a complete illustrative mission, payload, spacecraft and orbit preset (AgriWatch-01; 550 km, 97.6°). | **INTENTIONAL DEMONSTRATION BASELINE**. Must remain labelled as an example scenario, not a selected customer spacecraft or approved mission. |
 | `src/App.tsx` invalid-orbit rendering | Uses a safe 550 km / 97.6° display orbit for derived visualization while retaining invalid entered orbit and forcing verification failures. | **INTENTIONAL UI SAFETY FALLBACK**. It must never flow into a passing verification result or overwrite user input. Existing browser regression is the evidence gate. |
-| `src/App.tsx` spacecraft bus dimensions | Three input handlers apply `Math.max(0.01, Number(value))`. | **UNEXPLAINED INPUT CLAMP — OPEN**. Zero, negative and potentially invalid values are silently converted to 0.01 m. Replace with visible invalid-input state / direct validation; do not conceal the entered value. |
+| `src/App.tsx` spacecraft bus dimensions | Width/height/depth handlers now preserve `Number(value)` without a 0.01 m minimum clamp; verification is expected to reject invalid values. | **FIX IMPLEMENTED — CI PENDING**. Browser regression checks that zero remains visible and engineering verification fails. |
 | `src/App.tsx` optional RF fields | UI renders `receiverNoiseFigureDb ?? 3`, `additionalLinkLossesDb ?? 2`, `requiredCnrDb ?? 10`; default spacecraft state also explicitly sets 3, 2 and 10. | **DOCUMENTED CONCEPTUAL DEFAULTS — HARDWARE UNVERIFIED**. Keep explicit and user-overridable; expose assumption/provenance with result. |
-| `src/MissionAnalysisView.tsx` | Initial altitude is raised to at least 120 km and initial eccentricity is constrained to [0,0.8] for form state. API error JSON parse failure falls back to an empty object. | **UI DEFAULT/CLAMP REVIEW REQUIRED**. Determine whether the minimum and eccentricity cap are intended input constraints or silently altered imported values. Error-body fallback is defensive but must preserve the HTTP failure. |
-| `src/SatelliteTrackingView.tsx` | Selects first catalog item if requested selection is unavailable; station lookups and some optional view computations return null on failure; elevation is clamped to [0,90] for a radial display coordinate. | **MIXED**. Visual radial clamp is presentation-only. Catalog fallback can change selected object and needs explicit UI indication. Null-on-failure paths need review to ensure the underlying error is not lost. |
+| `src/MissionAnalysisView.tsx` | Initial altitude and eccentricity no longer get silently clamped; the mount path passes original orbit inputs instead of the safe visualization fallback. API error JSON parse failure still falls back to an empty object while preserving HTTP failure handling. | **FIX IMPLEMENTED — CI PENDING**. Browser regression checks that imported eccentricity 1.2 remains visible and analysis reports the valid-domain error. |
+| `src/SatelliteTrackingView.tsx` | Missing selected catalogue objects no longer silently select the first catalogue entry; the view shows an unavailable-selection state. Station lookups and some optional view computations still return null on failure; elevation is clamped to [0,90] for a radial display coordinate. | **PARTIALLY CORRECTED — CI PENDING**. Visual radial clamp is presentation-only. Null-on-failure paths still need review to ensure the underlying error is not lost. |
 | `src/engineering.ts` direct exported APIs | Several models validate their own inputs; central `validateEngineeringInputs` is not a substitute for direct-call guards. | **OPEN DIRECT-CALL AUDIT**. Verify each exported calculation against invalid/non-finite input and document intentional non-throwing invalid-result conventions. |
 
 ## 3. Clamp, fallback and exception findings
 
 | Location / expression | Classification | Required action |
 |---|---|---|
-| `App.tsx` bus width/height/depth `Math.max(0.01, Number(value))` | Silent user-input clamp | Remove coercion; add a UI regression proving invalid entered dimensions remain visible and verification fails. |
-| `MissionAnalysisView.tsx` initial altitude `Math.max(120, initialAltitudeKm)` | Initial-state clamp | Confirm 120 km is a declared supported-domain lower bound; do not silently rewrite externally supplied values. |
-| `MissionAnalysisView.tsx` initial eccentricity `Math.min(.8, Math.max(0, initialInitialEccentricity))` | Initial-state clamp | Correct source identifier in follow-up if needed; expose invalid imported value rather than rewriting it. Confirm whether 0.8 is a deliberate product bound. |
+| `App.tsx` bus width/height/depth handlers | Input preservation fix | Implemented by preserving the entered numeric value; browser regression added. Awaiting latest CI. |
+| `MissionAnalysisView.tsx` initial altitude | Input preservation fix | Clamp removed; original imported value is passed through. Browser regression added; awaiting latest CI. |
+| `MissionAnalysisView.tsx` initial eccentricity | Input preservation fix | Clamp removed; original imported value is passed through. Browser regression added; awaiting latest CI. |
 | `tracking.ts` `name || 'TLE Satellite'` | Display fallback | Acceptable only as a display label; retain source TLE identity separately. |
 | `tracking.ts` detailed sampler catch | Per-sample failure capture | Acceptable because the detailed result records a failure row; verify wrapper behaviour does not discard these diagnostics. |
 | `regionalCoverage.ts` dot-product / haversine clamps | Floating-point protection | Retain with numerical rationale and edge-case tests; not input coercion. |
 | `engineering.ts` ADCS `Math.max(Ix,Iy,Iz)`, ground-error floor, thermal emissivity sensitivity cap | Model rule / sensitivity bound | Document model meaning and applicability; not to be confused with input validation. |
 | `engineering.ts` EPS `Math.max(0,-batteryEndWh)` | Derived deficit metric | Retain only because negative battery energy remains separately reported and makes pass false. |
 | `structural/beam.ts` optional solver defaults | Numerical solver defaults | Retain if included in result metadata or contract; test convergence sensitivity and upper iteration behaviour. |
-| `ScientificCalculator.tsx` empty catch in M+ | Swallowed user-visible failure | Replace with explicit error state or document intentional no-op; add test. |
+| `ScientificCalculator.tsx` preview and M+ error handling | Error visibility fix | Structured preview errors and visible memory-add errors implemented; awaiting latest CI. |
 | `SatelliteTrackingView.tsx` catch-return-null paths | Potential diagnostic loss | Trace each path to UI; distinguish optional unavailable data from invalid input or service failure. |
 
 ## 4. Physical constants and model provenance
@@ -76,6 +76,21 @@ The following public functions need explicit invalid-input coverage (or a docume
 - [ ] `sampleSgp4Detailed` / `sampleSgp4` — verify duration/cadence, zero-duration, failure aggregation and resource bounds.
 - [ ] `optimizeRectangularCantilever` — verify all sizing bounds, iteration cap and impossible feasibility ranges.
 - [ ] `calculateRegionalCoveragePercent` — validate every grid sample, not only the top-level grid container, before using externally supplied grids.
+
+
+## 5. Follow-up changes made during Task 28
+
+The following source changes and regression tests were added after the initial inventory. Their implementation is committed, but the status below is not promoted to VERIFIED until the latest branch CI completes:
+
+- Spacecraft bus dimension inputs preserve invalid values rather than clamping them to 0.01 m; verification must fail on invalid dimensions.
+- Mission Analysis preserves imported altitude/eccentricity instead of rewriting them to display-safe bounds; invalid eccentricity remains visible and is rejected on analysis.
+- Satellite tracking no longer substitutes the first catalogue object when the requested selection is missing; the view indicates that the selection is unavailable.
+- Scientific Calculator preview and memory-add failures are surfaced to the user rather than swallowed or coupled to a memo calculation.
+- Regional coverage now validates externally supplied grid spacing, sample count, every sample's WGS84 coordinate bounds, positive finite area weights, and the declared aggregate area weight.
+- Mass-property aggregation now rejects overflow in total mass, centre of mass, and inertia tensor arithmetic.
+- Propulsion analysis now rejects non-finite combined masses and derived propulsion results rather than returning a nominally valid result containing infinities.
+
+Latest relevant source commit at the time of this inventory update: `a9796038fa4bf4d57ae7e8536b6bad606122d26b`.
 
 ## 6. Completion gates
 
