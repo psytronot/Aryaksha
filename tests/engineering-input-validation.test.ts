@@ -83,7 +83,7 @@ describe('engineering input validation and diagnostics', () => {
     expect(fields).toContain('spacecraft.actuatorMaxTorqueNm');
   });
   it('rejects propulsion mass arithmetic that overflows despite finite inputs', () => {
-    const result = propulsionAnalysis({ ...spacecraft, dryMassKg: Number.MAX_VALUE }, payload.massKg);
+    const result = propulsionAnalysis({ ...spacecraft, dryMassKg: Number.MAX_VALUE, propellantKg: Number.MAX_VALUE }, payload.massKg);
     expect(result.valid).toBe(false);
     expect(result.error).toMatch(/mass|overflow|finite/i);
   });
