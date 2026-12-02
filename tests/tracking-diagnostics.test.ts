@@ -86,6 +86,8 @@ describe('Vallado/CelesTrak SGP4 reference case', () => {
     expect(Math.max(...velocityErrors), JSON.stringify(velocityErrors)).toBeLessThan(1e-5);
     expect(tracking.catalogNumber).toBe('00005');
     expect(tracking.checksumStatus).toBe('VALIDATED');
+    expect(tracking.operationMode).toBe('IMPROVED');
+    expect(epochState.operationMode).toBe('IMPROVED');
   });
 });
 
