@@ -163,6 +163,9 @@ describe('hardware evidence JSON Schema v1', () => {
     ));
     const validate = new Ajv({ allErrors: true }).compile(schema);
     expect(validate(baseline)).toBe(true);
+    const relative = structuredClone(baseline);
+    relative.evidence[0].tolerance = { kind: 'RELATIVE', value: 0.05, unit: '1' };
+    expect(validate(relative)).toBe(true);
     const invalid = structuredClone(baseline);
     invalid.evidence[0].source.page = '';
     expect(validate(invalid)).toBe(false);
