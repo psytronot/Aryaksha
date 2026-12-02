@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { footprintCentralAngleDeg, horizonCentralAngleDeg, detectHiddenThresholdWindows, missionGeometry, orbitFromAltitude, refineThresholdCrossing, summarizeRevisit, type Mission, type Payload } from '../src/engineering';
+import { propagateStateAtEpoch } from '../src/orbit';
 
 const mission: Mission = {
   name: 'Coordinate fixture',
@@ -203,6 +204,17 @@ describe('40-day Orekit issue136 cross-engine access benchmark', () => {
       argp: 95.0,
       nu: 0.007007,
     };
+    const localEpochState = propagateStateAtEpoch(
+      referenceOrbit,
+      0,
+      new Date('2004-01-01T23:30:00.000Z'),
+      'j2SecularKeplerian',
+    );
+    console.log('ARYAKSHA_ISSUE136_EPOCH_PV_KM=' + [
+      ...localEpochState.r,
+      ...localEpochState.v,
+    ].map(value => value.toFixed(12)).join(','));
+
     const referenceMission = {
       ...mission,
       targetPoint: { latitudeDeg: 64, longitudeDeg: -147.5, datum: 'WGS84' as const },
