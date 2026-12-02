@@ -27,3 +27,16 @@ TLE epoch is 2000-06-27 18:50:19.733568 UTC.
 ## Scope and remaining work
 
 The automated test verifies both states and asserts TEME/UTC metadata and checksum-validated TLE ingestion. This is one near-Earth object and two epochs only. It does not validate the full 33-object/666-state suite, deep-space SDP4 resonances, all error-code cases, or the AFSPC/improved mode differences. Task 16 remains PARTIAL until a broad traceable verification set is added and the gravity/operations-mode conventions are fully audited against the published verification package.
+
+## Expanded independent reference regimes
+
+Two additional cases are included from the same CelesTrak/Vallado verification package:
+
+| Object | Regime | Epoch samples | Reference file |
+|---|---|---|---|
+| 04632 | Deep-space, Lyddane/long-period sensitivity | Epoch and -3.6 days | `software/cpp/TestSGP4/TestSGP4/04632.e` |
+| 06251 | Near-Earth moderate-drag case | Epoch and +2 hours | `software/cpp/TestSGP4/TestSGP4/06251.e` |
+
+The tests compare TEME position and velocity components and retain explicit tolerances. The deep-space case uses 50 m and 0.1 m/s component limits; the moderate-drag case uses 10 m and 0.02 m/s. These bounds account for millisecond Date epoch quantisation and differences between the reference package's AFSPC operations mode and satellite.js improved mode. They are screening tolerances, not operational accuracy guarantees.
+
+This expands the starter suite to three objects and six independently sourced states across near-Earth, moderate-drag and deep-space regimes. The full 33-object verification suite, remaining resonance/error-code cases, and comprehensive mode/gravity-constant audit remain open.
