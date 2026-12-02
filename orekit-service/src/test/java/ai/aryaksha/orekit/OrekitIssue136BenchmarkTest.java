@@ -20,6 +20,7 @@ import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
 import org.orekit.orbits.PositionAngleType;
 import org.orekit.propagation.Propagator;
+import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.EcksteinHechlerPropagator;
 import org.orekit.propagation.events.ElevationDetector;
 import org.orekit.propagation.events.EventsLogger;
@@ -70,6 +71,27 @@ class OrekitIssue136BenchmarkTest {
             initialPv.getVelocity().getX() / 1000.0,
             initialPv.getVelocity().getY() / 1000.0,
             initialPv.getVelocity().getZ() / 1000.0);
+
+        Propagator stateProbe = new EcksteinHechlerPropagator(
+            initialOrbit,
+            Constants.EGM96_EARTH_EQUATORIAL_RADIUS,
+            Constants.EGM96_EARTH_MU,
+            Constants.EGM96_EARTH_C20,
+            0.0, 0.0, 0.0, 0.0);
+        for (double elapsedSeconds : new double[] { 600.0, 86400.0 }) {
+            SpacecraftState probeState = stateProbe.propagate(initialDate.shiftedBy(elapsedSeconds));
+            PVCoordinates pv = probeState.getPVCoordinates(inertialFrame);
+            System.out.printf(
+                java.util.Locale.ROOT,
+                "OREKIT_ISSUE136_PV_%.0fS_KM=%.12f,%.12f,%.12f,%.12f,%.12f,%.12f%n",
+                elapsedSeconds,
+                pv.getPosition().getX() / 1000.0,
+                pv.getPosition().getY() / 1000.0,
+                pv.getPosition().getZ() / 1000.0,
+                pv.getVelocity().getX() / 1000.0,
+                pv.getVelocity().getY() / 1000.0,
+                pv.getVelocity().getZ() / 1000.0);
+        }
 
         Propagator propagator = new EcksteinHechlerPropagator(
             initialOrbit,
