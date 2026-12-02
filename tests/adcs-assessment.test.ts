@@ -42,4 +42,9 @@ describe('ADCS preliminary torque estimate boundary', () => {
     expect(invalidSettling.valid).toBe(false);
     expect(invalidSettling.error).toMatch(/settling/i);
   });
+  it('rejects finite ADCS inputs whose torque arithmetic overflows', () => {
+    const result = adcsAnalysis({ ...spacecraft, inertiaX: Number.MAX_VALUE, settlingTimeS: 1e-100 }, payload, orbitFromAltitude(550, 97.6));
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/overflow|finite/i);
+  });
 });
