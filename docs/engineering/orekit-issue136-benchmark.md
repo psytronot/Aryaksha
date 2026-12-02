@@ -36,6 +36,7 @@ The EOP rows are observed 2004 values from the IERS finals product, mirrored in 
 - The fixture now maps the Orekit constructor angles correctly: inclination 97.2142020652°, RAAN 94.9995°, argument of perigee 0°, mean anomaly 0.00700813°. The local epoch Cartesian state matches the Orekit EME2000 reference to sub-millimetre position and better than 1e-8 km/s velocity in the regression assertion.
 - Aryaksha local mission-geometry path using first-order secular J2 and 60-second sample cadence: **307 access windows**.
 - Residual: **7 fewer windows** than the Orekit reference over 40 days.
+- State diagnostic after the matched initial epoch: at +600 s, local-vs-Orekit position residual is **6.541 km** and velocity residual **0.01283 km/s**; at +86,400 s, position residual is **1,371.887 km** and velocity residual **1.5350 km/s**. This shows the first-order secular-J2 local state diverges materially from Orekit's Eckstein–Hechler osculating state.
 - Event-time diagnostic: **10 of 314** Orekit rise epochs have a nearest local rise within 60 seconds; median nearest-rise offset is **1,250.733 s** and maximum nearest-rise offset is **5,487.888 s**. The original larger discrepancy was partly caused by the reversed/rounded orbital-angle fixture; correcting it materially improved the result but did not achieve parity.
 
 This is a measured mismatch, not a passing parity result. Do not claim the local mission-geometry model reproduces the Orekit benchmark yet.
@@ -48,6 +49,6 @@ The current local path still differs from the reference in several coupled ways:
 - spherical central-angle/elevation approximation rather than full WGS84 ellipsoid/topocentric geometry;
 - different event detection/refinement implementation.
 
-These are candidate causes, not yet proven attribution. The next comparison must capture all rise/set epochs from both engines and compare states at +600 s, +1 orbit, +1 day and +40 days. Initial-state parity is now established; remaining differences must be isolated among secular propagation versus Eckstein–Hechler short-period terms, Earth-fixed frame conversion and topocentric geometry. Adjusting event-count expectations or loosening event tolerances would conceal the remaining mismatch.
+These are candidate causes, not yet proven attribution. The next implementation decision is explicit: either add a traceable Eckstein–Hechler/oscillating-state propagation path to the local engine, or route high-fidelity access analysis through an Orekit access endpoint while clearly retaining the local J2-secular path as a lower-fidelity estimate. The 1-day state residual is too large to treat as event-detector error. Earth-fixed frame conversion and topocentric geometry must then be validated separately.
 
 Task 31 remains open until the local model's event sequence is reconciled to the reference or an explicit, accepted fidelity boundary is documented.
