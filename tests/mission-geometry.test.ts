@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { missionGeometry, orbitFromAltitude, refineThresholdCrossing, summarizeRevisit, type Mission, type Payload } from '../src/engineering';
+import { detectHiddenThresholdWindows, missionGeometry, orbitFromAltitude, refineThresholdCrossing, summarizeRevisit, type Mission, type Payload } from '../src/engineering';
 
 const mission: Mission = {
   name: 'Coordinate fixture',
@@ -61,6 +61,44 @@ describe('access-event and finite-window revisit utilities', () => {
     expect(result.converged).toBe(true);
     expect(result.timeSeconds).toBeCloseTo(12.345, 1);
     expect(result.iterations).toBeGreaterThan(0);
+  });
+
+  it('detects a short threshold window entirely between coarse samples', () => {
+    const margin = (time: number) => 0.2 - (time - 12.345) ** 2;
+    const windows = detectHiddenThresholdWindows(
+      [0, 10, 20].map(timeSeconds => ({ timeSeconds, margin: margin(timeSeconds) })),
+      margin,
+      0.1,
+    );
+    expect(windows).toHaveLength(1);
+    expect(windows[0].startSeconds).toBeGreaterThan(11.8);
+    expect(windows[0].startSeconds).toBeLessThan(12.0);
+    expect(windows[0].endSeconds).toBeGreaterThan(12.7);
+    expect(windows[0].endSeconds).toBeLessThan(12.9);
+    expect(windows[0].startCensored).toBe(false);
+    expect(windows[0].endCensored).toBe(false);
+  });
+
+  it('retains a tangent grazing contact as a zero-duration event', () => {
+    const margin = (time: number) => -(time - 12.345) ** 2;
+    const windows = detectHiddenThresholdWindows(
+      [0, 10, 20].map(timeSeconds => ({ timeSeconds, margin: margin(timeSeconds) })),
+      margin,
+      0.1,
+    );
+    expect(windows).toHaveLength(1);
+    expect(windows[0].endSeconds - windows[0].startSeconds).toBeLessThanOrEqual(0.1);
+    expect(windows[0].startSeconds).toBeCloseTo(12.345, 1);
+  });
+
+  it('does not create an event when a local maximum remains below threshold', () => {
+    const margin = (time: number) => -0.1 - (time - 12.345) ** 2;
+    const windows = detectHiddenThresholdWindows(
+      [0, 10, 20].map(timeSeconds => ({ timeSeconds, margin: margin(timeSeconds) })),
+      margin,
+      0.1,
+    );
+    expect(windows).toHaveLength(0);
   });
 
   it('rejects a threshold interval that does not bracket a crossing', () => {
