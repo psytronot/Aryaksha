@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { sgp4 } from 'satellite.js';
+import { sgp4, twoline2satrec } from 'satellite.js';
 import { parseTle } from '../src/tracking';
 
 type ReferenceState = { minutes: number; positionKm: number[]; velocityKmS: number[] };
@@ -62,12 +62,14 @@ describe('full Vallado/CelesTrak SGP4 verification fixtures', () => {
       if (deliberatelyInvalidChecksumCases.has(item.catalogNumber)) {
         expect(() => parseTle(`Vallado case ${item.catalogNumber}`, item.line1, item.line2))
           .toThrow(/checksum/i);
-        continue;
       }
 
-      const tracking = parseTle(`Vallado case ${item.catalogNumber}`, item.line1, item.line2);
+      // The published propagation fixture intentionally includes malformed-checksum
+      // stress cases. Use satellite.js's raw SGP4 parser here; checksum rejection is
+      // independently asserted above and in the TLE-ingestion tests.
+      const satrec = twoline2satrec(item.line1, item.line2);
       for (const expected of reference.states) {
-        const actual = sgp4(tracking.satrec, expected.minutes);
+        const actual = sgp4(satrec, expected.minutes);
         expect(actual, `SGP4 failed for NORAD ${item.catalogNumber} at ${expected.minutes} min`).not.toBeNull();
         if (!actual) throw new Error(`SGP4 returned no state for NORAD ${item.catalogNumber}.`);
         const position = [actual.position.x, actual.position.y, actual.position.z];
