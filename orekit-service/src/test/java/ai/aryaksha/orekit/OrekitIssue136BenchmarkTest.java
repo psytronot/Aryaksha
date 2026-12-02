@@ -132,9 +132,9 @@ class OrekitIssue136BenchmarkTest {
             6928.137005,
             0.001,
             FastMath.toRadians(51.6),
-            FastMath.toRadians(45.0),
-            FastMath.toRadians(20.0),
-            FastMath.toRadians(10.0),
+            FastMath.toRadians(0.0),
+            FastMath.toRadians(0.0),
+            FastMath.toRadians(0.0),
             PositionAngleType.MEAN,
             inertialFrame,
             initialDate,
@@ -146,8 +146,8 @@ class OrekitIssue136BenchmarkTest {
             FramesFactory.getITRF(IERSConventions.IERS_2010, true));
         TopocentricFrame topocentric = new TopocentricFrame(
             earth,
-            new GeodeticPoint(FastMath.toRadians(40.7128), FastMath.toRadians(-74.0060), 10.0),
-            "new-york-reference");
+            new GeodeticPoint(FastMath.toRadians(0.0), FastMath.toRadians(-101.0), 0.0),
+            "equatorial-reference");
         ElevationDetector detector = new ElevationDetector(120.0, 1.0, topocentric)
             .withConstantElevation(FastMath.toRadians(10.0))
             .withHandler(new ContinueOnEvent());
