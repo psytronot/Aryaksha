@@ -47,3 +47,15 @@ The regression suite now measures the sampled-grid residual against the exact Ge
 - Square with a centred 0.5° × 0.5° hole: the boundary-aligned 0.25° grid residual is approximately -0.0109%.
 
 These are deterministic regression fixtures, not global error bounds. The holed-polygon case intentionally uses a boundary-aligned spacing; other spacings can include/exclude boundary cells differently. Polar-cap area convergence and broader hole/topology cases remain separate acceptance work. Coverage percentages still inherit the centre-cell classification approximation.
+
+
+## Additional polygon-hole topology regressions — 2026-12-02
+
+A separate topology test module now exercises invalid and valid hole arrangements independently of the area-convergence fixtures:
+
+- A hole crossing the outer boundary is rejected.
+- Two overlapping holes are rejected.
+- A hole nested inside another hole is rejected.
+- An antimeridian-crossing outer ring with an antimeridian-crossing interior hole remains valid; sampled cell centres inside the hole are excluded and the geodesic area subtracts the hole.
+
+These tests increase regression coverage for ring relationships, but do not replace full geodesic polygon clipping. Boundary-cell classification remains centre-based, and Task 33 remains partial pending measured polar-cap grid convergence and coverage-percentage convergence.
