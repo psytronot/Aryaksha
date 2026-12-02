@@ -184,6 +184,13 @@ describe('TLE ingestion provenance and validation', () => {
     const mismatched = checksum('2 43013  51.6461 211.2001 0002185  95.3861  23.3182 15.4930262925635');
     expect(() => parseTle('mismatched pair', line1, mismatched)).toThrow(/catalog/i);
   });
+  it('treats a zero-duration SGP4 request as one epoch sample', () => {
+    const tracking = { name: 'fixture', source: 'test fixture', epoch: new Date('2026-01-01T00:00:00.000Z'), satrec: { error: 0 } } as unknown as Tracking;
+    const result = sampleSgp4Detailed(tracking, 0, 60);
+    expect(result.requestedSamples).toBe(1);
+    expect(result.successfulSamples + result.failedSamples).toBe(1);
+  });
+
   it('rejects SGP4 sampling requests that exceed the documented sample budget', () => {
     const tracking = {
       name: 'fixture', source: 'test fixture', epoch: new Date('2026-01-01T00:00:00.000Z'), satrec: { error: 0 },
