@@ -28,7 +28,11 @@ These values are a reproducible test fixture for interpolation and transform plu
 - Interpolation is linear between adjacent records and retains `PREDICTED` status if either bracket is predicted.
 - Requests outside the supplied EOP coverage are rejected; there is no extrapolation or silent fallback.
 - `temeToItrfPosition` converts TEME position (km) to terrestrial position (km) using UT1-driven GMST followed by the polar-motion matrix `W = R2(-xp) · R1(-yp)`.
-- The transformation validates the UTC epoch, input vector and EOP values.
+- The transformation validates the UTC epoch, input vector and EOP values. The PEF-to-ITRF polar-motion matrix is applied in the coordinate-vector convention verified by the Orekit comparison.
+
+## Independent Orekit comparison
+
+A pinned Orekit 13.1.9 IERS 2010 TEME-to-ITRF transform was generated for 2004-01-02T00:00:00 UTC using the same pinned finals2000A EOP row and a TEME position of [7000, 1200, -900] km. The corrected implementation's position residual against that Orekit vector is approximately **0.485 m** (acceptance threshold: 1 m). This is one position vector at one epoch; it does not establish a global error bound.
 
 ## Accuracy boundary — do not overstate
 
