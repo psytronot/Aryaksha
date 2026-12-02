@@ -31,8 +31,10 @@ export function nadirGroundSampleDistanceM(altitudeKm:number,focalLengthMm:numbe
   return altitudeM*detectorPitchM/focalLengthM;
 }
 export function footprintCentralAngleDeg(altitudeKm:number,fovDeg:number):number{
-  const r=EARTH_RADIUS+Math.max(0,altitudeKm);
-  const halfFov=Math.min(Math.PI/2,Math.max(1e-7,fovDeg*Math.PI/360));
+  if(!Number.isFinite(altitudeKm)||altitudeKm<=0)throw new Error('Footprint altitude must be finite and positive.');
+  if(!Number.isFinite(fovDeg)||fovDeg<=0||fovDeg>180)throw new Error('Field of view must be finite and in (0, 180] degrees.');
+  const r=EARTH_RADIUS+altitudeKm;
+  const halfFov=fovDeg*Math.PI/360;
   const horizon=Math.acos(Math.min(1,EARTH_RADIUS/r));
   if(halfFov>=horizon)return horizon*180/Math.PI;
   const disc=EARTH_RADIUS**2-r**2*Math.sin(halfFov)**2;
@@ -42,7 +44,9 @@ export function footprintCentralAngleDeg(altitudeKm:number,fovDeg:number):number
   return Math.min(horizon*180/Math.PI,Math.max(0,Math.atan2(x,z)*180/Math.PI));
 }
 export function horizonCentralAngleDeg(altitudeKm:number,elevationDeg:number):number{
-  const r=EARTH_RADIUS+altitudeKm,e=Math.max(0,elevationDeg)*Math.PI/180;
+  if(!Number.isFinite(altitudeKm)||altitudeKm<=0)throw new Error('Horizon altitude must be finite and positive.');
+  if(!Number.isFinite(elevationDeg)||elevationDeg<0||elevationDeg>=90)throw new Error('Elevation mask must be finite and in [0, 90) degrees.');
+  const r=EARTH_RADIUS+altitudeKm,e=elevationDeg*Math.PI/180;
   return Math.max(0,(Math.acos(Math.min(1,EARTH_RADIUS/r*Math.cos(e)))-e)*180/Math.PI);
 }
 function haversineDeg(lat1:number,lon1:number,lat2:number,lon2:number){const p1=lat1*Math.PI/180,p2=lat2*Math.PI/180,dp=(lat2-lat1)*Math.PI/180,dl=(lon2-lon1)*Math.PI/180,a=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*Math.atan2(Math.sqrt(a),Math.sqrt(Math.max(0,1-a)))*180/Math.PI;}
