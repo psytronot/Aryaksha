@@ -65,7 +65,7 @@ const SUPPORTED_UNITS = new Set([
   'N m', 'N m s', 'W', 'Wh', 'J', 'kg', 'kg m2', 'K', '°C',
   'Hz', 'MHz', 'GHz', 'dB', 'dBm', 'dBi', 'm', 'mm', 'µm',
   'deg', 'arcsec', 'bit/s', 'Mbps', 'km', 'km/s', 'V', 'A',
-  'kg/m3', 'W/m2', 'm2', 'pixels',
+  'kg/m3', 'W/m2', 'm2', 'pixels', '1', '%',
 ]);
 
 function nonBlank(value: unknown): value is string {
@@ -73,9 +73,11 @@ function nonBlank(value: unknown): value is string {
 }
 
 function validDate(value: unknown): value is string {
-  return typeof value === 'string'
-    && /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)?$/.test(value)
-    && Number.isFinite(Date.parse(value.length === 10 ? value + 'T00:00:00Z' : value));
+  if (typeof value !== 'string'
+    || !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)?$/.test(value)) return false;
+  const normalized = value.length === 10 ? value + 'T00:00:00Z' : value;
+  const parsed = new Date(normalized);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value.slice(0, 10);
 }
 
 export function validateHardwareBaseline(
@@ -142,10 +144,15 @@ export function validateHardwareBaseline(
     if (!nonBlank(record.unit) || !SUPPORTED_UNITS.has(record.unit)) {
       errors.push(`${label} unit is missing or unsupported: ${String(record.unit)}.`);
     }
-    if (!record.tolerance || !['ABSOLUTE', 'RELATIVE'].includes(record.tolerance.kind)
-      || !Number.isFinite(record.tolerance.value) || record.tolerance.value < 0
-      || record.tolerance.unit !== record.unit) {
-      errors.push(`${label} tolerance must be finite, non-negative and expressed in the evidence unit.`);
+    const toleranceValid = !!record.tolerance
+      && ['ABSOLUTE', 'RELATIVE'].includes(record.tolerance.kind)
+      && Number.isFinite(record.tolerance.value)
+      && record.tolerance.value >= 0
+      && (record.tolerance.kind === 'ABSOLUTE'
+        ? record.tolerance.unit === record.unit
+        : record.tolerance.unit === '1' && record.tolerance.value <= 1);
+    if (!toleranceValid) {
+      errors.push(`${label} tolerance must be finite and non-negative; absolute tolerance uses the evidence unit, relative tolerance uses unit '1' and a fraction from 0 to 1.`);
     }
     if (!record.conditions || typeof record.conditions !== 'object' || Array.isArray(record.conditions)
       || !Object.values(record.conditions).every(value =>
@@ -180,19 +187,22 @@ export function validateHardwareBaseline(
       record.subsystem?.trim().toUpperCase(),
       record.parameter?.trim().toLowerCase(),
       record.operatingMode?.trim().toUpperCase(),
-      record.unit,
-      JSON.stringify(record.conditions ?? {}),
+      canonicalJson(record.conditions ?? {}),
     ].join('|');
     const previous = valuesByCondition.get(key);
     if (previous && (previous.value !== record.value
+      || previous.unit !== record.unit
       || previous.tolerance?.kind !== record.tolerance?.kind
       || previous.tolerance?.value !== record.tolerance?.value)) {
       errors.push(`Conflicting hardware evidence values for ${record.subsystem}.${record.parameter} in mode ${record.operatingMode}.`);
     } else if (!previous) {
       valuesByCondition.set(key, record);
     }
-    if (!subsystemKeys.has(record.subsystem?.trim().toUpperCase())) {
+    const subsystemBaseline = (baseline.subsystems ?? []).find(item => item.subsystem.trim().toUpperCase() === record.subsystem?.trim().toUpperCase());
+    if (!subsystemBaseline) {
       errors.push(`${label} references a subsystem absent from the baseline.`);
+    } else if (!subsystemBaseline.operatingModes.includes(record.operatingMode)) {
+      errors.push(`${label} uses operating mode ${record.operatingMode} not declared by its subsystem baseline.`);
     }
   }
 
@@ -220,6 +230,8 @@ function deepFreeze<T>(value: T): T {
 export async function createHardwareBaselineSnapshot(
   baseline: HardwareBaseline,
 ): Promise<HardwareBaselineSnapshot> {
+  const validation = validateHardwareBaseline(baseline, { now: new Date() });
+  if (!validation.valid) throw new Error(`Cannot snapshot an invalid hardware baseline: ${validation.errors.join(' ')}`);
   const detached = JSON.parse(JSON.stringify(baseline)) as HardwareBaseline;
   const canonical = canonicalJson(detached);
   if (!globalThis.crypto?.subtle) throw new Error('Web Crypto SHA-256 is unavailable in this runtime.');
