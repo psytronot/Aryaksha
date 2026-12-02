@@ -325,3 +325,9 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - Browser run [46844705003](https://github.com/psytronot/Aryaksha/actions/runs/46844705003) exposed a UI crash after entering inclination 181°: the strict Keplerian guard threw during render, preventing navigation to Verification. 44 other browser checks passed; the invalid-input Verification scenario failed.
 - Updated `src/App.tsx` to keep the user's invalid values visible, use a clearly flagged safe display orbit for derived views, suspend/mark all verification checks FAIL with N/A values, and show an inline invalid-input warning. The safe display orbit is memoized to avoid recomputing it on unrelated renders.
 - The existing Playwright regression scenario is being rerun against the fix in CI run [46846133556](https://github.com/psytronot/Aryaksha/actions/runs/46846133556); unit/build checks passed, browser result pending.
+
+### Browser acceptance rerun — invalid orbit input fix verified — 2026-12-02
+- CI run [46846133556](https://github.com/psytronot/Aryaksha/actions/runs/46846133556) passed **all jobs**: web typecheck/unit/build, Orekit Maven tests, isolated preview acceptance, Playwright browser smoke tests, live Orekit integration and live deployed UI smoke tests.
+- The previously failing Playwright scenario for inclination 181° now passes: the Orbit screen remains usable, Verification can be opened, and the invalid engineering input is visibly FAIL.
+- The run also verifies the four-way hidden-event refinement and the 151-test unit suite.
+- A follow-up commit memoized the safe display orbit to avoid recalculating it on unrelated renders; CI run [46846421731](https://github.com/psytronot/Aryaksha/actions/runs/46846421731) has passed unit/build, Orekit and live integration; browser smoke is still running at this checkpoint.
