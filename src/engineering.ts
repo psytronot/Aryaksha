@@ -134,7 +134,7 @@ export function detectHiddenThresholdWindows(
   const marginTolerance = 1e-6;
   const maximumToleranceSeconds = Math.min(0.001, eventToleranceSeconds / 10);
   const adaptiveOptions = {
-    maxSubdivisionDepth: 2,
+    maxSubdivisionDepth: 4,
     curvatureTolerance: 0.02,
     nearThresholdMargin: 0.05,
   };
