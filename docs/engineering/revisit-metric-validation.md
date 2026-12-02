@@ -14,7 +14,7 @@ Reference values:
 - Rise events: 314.
 - Observed consecutive start-to-start gaps: 313.
 - Maximum observed gap: 40,156.31240851851 seconds.
-- Maximum observed gap: approximately 0.46407769 days.
+- Maximum observed gap: approximately 0.46477213 days.
 - No wraparound gap is added from the final event to the first event.
 - First and last windows are treated as finite-window observations, not periodic extensions.
 
