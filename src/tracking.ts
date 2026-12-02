@@ -131,9 +131,15 @@ export function sampleSgp4Detailed(t: Tracking, duration: number, step = 60): Sg
   if (!Number.isFinite(step) || step <= 0) {
     throw new Error('SGP4 sampling step must be a finite positive number.');
   }
+  if (!(t?.epoch instanceof Date) || !Number.isFinite(t.epoch.getTime())) {
+    throw new Error('SGP4 sampling requires a valid TLE epoch.');
+  }
 
   const increment = Math.min(step, duration || step);
   const requestedSamples = Math.floor(duration / increment + 1e-9) + 1;
+  if (!Number.isSafeInteger(requestedSamples) || requestedSamples > 100_000) {
+    throw new Error('SGP4 request exceeds the 100,000-sample budget; increase the sample step or reduce duration.');
+  }
   const points: Sgp4SamplePoint[] = [];
   const failures: Sgp4SampleFailure[] = [];
 
