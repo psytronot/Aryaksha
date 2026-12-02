@@ -5,6 +5,7 @@ import {
   eciToEcef,
   elementsToState,
   ecefToEci,
+  ecefToLla,
   propagate,
   propagateState,
   sampleOrbitAtEpoch,
@@ -144,6 +145,7 @@ describe('inertial/Earth-fixed rotation invariants', () => {
   test('rejects malformed vectors and invalid Earth-rotation epochs', () => {
     expect(() => eciToEcef([1, 2], new Date('2026-01-01T00:00:00.000Z'))).toThrow(/three finite/i);
     expect(() => ecefToEci([1, 2, 3], new Date('invalid'))).toThrow(/epoch/i);
+    expect(() => ecefToLla([1, Number.NaN, 3])).toThrow(/three finite/i);
   });
 
   test('matches the published J2000 GMST anchor for an inertial unit vector', () => {
