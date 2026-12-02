@@ -16,7 +16,7 @@ A hardware baseline is versioned by:
 Each measured or manufacturer-specified parameter is tied to:
 - subsystem, parameter, numeric value and explicit unit
 - operating mode
-- tolerance kind, value and unit
+- tolerance kind, value and unit (absolute tolerances use the evidence unit; relative tolerances use a dimensionless fraction from 0 to 1)
 - environmental/electrical condition map
 - issuer, document number, revision, issue date, page, section and source URI
 
