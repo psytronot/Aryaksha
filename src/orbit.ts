@@ -1,4 +1,4 @@
-import { validateStateVector, type CartesianStateVector } from './stateContract';
+import { validateStateVector, type CartesianStateVector, type StateModel } from './stateContract';
 
 export const MU = 398600.4418;
 export const EARTH_RADIUS = 6378.137;
@@ -101,21 +101,63 @@ export function propagateState(el: Elements, dt: number): State {
   return { ...s, elements };
 }
 
-export function propagateStateAtEpoch(el: Elements, elapsedSeconds: number, epoch: Date): State & { stateVector: CartesianStateVector } {
+const EARTH_J2 = 1.08262668e-3;
+
+/** First-order secular J2 model; short-period terms and higher zonals are omitted. */
+function propagateStateJ2Secular(el: Elements, elapsedSeconds: number): State {
+  validateElements(el);
+  if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < 0) {
+    throw new Error('Elapsed propagation time must be finite and non-negative.');
+  }
+  const inclination = rad(el.i);
+  const cosine = Math.cos(inclination);
+  const n = Math.sqrt(MU / el.a ** 3);
+  const p = el.a * (1 - el.e ** 2);
+  const factor = 1.5 * EARTH_J2 * n * (EARTH_RADIUS / p) ** 2;
+  const nodeRate = -factor * cosine;
+  const perigeeRate = 0.5 * factor * (5 * cosine * cosine - 1);
+  const meanAnomalyRate = n
+    + 0.5 * factor * Math.sqrt(1 - el.e ** 2) * (3 * cosine * cosine - 1);
+  const eccentricAnomaly0 = trueToE(el.nu, el.e);
+  const meanAnomaly0 = eccentricAnomaly0 - el.e * Math.sin(eccentricAnomaly0);
+  const meanAnomaly = ((meanAnomaly0 + meanAnomalyRate * elapsedSeconds) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+  const adjusted: Elements = {
+    ...el,
+    raan: el.raan + deg(nodeRate * elapsedSeconds),
+    argp: el.argp + deg(perigeeRate * elapsedSeconds),
+    nu: deg(EToTrue(solveKepler(meanAnomaly, el.e), el.e)),
+  };
+  const state = elementsToState(adjusted);
+  return { ...state, elements: adjusted };
+}
+
+export function propagateStateAtEpoch(
+  el: Elements,
+  elapsedSeconds: number,
+  epoch: Date,
+  model: StateModel = 'classicalKeplerian',
+): State & { stateVector: CartesianStateVector } {
   if (!(epoch instanceof Date) || !Number.isFinite(epoch.getTime())) {
     throw new Error('Propagation epoch must be a valid Date.');
   }
   if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < 0) {
     throw new Error('Elapsed propagation time must be finite and non-negative.');
   }
-  const state = propagateState(el, elapsedSeconds);
+  if (model !== 'classicalKeplerian' && model !== 'j2SecularKeplerian') {
+    throw new Error('Keplerian orbit propagation supports only classical or first-order secular J2 models.');
+  }
+  const state = model === 'j2SecularKeplerian'
+    ? propagateStateJ2Secular(el, elapsedSeconds)
+    : propagateState(el, elapsedSeconds);
+  const contract = model === 'j2SecularKeplerian'
+    ? { frame: 'KEPLERIAN_J2_SECULAR_APPROX', timeScale: 'UTC' }
+    : { frame: 'KEPLERIAN_ECI_APPROX', timeScale: 'UTC' };
   const stateVector = validateStateVector({
     positionKm: state.r,
     velocityKmS: state.v,
-    frame: 'KEPLERIAN_ECI_APPROX',
-    timeScale: 'UTC',
+    ...contract,
     epoch: new Date(epoch.getTime() + elapsedSeconds * 1000).toISOString(),
-  }, 'classicalKeplerian');
+  }, model);
   return { ...state, stateVector };
 }
 export function orbitalSummary(el: Elements) {
@@ -201,7 +243,7 @@ export function stateToLla(r: number[], date: Date) {
  * and step are seconds. This routine uses the existing GMST/UTC approximation
  * in eciToEcef and is not an ITRF/EOP-grade transformation.
  */
-export function sampleOrbitAtEpoch(el: Elements, duration: number, epoch: Date, step = 30) {
+export function sampleOrbitAtEpoch(el: Elements, duration: number, epoch: Date, step = 30, model: StateModel = 'classicalKeplerian') {
   if (!(epoch instanceof Date) || !Number.isFinite(epoch.getTime())) {
     throw new Error('Ground-track analysis epoch must be a valid Date.');
   }
@@ -221,7 +263,7 @@ export function sampleOrbitAtEpoch(el: Elements, duration: number, epoch: Date, 
   if (duration > 0) sampleTimes.push(duration);
 
   return sampleTimes.map(t => {
-    const state = propagateStateAtEpoch(el, t, epoch);
+    const state = propagateStateAtEpoch(el, t, epoch, model);
     const sampleEpoch = new Date(state.stateVector.epoch);
     return { t, ...state, ...stateToLla(state.r, sampleEpoch) };
   });
