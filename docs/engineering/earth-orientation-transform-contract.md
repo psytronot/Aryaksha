@@ -32,7 +32,7 @@ These values are a reproducible test fixture for interpolation and transform plu
 
 ## Independent Orekit comparison
 
-A pinned Orekit 13.1.9 IERS 2010 TEME-to-ITRF transform was generated for 2004-01-02T00:00:00 UTC using the same pinned finals2000A EOP row and a TEME position of [7000, 1200, -900] km. The corrected implementation's position residual against that Orekit vector is approximately **0.485 m** (acceptance threshold: 1 m). This is one position vector at one epoch; it does not establish a global error bound.
+Three pinned Orekit 13.1.9 IERS 2010 TEME-to-ITRF vectors are tested at MJD 53006, 53024 and 53045 (2004-01-02, 2004-01-20 and 2004-02-10), using distinct position vectors and the corresponding observed finals2000A EOP rows. The maximum position residual across the three cases is approximately **0.567 m** (acceptance threshold: 1 m). This is a small, finite regression set; it does not establish a global error bound or velocity accuracy.
 
 ## Accuracy boundary — do not overstate
 
