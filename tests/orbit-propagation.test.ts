@@ -138,6 +138,15 @@ describe('inertial/Earth-fixed rotation invariants', () => {
     expect(() => ecefToEci([1, 2, 3], new Date('invalid'))).toThrow(/epoch/i);
   });
 
+  test('matches the published J2000 GMST anchor for an inertial unit vector', () => {
+    // Vallado GMST polynomial anchor at 2000-01-01 12:00:00 UTC.
+    const epoch = new Date('2000-01-01T12:00:00.000Z');
+    const [x, y, z] = eciToEcef([1, 0, 0], epoch);
+    const measuredGmstDeg = (Math.atan2(-y, x) * 180 / Math.PI + 360) % 360;
+    expect(measuredGmstDeg).toBeCloseTo(280.46061837, 8);
+    expect(z).toBe(0);
+  });
+
   test('preserves vector norm and round-trips through the same epoch rotation', () => {
     const epoch = new Date('2026-01-01T12:00:00.000Z');
     const inertial: [number, number, number] = [6524.834, 6862.875, 6448.296];
