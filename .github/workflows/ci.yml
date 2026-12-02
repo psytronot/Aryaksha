@@ -94,7 +94,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: mvn -B -f orekit-service/pom.xml test
+      - run: mvn -U -B -f orekit-service/pom.xml test
 
   preview-orekit-smoke:
     name: Deployed Orekit preview acceptance
@@ -321,9 +321,9 @@ jobs:
     name: Live deployed UI smoke tests
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    needs: [browser-e2e, live-integration-smoke]
+    needs: [browser-e2e]
     env:
-      PLAYWRIGHT_BASE_URL: https://aryaksha-web.onrender.com
+      PLAYWRIGHT_BASE_URL: https://aryaksha-quality-web-preview.onrender.com
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
