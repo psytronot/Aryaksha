@@ -90,6 +90,40 @@ describe('TEME to ITRF Earth-orientation correction', () => {
     expect(itrf).not.toEqual(teme);
   });
 
+
+  it('keeps three independent Orekit 13.1.9 ITRF reference vectors within one metre', () => {
+    const cases = [
+      {
+        mjdUtc: 53006, epoch: '2004-01-02T00:00:00.000Z',
+        position: [7000, 1200, -900] as [number, number, number],
+        eop: { xpArcsec: 0.028844, ypArcsec: 0.153868, ut1MinusUtcSeconds: -0.3900767 },
+        reference: [-155.5565131875351, -7100.407904958694, -900.0054190975511],
+      },
+      {
+        mjdUtc: 53024, epoch: '2004-01-20T00:00:00.000Z',
+        position: [4000, -6000, 1200] as [number, number, number],
+        eop: { xpArcsec: -0.016200, ypArcsec: 0.167456, ut1MinusUtcSeconds: -0.3996423 },
+        reference: [-7184.035745012635, -624.2064197299788, 1199.9986499778149],
+      },
+      {
+        mjdUtc: 53045, epoch: '2004-02-10T00:00:00.000Z',
+        position: [6500, 2000, 2000] as [number, number, number],
+        eop: { xpArcsec: -0.064875, ypArcsec: 0.197280, ut1MinusUtcSeconds: -0.4061206 },
+        reference: [-3636.002972915889, -5747.130531762794, 1999.993257945314],
+      },
+    ];
+    for (const reference of cases) {
+      const eop = interpolateEarthOrientation([{
+        mjdUtc: reference.mjdUtc,
+        ...reference.eop,
+        status: 'OBSERVED',
+      }], reference.mjdUtc);
+      const actual = temeToItrfPosition(reference.position, new Date(reference.epoch), eop);
+      const residualKm = Math.hypot(...actual.map((value, index) => value - reference.reference[index]));
+      expect(residualKm).toBeLessThan(0.001);
+    }
+  });
+
   it('rejects invalid epochs and malformed position vectors', () => {
     const eop = interpolateEarthOrientation(records, 61376);
     expect(() => temeToItrfPosition([1, 2] as unknown as [number, number, number], new Date('2026-12-02T00:00:00.000Z'), eop)).toThrow(/three finite/i);
