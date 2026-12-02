@@ -72,3 +72,11 @@ The source register distinguishes exact defining constants from conventional or 
 - `stagingMassClosure` now requires `residualPropellantKg` to be explicitly supplied, including an explicit zero when no residual is assumed; the implicit `?? 0` fallback was removed.
 - Regression tests were added in `tests/engineering-input-validation.test.ts` and `tests/staging-mass-closure.test.ts`. The implementation is committed; current CI run 46844186034 is pending at the time of this note.
 - This closes those three direct-call/default paths only. Other exported model functions and every source-level fallback still require the same audit and regression treatment.
+
+## Additional direct model-boundary corrections — 2026-12-02
+
+- Keplerian state conversion now validates all six elements, positive semi-major axis, elliptic eccentricity [0,1), and inclination [0,180] degrees. Direct propagation rejects non-finite elapsed time. This protects `elementsToState`, `propagate`, `propagateState` and `orbitalSummary` through their shared calculation boundary.
+- ECEF-to-geodetic conversion now validates the three-component finite input vector.
+- Ground-track segmentation validates every point's finite latitude/longitude/altitude/epoch and geographic coordinate bounds before antimeridian interpolation.
+- SGP4 orbital summary rejects invalid eccentricity and inclination and no longer clamps a negative angular-momentum radicand into a plausible zero.
+- Regression tests were added in `tests/orbit-propagation.test.ts` and `tests/tracking-diagnostics.test.ts`. CI for these latest commits is pending.
