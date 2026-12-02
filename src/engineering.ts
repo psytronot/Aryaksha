@@ -9,7 +9,12 @@ export type Spacecraft={busWidthM:number;busHeightM:number;busDepthM:number;dryM
 export type OrbitDesign=Elements&{altitudeKm:number};
 export const G0=9.80665, SOLAR_CONSTANT=1361, SIGMA=5.670374419e-8, LIGHT_SPEED=299792458, BOLTZMANN_DBM_HZ=-174;
 
-export function orbitFromAltitude(altitudeKm:number,inclinationDeg:number,e=0.001):OrbitDesign{return{altitudeKm,a:EARTH_RADIUS+altitudeKm,e,i:inclinationDeg,raan:0,argp:0,nu:0};}
+export function orbitFromAltitude(altitudeKm:number,inclinationDeg:number,e=0.001):OrbitDesign{
+  if(!Number.isFinite(altitudeKm)||altitudeKm<=0)throw new Error('Orbit altitude must be finite and positive.');
+  if(!Number.isFinite(inclinationDeg)||inclinationDeg<0||inclinationDeg>180)throw new Error('Orbit inclination must be finite and between 0 and 180 degrees.');
+  if(!Number.isFinite(e)||e<0||e>=1)throw new Error('Orbit eccentricity must be finite and in the range [0, 1).');
+  return{altitudeKm,a:EARTH_RADIUS+altitudeKm,e,i:inclinationDeg,raan:0,argp:0,nu:0};
+}
 
 /**
  * Nadir pinhole geometric ground-sample distance. Inputs are altitude km,
