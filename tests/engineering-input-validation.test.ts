@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orbitFromAltitude, validateEngineeringInputs, type Mission, type Payload, type Spacecraft } from '../src/engineering';
+import { orbitFromAltitude, validateEngineeringInputs, propulsionAnalysis, maneuverDeltaV, type Mission, type Payload, type Spacecraft } from '../src/engineering';
 
 const mission: Mission = {
   name: 'Validation fixture', type: 'Technology Demonstration', target: 'Label',
@@ -31,6 +31,21 @@ describe('engineering input validation and diagnostics', () => {
     expect(() => orbitFromAltitude(550, 97.6, 1)).toThrow(/eccentricity/i);
     expect(() => orbitFromAltitude(550, 97.6, -0.1)).toThrow(/eccentricity/i);
   });
+  it('reports invalid direct propulsion calls instead of clamping negative propellant', () => {
+    const result = propulsionAnalysis({ ...spacecraft, propellantKg: -1 }, payload.massKg);
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/propellant/i);
+    expect(Number.isNaN(result.deltaVms)).toBe(true);
+  });
+
+  it('reports invalid maneuver geometry instead of calculating with invalid orbit inputs', () => {
+    const orbit = orbitFromAltitude(550, 97.6);
+    const invalidAltitude = maneuverDeltaV(orbit, -10, 97.6);
+    const invalidInclination = maneuverDeltaV(orbit, 600, 181);
+    expect(invalidAltitude.valid).toBe(false);
+    expect(invalidInclination.valid).toBe(false);
+  });
+
   it('accepts valid inputs and preserves physically meaningful zero duty cycles and equatorial coordinates', () => {
     const result = validateEngineeringInputs(
       mission,
