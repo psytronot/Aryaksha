@@ -19,7 +19,17 @@ export type State = { r: number[]; v: number[]; elements: Elements };
 const mat = (m: number[][], v: number[]) =>
   m.map(row => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
 
+function validateElements(el: Elements): void {
+  if (!el || ![el.a, el.e, el.i, el.raan, el.argp, el.nu].every(Number.isFinite)) {
+    throw new Error('Keplerian elements must all be finite numbers.');
+  }
+  if (el.a <= 0) throw new Error('Semi-major axis must be positive.');
+  if (el.e < 0 || el.e >= 1) throw new Error('Eccentricity must be in [0, 1) for the elliptic propagator.');
+  if (el.i < 0 || el.i > 180) throw new Error('Inclination must be in [0, 180] degrees.');
+}
+
 export function elementsToState(el: Elements) {
+  validateElements(el);
   const i = rad(el.i),
     O = rad(el.raan),
     w = rad(el.argp),
@@ -75,6 +85,8 @@ function EToTrue(E: number, e: number) {
   );
 }
 export function propagate(el: Elements, dt: number): Elements {
+  validateElements(el);
+  if (!Number.isFinite(dt)) throw new Error('Elapsed time must be finite seconds.');
   const n = Math.sqrt(MU / el.a ** 3),
     E0 = trueToE(el.nu, el.e),
     M0 = E0 - el.e * Math.sin(E0);
@@ -161,7 +173,9 @@ export function ecefToEci(r: number[], date: Date) {
   const s = Math.sin(theta);
   return [c * r[0] - s * r[1], s * r[0] + c * r[1], r[2]];
 }
-export function ecefToLla([x, y, z]: number[]) {
+export function ecefToLla(vector: number[]) {
+  validateCartesianVector(vector);
+  const [x, y, z] = vector;
   const lon = Math.atan2(y, x), p = Math.hypot(x, y);
   if (p < 1e-9) {
     return { lat: z >= 0 ? 90 : -90, lon: 0, alt: Math.abs(z) - EARTH_RADIUS * Math.sqrt(1 - EARTH_E2) };
