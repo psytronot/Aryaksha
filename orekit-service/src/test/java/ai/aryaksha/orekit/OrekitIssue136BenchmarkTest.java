@@ -124,14 +124,14 @@ class OrekitIssue136BenchmarkTest {
     }
 
     @Test
-    void emitsIndependentMidInclinationLoeRevisitReference() {
+    void emitsIndependentEquatorialLoeRevisitReference() {
         AbsoluteDate initialDate = new AbsoluteDate(
             2004, 1, 2, 0, 0, 0.0, TimeScalesFactory.getUTC());
         Frame inertialFrame = FramesFactory.getEME2000();
         Orbit initialOrbit = new KeplerianOrbit(
             6928.137005,
             0.001,
-            FastMath.toRadians(51.6),
+            FastMath.toRadians(0.0),
             FastMath.toRadians(0.0),
             FastMath.toRadians(0.0),
             FastMath.toRadians(0.0),
