@@ -217,8 +217,27 @@ describe('40-day Orekit issue136 cross-engine access benchmark', () => {
       { durationSeconds: 40 * 86400, sampleCadenceSeconds: 60, eventTimeToleranceSeconds: 10, propagationModel: 'J2_SECULAR' },
     );
     expect(result.valid).toBe(true);
+    if (!result.valid) throw new Error(result.error);
     expect(result.accessCount).toBe(304);
     expect(314 - result.accessCount).toBe(10);
+
+    const reference = JSON.parse(readFileSync(
+      new URL('./fixtures/orekit-issue136-rise-times.json', import.meta.url),
+      'utf8',
+    )) as { riseTimesSeconds: number[] };
+    const localRiseTimes = result.accessWindows.map(window => window.startSeconds);
+    const nearestOffsets = reference.riseTimesSeconds.map(referenceTime =>
+      Math.min(...localRiseTimes.map(localTime => Math.abs(localTime - referenceTime))),
+    ).sort((a, b) => a - b);
+    const medianOffset = nearestOffsets[Math.floor(nearestOffsets.length / 2)];
+    console.log('OREKIT_ISSUE136_LOCAL_EVENT_MATCH_DIAGNOSTICS=' + JSON.stringify({
+      referenceRiseCount: reference.riseTimesSeconds.length,
+      localRiseCount: localRiseTimes.length,
+      matchedWithin60Seconds: nearestOffsets.filter(offset => offset <= 60).length,
+      unmatchedBeyond60Seconds: nearestOffsets.filter(offset => offset > 60).length,
+      medianNearestRiseOffsetSeconds: medianOffset,
+      maximumNearestRiseOffsetSeconds: nearestOffsets[nearestOffsets.length - 1],
+    }));
   });
 });
 
