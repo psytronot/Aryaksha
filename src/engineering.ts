@@ -93,6 +93,91 @@ export function refineThresholdCrossing(
   return { timeSeconds: (lower + upper) / 2, iterations: 80, converged: upper - lower <= toleranceSeconds };
 }
 
+/**
+ * Locate sub-cadence threshold windows hidden between sampled epochs.
+ *
+ * A three-sample local maximum is refined with golden-section maximisation.
+ * This catches short positive windows and tangent/grazing contacts when the
+ * underlying margin is locally unimodal across the bracket. It is not a
+ * mathematical guarantee for multiple extrema inside one coarse interval.
+ */
+export function detectHiddenThresholdWindows(
+  samples: readonly { timeSeconds: number; margin: number }[],
+  evaluate: (timeSeconds: number) => number,
+  eventToleranceSeconds = 0.1,
+): AccessWindow[] {
+  if (!Number.isFinite(eventToleranceSeconds) || eventToleranceSeconds <= 0) {
+    throw new Error('Hidden-event detection requires a positive finite event tolerance.');
+  }
+  const hidden: AccessWindow[] = [];
+  const marginTolerance = 1e-6;
+  const maximumToleranceSeconds = Math.min(0.001, eventToleranceSeconds / 10);
+  for (let index = 1; index < samples.length - 1; index += 1) {
+    const left = samples[index - 1];
+    const centre = samples[index];
+    const right = samples[index + 1];
+    if (![left.timeSeconds, left.margin, centre.timeSeconds, centre.margin,
+      right.timeSeconds, right.margin].every(Number.isFinite)
+      || left.timeSeconds >= centre.timeSeconds || centre.timeSeconds >= right.timeSeconds) {
+      throw new Error('Hidden-event samples must contain ordered finite times and margins.');
+    }
+    if (left.margin >= 0 || centre.margin >= 0 || right.margin >= 0
+      || centre.margin < left.margin || centre.margin < right.margin
+      || (centre.margin === left.margin && centre.margin === right.margin)) continue;
+
+    let lower = left.timeSeconds;
+    let upper = right.timeSeconds;
+    const ratio = (Math.sqrt(5) - 1) / 2;
+    let x1 = upper - ratio * (upper - lower);
+    let x2 = lower + ratio * (upper - lower);
+    let f1 = evaluate(x1), f2 = evaluate(x2);
+    if (!Number.isFinite(f1) || !Number.isFinite(f2)) {
+      throw new Error('Hidden-event maximum evaluator must return finite margins.');
+    }
+    for (let iteration = 0; iteration < 100 && upper - lower > maximumToleranceSeconds; iteration += 1) {
+      if (f1 < f2) {
+        lower = x1;
+        x1 = x2;
+        f1 = f2;
+        x2 = lower + ratio * (upper - lower);
+        f2 = evaluate(x2);
+      } else {
+        upper = x2;
+        x2 = x1;
+        f2 = f1;
+        x1 = upper - ratio * (upper - lower);
+        f1 = evaluate(x1);
+      }
+      if (!Number.isFinite(f1) || !Number.isFinite(f2)) {
+        throw new Error('Hidden-event maximum evaluator must return finite margins.');
+      }
+    }
+    const peakTime = f1 >= f2 ? x1 : x2;
+    const peakMargin = Math.max(f1, f2);
+    if (peakMargin < -marginTolerance) continue;
+
+    const peak = Math.max(0, peakMargin);
+    const rise = refineThresholdCrossing(
+      timeSeconds => evaluate(timeSeconds) + (peakMargin < 0 ? -peakMargin : 0),
+      left.timeSeconds, peakTime, eventToleranceSeconds,
+    );
+    const set = refineThresholdCrossing(
+      timeSeconds => evaluate(timeSeconds) + (peakMargin < 0 ? -peakMargin : 0),
+      peakTime, right.timeSeconds, eventToleranceSeconds,
+    );
+    if (!rise.converged || !set.converged) {
+      throw new Error('Hidden-event boundary refinement did not converge.');
+    }
+    hidden.push({
+      startSeconds: rise.timeSeconds,
+      endSeconds: Math.max(rise.timeSeconds, set.timeSeconds),
+      startCensored: false,
+      endCensored: false,
+    });
+  }
+  return hidden.sort((a, b) => a.startSeconds - b.startSeconds);
+}
+
 export function summarizeRevisit(windows: AccessWindow[], analysisWindowSeconds: number) {
   if (!Number.isFinite(analysisWindowSeconds) || analysisWindowSeconds <= 0) {
     throw new Error('Revisit analysis window must be finite and positive.');
@@ -176,6 +261,13 @@ export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesig
   if(active){
     accessWindows.push({startSeconds:activeStart,endSeconds:duration,startCensored:activeStartCensored,endCensored:true});
   }
+  const hiddenAccessWindows = detectHiddenThresholdWindows(
+    margins.map(sample => ({ timeSeconds: sample.timeSeconds, margin: sample.margin })),
+    accessMarginAt,
+    eventToleranceSeconds,
+  );
+  accessWindows.push(...hiddenAccessWindows);
+  accessWindows.sort((a, b) => a.startSeconds - b.startSeconds);
   const accessSeconds=accessWindows.reduce((sum,window)=>sum+Math.max(0,window.endSeconds-window.startSeconds),0);
   const revisit=summarizeRevisit(accessWindows,duration);
   const accessCount=accessWindows.length;
@@ -803,6 +895,17 @@ export function regionalMissionCoverage(
     });
   }
 
+  const hiddenRegionalWindows = detectHiddenThresholdWindows(
+    timeline.map(sample => ({
+      timeSeconds: sample.timeSeconds,
+      margin: sample.coveragePercent - minimumCoveragePercent,
+    })),
+    coverageMarginAt,
+    0.1,
+  );
+  accessWindows.push(...hiddenRegionalWindows);
+  accessWindows.sort((a, b) => a.startSeconds - b.startSeconds);
+
   const best = timeline.reduce((winner, sample) =>
     sample.coveragePercent > winner.coveragePercent ? sample : winner, timeline[0]);
   return {
@@ -812,7 +915,7 @@ export function regionalMissionCoverage(
     maximumCoveragePercent: best.coveragePercent,
     bestCoverageTimeSeconds: best.timeSeconds,
     accessWindows,
-    accessWindowBoundaryMethod: 'Bisection refinement of propagated regional coverage threshold crossings to 0.1-second interval tolerance; event completeness remains limited by the sampling cadence.',
+    accessWindowBoundaryMethod: 'Bisection refinement of sampled crossings plus golden-section local-maximum probes for hidden sub-cadence windows; completeness remains limited to locally unimodal events within each sampled neighbourhood.',
     accessWindowEventToleranceSeconds: 0.1,
     timeline,
     gridSpacingDeg: grid.spacingDeg,
