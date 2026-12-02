@@ -304,7 +304,7 @@ export type LaunchVehicleStage = {
   name: string;
   dryMassKg: number;
   propellantMassKg: number;
-  residualPropellantKg?: number;
+  residualPropellantKg: number;
   ispS: number;
 };
 
@@ -327,7 +327,8 @@ export function stagingMassClosure(stages: LaunchVehicleStage[], payloadMassKg: 
   }
 
   for (const [index, stage] of stages.entries()) {
-    const residual = stage.residualPropellantKg ?? 0;
+    if (stage.residualPropellantKg == null) throw new Error(`Stage ${index + 1} residual propellant must be explicitly supplied.`);
+    const residual = stage.residualPropellantKg;
     if (!stage.name?.trim()) throw new Error(`Stage ${index + 1} must have a name.`);
     if (![stage.dryMassKg, stage.propellantMassKg, residual].every(Number.isFinite)
       || stage.dryMassKg <= 0 || stage.propellantMassKg <= 0 || residual < 0) {
@@ -348,7 +349,7 @@ export function stagingMassClosure(stages: LaunchVehicleStage[], payloadMassKg: 
   const results: StageMassClosure[] = [];
 
   for (const stage of stages) {
-    const residual = stage.residualPropellantKg ?? 0;
+    const residual = stage.residualPropellantKg;
     const usablePropellantKg = stage.propellantMassKg - residual;
     const ignitionMassKg = currentMassKg;
     const burnoutMassKg = ignitionMassKg - usablePropellantKg;
@@ -453,12 +454,40 @@ export function aggregateMassProperties(components: MassPropertyComponent[]) {
 }
 
 export function propulsionAnalysis(spacecraft:Spacecraft,payloadMassKg:number){
-  const prop=Math.max(0,spacecraft.propellantKg),m0=spacecraft.dryMassKg+payloadMassKg+prop,mf=spacecraft.dryMassKg+payloadMassKg,deltaV=m0>mf&&spacecraft.ispS>0?spacecraft.ispS*G0*Math.log(m0/mf):0,massFlow=spacecraft.thrustN>0&&spacecraft.ispS>0?spacecraft.thrustN/(spacecraft.ispS*G0):0,burnTime=massFlow>0?prop/massFlow:0,initialAcceleration=m0>0?spacecraft.thrustN/m0:0;
-  return{wetMassKg:m0,dryPlusPayloadKg:mf,deltaVms:deltaV,massFlowKgs:massFlow,burnTimeS:burnTime,initialAccelerationMs2:initialAcceleration};
+  const invalidReason =
+    ![spacecraft.dryMassKg,spacecraft.propellantKg,spacecraft.ispS,spacecraft.thrustN,payloadMassKg].every(Number.isFinite)
+      ? 'Propulsion dry mass, propellant, specific impulse, thrust and payload mass must be finite.'
+      : spacecraft.dryMassKg<=0||payloadMassKg<=0
+        ? 'Propulsion dry mass and payload mass must be positive.'
+        : spacecraft.propellantKg<0
+          ? 'Propellant mass cannot be negative.'
+          : spacecraft.ispS<=0
+            ? 'Specific impulse must be positive.'
+            : spacecraft.thrustN<0
+              ? 'Thrust cannot be negative.'
+              : null;
+  if(invalidReason){
+    return {valid:false as const,error:invalidReason,wetMassKg:NaN,dryPlusPayloadKg:NaN,deltaVms:NaN,massFlowKgs:NaN,burnTimeS:NaN,initialAccelerationMs2:NaN};
+  }
+  const prop=spacecraft.propellantKg,m0=spacecraft.dryMassKg+payloadMassKg+prop,mf=spacecraft.dryMassKg+payloadMassKg;
+  const deltaV=prop>0?spacecraft.ispS*G0*Math.log(m0/mf):0;
+  const massFlow=spacecraft.thrustN>0?spacecraft.thrustN/(spacecraft.ispS*G0):0;
+  const burnTime=massFlow>0?prop/massFlow:0;
+  const initialAcceleration=spacecraft.thrustN/m0;
+  return{valid:true as const,wetMassKg:m0,dryPlusPayloadKg:mf,deltaVms:deltaV,massFlowKgs:massFlow,burnTimeS:burnTime,initialAccelerationMs2:initialAcceleration};
 }
 export function maneuverDeltaV(before:OrbitDesign,afterAltitudeKm:number,afterInclinationDeg:number){
+  const invalidReason =
+    ![before.altitudeKm,before.i,afterAltitudeKm,afterInclinationDeg].every(Number.isFinite)
+      ? 'Maneuver orbit altitude and inclination inputs must be finite.'
+      : before.altitudeKm<=0||afterAltitudeKm<=0
+        ? 'Maneuver orbit altitudes must be positive.'
+        : before.i<0||before.i>180||afterInclinationDeg<0||afterInclinationDeg>180
+          ? 'Maneuver inclinations must be in [0, 180] degrees.'
+          : null;
+  if(invalidReason)return{valid:false as const,error:invalidReason,radialDvMs:NaN,planeChangeDvMs:NaN,totalDvMs:NaN};
   const r=EARTH_RADIUS+before.altitudeKm,r2=EARTH_RADIUS+afterAltitudeKm,v1=Math.sqrt(MU/r),v2=Math.sqrt(MU/r2),transferA=(r+r2)/2,transferAtR=Math.sqrt(MU*(2/r-1/transferA)),transferAtR2=Math.sqrt(MU*(2/r2-1/transferA)),radialDv=Math.abs(transferAtR-v1)+Math.abs(v2-transferAtR2),planeDv=2*Math.sin(Math.abs(afterInclinationDeg-before.i)*Math.PI/360)*v2;
-  return{radialDvMs:radialDv*1000,planeChangeDvMs:planeDv*1000,totalDvMs:(radialDv+planeDv)*1000};
+  return{valid:true as const,radialDvMs:radialDv*1000,planeChangeDvMs:planeDv*1000,totalDvMs:(radialDv+planeDv)*1000};
 }
 export function adcsAnalysis(spacecraft:Spacecraft,payload:Payload,orbit:OrbitDesign){
   const requiredValues=[spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ,spacecraft.pointingAccuracyDeg,spacecraft.settlingTimeS,orbit.altitudeKm,payload.resolutionM];
@@ -767,12 +796,12 @@ export function validateEngineeringInputs(mission:Mission,payload:Payload,spacec
 export function systemVerification(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign,analysisEpoch:Date){
   const geometry=missionGeometry(mission,payload,orbit,analysisEpoch),propulsion=propulsionAnalysis(spacecraft,payload.massKg),power=powerAnalysis(mission,payload,spacecraft,orbit),thermal=thermalAnalysis(payload,spacecraft),comms=communicationsAnalysis(mission,payload,spacecraft,orbit,analysisEpoch),adcs=adcsAnalysis(spacecraft,payload,orbit),massKg=propulsion.wetMassKg;
   const inputValidation=validateEngineeringInputs(mission,payload,spacecraft,orbit);
-  const validInputs=inputValidation.valid&&geometry.valid&&power.valid&&thermal.valid&&comms.valid&&adcs.valid;
+  const validInputs=inputValidation.valid&&geometry.valid&&propulsion.valid&&power.valid&&thermal.valid&&comms.valid&&adcs.valid;
   const gsdM=(()=>{try{return nadirGroundSampleDistanceM(orbit.altitudeKm,payload.focalLengthMm,payload.detectorPitchUm);}catch{return NaN;}})(),gsdPass=Number.isFinite(gsdM)&&gsdM<=payload.resolutionM;
-  const maneuver=maneuverDeltaV(orbit,Math.max(120,orbit.altitudeKm+100),orbit.i),maneuverFeasible=propulsion.deltaVms>=maneuver.totalDvMs;
+  const maneuver=maneuverDeltaV(orbit,Math.max(120,orbit.altitudeKm+100),orbit.i),maneuverFeasible=propulsion.valid&&maneuver.valid&&propulsion.deltaVms>=maneuver.totalDvMs;
   const checks=[
     {id:'SYS-INPUT',name:'Engineering inputs valid',value:inputValidation.valid?1:0,limit:1,unit:'bool',pass:inputValidation.valid},
-    {id:'SYS-MASS',name:'Spacecraft mass limit',value:massKg,limit:mission.maxMassKg,unit:'kg',pass:massKg<=mission.maxMassKg},
+    {id:'SYS-MASS',name:'Spacecraft mass limit',value:massKg,limit:mission.maxMassKg,unit:'kg',pass:propulsion.valid&&massKg<=mission.maxMassKg},
     {id:'MIS-REV',name:'Target revisit',value:geometry.revisitDays,limit:mission.revisitDays,unit:'days',pass:geometry.passesWithinRequirement&&geometry.valid},
     {id:'PAY-GSD',name:'Payload GSD',value:gsdM,limit:payload.resolutionM,unit:'m',pass:gsdPass},
     {id:'ADCS-POINT',name:'Pointing ground error',value:adcs.pointingGroundErrorM??Infinity,limit:adcs.allowedGroundErrorM??0,unit:'m',pass:adcs.valid&&adcs.pointingPass},
@@ -780,7 +809,7 @@ export function systemVerification(mission:Mission,payload:Payload,spacecraft:Sp
     {id:'THM-HOT',name:'Thermal hot-case margin',value:thermal.hotMarginC??-Infinity,limit:0,unit:'°C',pass:thermal.valid&&thermal.pass},
     {id:'THM-COLD',name:'Thermal cold-case margin',value:thermal.coldMarginC??-Infinity,limit:0,unit:'°C',pass:thermal.valid&&thermal.pass},
     {id:'COMMS-LINK',name:'Communications/data capacity',value:comms.dataMarginGbPerDay??-Infinity,limit:0,unit:'GB/day',pass:comms.valid&&comms.pass},
-    {id:'PROP-DV',name:'Available propulsion ΔV',value:propulsion.deltaVms,limit:maneuver.totalDvMs,unit:'m/s',pass:maneuverFeasible}
+    {id:'PROP-DV',name:'Available propulsion ΔV',value:propulsion.deltaVms,limit:maneuver.totalDvMs,unit:'m/s',pass:maneuverFeasible&&maneuver.valid}
   ];
   return{modelVersion:ENGINEERING_MODEL_VERSION,validInputs,inputValidation,geometry,propulsion,power,thermal,comms,adcs,massKg,maneuver,performance:{gsdM,requirementM:payload.resolutionM,pass:gsdPass},checks,passCount:checks.filter(x=>x.pass).length,failCount:checks.filter(x=>!x.pass).length};
 }
