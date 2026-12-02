@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stagingMassClosure } from '../src/engineering';
+import { stagingMassClosure, type LaunchVehicleStage } from '../src/engineering';
 
 describe('multi-stage launch vehicle mass closure', () => {
   it('closes stage-by-stage mass and computes ideal stage delta-v including residuals', () => {
@@ -21,6 +21,16 @@ describe('multi-stage launch vehicle mass closure', () => {
     expect(result.stages[1].postSeparationMassKg).toBe(100);
     expect(result.massClosureErrorKg).toBeCloseTo(0, 10);
     expect(result.totalIdealDeltaVms).toBeGreaterThan(0);
+  });
+
+  it('requires residual propellant to be explicit instead of silently assuming zero', () => {
+    const missingResidual = [{
+      name: 'Stage with unspecified residual',
+      dryMassKg: 100,
+      propellantMassKg: 900,
+      ispS: 300,
+    }] as unknown as LaunchVehicleStage[];
+    expect(() => stagingMassClosure(missingResidual, 100)).toThrow(/residual propellant must be explicitly supplied/i);
   });
 
   it('rejects impossible stage data rather than clamping it', () => {
