@@ -10,7 +10,7 @@
 - total perimeter including hole boundaries;
 - ellipsoid and algorithm provenance.
 
-The regression suite compares area and perimeter for an equatorial square, antimeridian rectangle, north-polar cap and concave mid-latitude polygon against independent GeographicLib Python 2.1 reference vectors.
+The regression suite compares area and perimeter for an equatorial square, antimeridian rectangle, north-polar cap and concave mid-latitude polygon against independent GeographicLib Python 2.1 reference vectors. It also includes an offset-boundary grid-resolution case: the 1° grid has more than 5% absolute area residual, while the 0.1° grid falls below 2% against the same exact WGS84 geodesic area. This demonstrates convergence for that fixture only, not a global error bound.
 
 ## Area-weighted grid
 
@@ -30,8 +30,8 @@ The reported grid spacing and area residual must be retained when comparing cove
 
 ## Acceptance follow-up
 
-- Run the pinned independent GeographicLib vectors in CI.
-- Quantify convergence of area and coverage as grid spacing is refined.
+- Run the pinned independent GeographicLib vectors in CI (the current 199-test web suite includes these cases).
+- Extend grid-convergence measurements to antimeridian, polar, concave and holed polygons, and quantify coverage-percent convergence as well as polygon-area convergence.
 - Add independent topology fixtures for holes, antimeridian and polar regions.
 - Keep the exact geodesic area distinct from the sampled coverage estimate in API/UI provenance.
 
