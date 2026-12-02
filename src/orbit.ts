@@ -211,6 +211,10 @@ export function sampleOrbitAtEpoch(el: Elements, duration: number, epoch: Date, 
   if (!Number.isFinite(step) || step <= 0) {
     throw new Error('Ground-track sample step must be finite and positive.');
   }
+  const requestedSamples = Math.ceil(duration / step) + (duration % step === 0 ? 0 : 1);
+  if (!Number.isSafeInteger(requestedSamples) || requestedSamples > 100_000) {
+    throw new Error('Ground-track request exceeds the 100,000-sample budget; increase the sample step or reduce duration.');
+  }
 
   const sampleTimes: number[] = [0];
   for (let t = step; t < duration; t += step) sampleTimes.push(t);
