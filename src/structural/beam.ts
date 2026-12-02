@@ -112,6 +112,11 @@ export function analyzeRectangularCantilever(
   const tipDeflectionM =
     (tipLoadN * lengthM ** 3) / (3 * material.elasticModulusPa * secondMomentOfAreaM4);
   const massKg = material.densityKgM3 * widthM * heightM * lengthM;
+  const derived = [secondMomentOfAreaM4,maximumBendingMomentNm,maximumBendingStressPa,
+    maximumBendingStressPa / material.allowableBendingStressPa,tipDeflectionM,massKg];
+  if (!derived.every(Number.isFinite) || derived.some(value => value < 0)) {
+    throw new Error('Cantilever analysis overflowed or produced non-finite physical results.');
+  }
 
   return {
     loadCaseId: input.id,
@@ -145,8 +150,8 @@ export function optimizeRectangularCantilever(
   const tolerance = bounds.heightToleranceM ?? 1e-7;
   const maximumIterations = bounds.maximumIterations ?? 100;
   requirePositiveFinite(tolerance, 'heightToleranceM');
-  if (!Number.isInteger(maximumIterations) || maximumIterations < 1) {
-    throw new Error('maximumIterations must be a positive integer.');
+  if (!Number.isInteger(maximumIterations) || maximumIterations < 1 || maximumIterations > 10_000) {
+    throw new Error('maximumIterations must be an integer from 1 to 10,000.');
   }
 
   const feasible = (analysis: RectangularCantileverAnalysis) =>
