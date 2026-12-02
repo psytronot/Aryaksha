@@ -67,3 +67,10 @@ All changes remain on the isolated development branch and draft PR #137. No merg
 - Added a north-polar area-grid refinement regression comparing 1° and 0.25° spacing against the polygon's exact WGS84 geodesic area.
 - Acceptance is fixture-specific: both residuals below 0.2%, with the refined grid improving on the coarse grid.
 - Combined with the coverage-percentage refinement fixture and hole-topology tests, this expands Task 33 evidence. Task 33 remains **PARTIAL** pending broader independent topology truth data and a continuous-area coverage benchmark.
+
+
+## Task 34 event-guardrail follow-up — 2026-12-02
+
+- Added `tests/access-event-completeness.test.ts` for invalid event sample epochs/margins, duplicate or descending epochs, non-finite evaluator outputs, invalid event tolerances and exact threshold bracket endpoints.
+- These checks strengthen the event detector's input contract; they do not establish global event completeness or independent pass-time accuracy.
+- Task 34 remains **PARTIAL** pending stronger completeness bounds and independent grazing/pass-event truth cases.
