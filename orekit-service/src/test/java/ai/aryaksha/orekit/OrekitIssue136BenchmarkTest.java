@@ -66,7 +66,7 @@ class OrekitIssue136BenchmarkTest {
 
         ElevationDetector detector = new ElevationDetector(120.0, 10.0, topocentric)
             .withConstantElevation(FastMath.toRadians(5.0))
-            .withHandler(new ContinueOnEvent<>());
+            .withHandler(new ContinueOnEvent());
 
         EventsLogger logger = new EventsLogger();
         propagator.addEventDetector(logger.monitorDetector(detector));
