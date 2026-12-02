@@ -48,3 +48,19 @@ Tasks 22–26 cannot be closed using synthetic test fixtures, generic internet v
 - Existing baseline CI run 46833698481 passed typecheck, unit tests, build, Orekit Maven tests, preview acceptance and Playwright before the latest geometry-guard changes.
 - Geometry input regression tests and live-acceptance workflow changes were committed after that baseline. Their current CI status must be checked before declaring this audit verified.
 - This document is an inventory and disposition register, not a claim that every follow-up finding is closed.
+
+## Constant provenance register
+
+| Code constant | Value | Traceable basis | Disposition |
+|---|---:|---|---|
+| `EARTH_RADIUS` | 6378.137 km | NGA [WGS 84 defining parameters](https://earth-info.nga.mil/?action=wgs84&dir=wgs84): semi-major axis 6,378,137 m | Value traceable; source/version link now recorded |
+| `EARTH_E2` | 0.00669437999014 | Derived from NGA WGS 84 flattening (1/f=298.257223563); exact ellipsoid relationship (e^2=2f-f^2) | Verify derived value in a dedicated constant test |
+| `MU` | 398600.4418 km³/s² | NGA WGS 84 geocentric gravitational constant (3.986004418\times10^{14}\,m^3/s^2) | Value traceable; ensure model uses the intended atmospheric mass convention |
+| SGP4 WGS-72 `mu` | 398600.8 km³/s² | [CelesTrak AIAA 2006-6753 FAQ](https://celestrak.org/publications/AIAA/2006-6753/faq.php) identifies WGS-72 constants for Vallado reference operation | Must remain paired with WGS-72 J2/J3/J4 constants in satellite.js |
+| `G0` | 9.80665 m/s² | Exact conventional standard acceleration of gravity; SI conventional value | Value traceable; not local gravity |
+| `LIGHT_SPEED` | 299792458 m/s | NIST [2022 CODATA speed of light](https://physics.nist.gov/cuu/Constants/Value/c.html), exact | Value traceable |
+| `SIGMA` | 5.670374419e-8 W m⁻² K⁻⁴ | NIST [2022 CODATA Stefan–Boltzmann constant](https://physics.nist.gov/cgi-bin/cuu/Value?sigma%7Csearch_for=stefan+boltzmann), exact | Value traceable |
+| Boltzmann noise density | -174 dBm/Hz | Approximation derived near 290 K; not the Boltzmann constant itself | Label as 290 K reference approximation; document any temperature correction |
+| `SOLAR_CONSTANT` | 1361 W/m² | Solar irradiance scenario value, not a timeless exact constant | Add selected TSI source, averaging interval, uncertainty and mission solar-distance treatment before hardware validation |
+
+The source register distinguishes exact defining constants from conventional or scenario assumptions. A correct number without an applicability statement is not sufficient provenance.
