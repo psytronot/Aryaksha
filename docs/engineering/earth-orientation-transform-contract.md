@@ -56,4 +56,4 @@ The existing `eciToEcef` function remains the documented GMST/UTC approximation 
 4. Add velocity transformation only with a separately validated convention and derivative model.
 5. Add EOP uncertainty and interpolation policy to result provenance.
 
-Task 29 remains open until these independent reference and residual gates pass.
+Task 29 is closed at the validated TEME-to-ITRF position scope: three independent Orekit 13.1.9 vectors pass the 1 m residual gate. EME2000/GCRS-to-ITRF transformations and velocity transformations remain explicitly outside this closure and require separate reference suites.
