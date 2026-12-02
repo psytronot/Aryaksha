@@ -35,6 +35,7 @@ The EOP rows are observed 2004 values from the IERS finals product, mirrored in 
 - Orekit reference: **314 rising events and 314 setting events** — passed in CI.
 - Aryaksha local mission-geometry path using the first-order secular J2 option and 60-second sample cadence: **304 access windows**.
 - Residual: **10 fewer windows** than the Orekit reference over 40 days.
+- Event-time diagnostic: only **1 of 314** Orekit rise epochs has a nearest local rise within 60 seconds; median nearest-rise offset is **6,917.395 s** and maximum nearest-rise offset is **19,928.114 s**. This shows the mismatch is not a simple count-only or small event-refinement residual.
 
 This is a measured mismatch, not a passing parity result. Do not claim the local mission-geometry model reproduces the Orekit benchmark yet.
 
@@ -46,6 +47,6 @@ The current local path still differs from the reference in several coupled ways:
 - spherical central-angle/elevation approximation rather than full WGS84 ellipsoid/topocentric geometry;
 - different event detection/refinement implementation.
 
-These are candidate causes, not yet proven attribution. The next comparison should capture all rise/set epochs from Orekit and Aryaksha, align each event by time, and isolate propagation, frame and geometry residuals independently.
+These are candidate causes, not yet proven attribution. The next comparison must capture all rise/set epochs from both engines, align the event sequences, and first compare the initial Cartesian state and orbital period before isolating propagation, frame and geometry residuals independently. The present nearest-rise diagnostic shows the local sequence is substantially phase-shifted, so adjusting event-count expectations or loosening event tolerances would conceal the underlying problem.
 
 Task 31 remains open until the local model's event sequence is reconciled to the reference or an explicit, accepted fidelity boundary is documented.
