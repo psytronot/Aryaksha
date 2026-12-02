@@ -88,4 +88,8 @@ describe('rectangular cantilever analytical mechanics', () => {
     expect(result.analysis?.heightM).toBe(0.02);
     expect(result.iterations).toBe(0);
   });
+  it('rejects finite beam inputs whose section arithmetic overflows and caps solver iterations', () => {
+    expect(() => analyzeRectangularCantilever({ ...testCase, widthM: Number.MAX_VALUE }, Number.MAX_VALUE)).toThrow(/overflow|finite/i);
+    expect(() => optimizeRectangularCantilever(testCase, { minimumHeightM: 0.005, maximumHeightM: 0.08, maximumIterations: 10001 })).toThrow(/10,000/i);
+  });
 });
