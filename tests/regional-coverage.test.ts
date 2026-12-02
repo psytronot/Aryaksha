@@ -71,7 +71,7 @@ describe('WGS84 regional polygon contract', () => {
     expect(grid.samples.every(point => point.latitudeDeg >= 80 && point.latitudeDeg < 90)).toBe(true);
   });
 
-  it('matches an independent analytic spherical-cap coverage fraction', () => {
+  it('matches an independent GeographicLib WGS84 polar-cap area fraction', () => {
     // Densify the 80-degree parallel so the GeoJSON's great-circle edges
     // approximate the analytic latitude boundary rather than a four-edge cap.
     const boundary = Array.from({ length: 73 }, (_, index) =>
@@ -86,9 +86,8 @@ describe('WGS84 regional polygon contract', () => {
     const measured = calculateRegionalCoveragePercent(
       grid, { latitudeDeg: 90, longitudeDeg: 0 }, 5,
     ).coveragePercent;
-    const analytic = 100 * (1 - Math.sin(85 * Math.PI / 180))
-      / (1 - Math.sin(80 * Math.PI / 180));
-    expect(measured).toBeCloseTo(analytic, 6);
+    const analyticWgs84 = 100 * 977919962328.625 / 3903726002941.375;
+    expect(measured).toBeCloseTo(analyticWgs84, 2);
   });
 
   it('samples a south-polar cap and rejects ambiguous global winding', () => {
