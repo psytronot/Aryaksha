@@ -1,6 +1,6 @@
 # Regional target geometry and coverage contract
 
-**Status:** PARTIAL / TESTED — geometry primitives implemented; mission-level UI integration is implemented; independent coverage reference validation and geodesic fidelity remain open.  
+**Status:** PARTIAL / TESTED — spherical winding containment and polar-cap sampling are implemented with focused tests; independent coverage reference validation, very-large-region semantics and ellipsoidal geodesic fidelity remain open.  
 **Coordinate contract:** WGS84 longitude/latitude in decimal degrees, GeoJSON position order `[longitude, latitude]`.  
 **Boundary contract:** closed linear rings; first ring is the exterior, subsequent rings are holes. Exterior and hole boundaries are treated as part of the ring for point-in-ring checks; sampled cell centres on a boundary are therefore included.  
 **Coverage semantics:** instantaneous percentage of sampled polygon area inside the satellite's spherical nadir-footprint central-angle radius. It is not centroid access, full-area access, or cumulative coverage over an orbit.  
@@ -22,7 +22,7 @@ The primitive returns a coverage percentage for one sub-satellite point and one 
 
 ## Known limitations
 
-- Planar ring topology after longitude unwrapping is a screening implementation, not a full geodesic topology engine; very large or polar-enclosing polygons need a geospatial library with robust spherical/ellipsoidal predicates.
+- Ring self-intersection and hole-edge checks still use planar segments after longitude unwrapping. Point-in-ring containment now uses a spherical winding number and supports antimeridian and polar-cap containment. North/south polar caps whose rings make one consistent full longitude winding are sampled across all longitudes; ambiguous global winding is rejected. This is not a general ellipsoidal topology engine, and polygons spanning more than a hemisphere need an explicit interior/winding convention and independent validation.
 - Area is approximated by a latitude-weighted regular grid, not exact ellipsoidal polygon area.
 - Footprint is circular and spherical; attitude, off-nadir pointing, terrain, ellipsoid intersection, sensor distortion and Earth-orientation corrections are not modelled.
 - This is an educational preliminary geometry utility, not flight-dynamics validation or operational coverage assurance.
