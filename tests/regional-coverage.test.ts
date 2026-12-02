@@ -62,6 +62,22 @@ describe('WGS84 regional polygon contract', () => {
     expect(grid.samples.every(point => point.latitudeDeg >= 80 && point.latitudeDeg < 90)).toBe(true);
   });
 
+  it('matches an independent analytic spherical-cap coverage fraction', () => {
+    const polar: Wgs84Polygon = {
+      type: 'Polygon', crs: 'WGS84',
+      coordinates: [[
+        [-180, 80], [-90, 80], [0, 80], [90, 80], [180, 80], [-180, 80],
+      ]],
+    };
+    const grid = sampleWgs84PolygonArea(polar, 0.25);
+    const measured = calculateRegionalCoveragePercent(
+      grid, { latitudeDeg: 90, longitudeDeg: 0 }, 5,
+    ).coveragePercent;
+    const analytic = 100 * (1 - Math.sin(85 * Math.PI / 180))
+      / (1 - Math.sin(80 * Math.PI / 180));
+    expect(measured).toBeCloseTo(analytic, 6);
+  });
+
   it('samples a south-polar cap and rejects ambiguous global winding', () => {
     const polar: Wgs84Polygon = {
       type: 'Polygon', crs: 'WGS84',
