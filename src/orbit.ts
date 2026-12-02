@@ -20,12 +20,13 @@ const mat = (m: number[][], v: number[]) =>
   m.map(row => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
 
 function validateElements(el: Elements): void {
-  if (!el || ![el.a, el.e, el.i, el.raan, el.argp, el.nu].every(Number.isFinite)) {
-    throw new Error('Keplerian elements must all be finite numbers.');
+  if (!el) throw new Error('Keplerian elements are required.');
+  if (!Number.isFinite(el.a) || el.a <= 0) throw new Error('Semi-major axis must be finite and positive.');
+  if (!Number.isFinite(el.e) || el.e < 0 || el.e >= 1) throw new Error('Eccentricity must be finite and in [0, 1) for the elliptic propagator.');
+  if (!Number.isFinite(el.i) || el.i < 0 || el.i > 180) throw new Error('Inclination must be finite and in [0, 180] degrees.');
+  if (![el.raan, el.argp, el.nu].every(Number.isFinite)) {
+    throw new Error('RAAN, argument of perigee and true anomaly must be finite degrees.');
   }
-  if (el.a <= 0) throw new Error('Semi-major axis must be positive.');
-  if (el.e < 0 || el.e >= 1) throw new Error('Eccentricity must be in [0, 1) for the elliptic propagator.');
-  if (el.i < 0 || el.i > 180) throw new Error('Inclination must be in [0, 180] degrees.');
 }
 
 export function elementsToState(el: Elements) {
