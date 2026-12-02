@@ -2,6 +2,8 @@ package ai.aryaksha.orekit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+
 import org.hipparchus.util.FastMath;
 import java.nio.file.Paths;
 import org.junit.jupiter.api.BeforeAll;
@@ -88,5 +90,18 @@ class OrekitIssue136BenchmarkTest {
 
         assertEquals(314, rises, "Orekit testIssue136 ascending events");
         assertEquals(314, sets, "Orekit testIssue136 descending events");
+
+        List<Double> riseTimes = logger.getLoggedEvents().stream()
+            .filter(EventsLogger.LoggedEvent::isIncreasing)
+            .map(event -> event.getState().getDate().durationFrom(initialDate))
+            .toList();
+        double maximumStartToStartGap = 0.0;
+        for (int index = 1; index < riseTimes.size(); index++) {
+            maximumStartToStartGap = Math.max(
+                maximumStartToStartGap, riseTimes.get(index) - riseTimes.get(index - 1));
+        }
+        assertEquals(313, riseTimes.size() - 1, "Orekit finite-window observed revisit gaps");
+        System.out.println("OREKIT_ISSUE136_MAX_START_TO_START_GAP_SECONDS=" + maximumStartToStartGap);
+        System.out.println("OREKIT_ISSUE136_RISE_TIMES_SECONDS=" + riseTimes);
     }
 }
