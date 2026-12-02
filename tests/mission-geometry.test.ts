@@ -80,7 +80,7 @@ describe('access-event and finite-window revisit utilities', () => {
   });
 
   it('retains a tangent grazing contact as a zero-duration event', () => {
-    const margin = (time: number) => -(time - 12.345) ** 2;
+    const margin = (time: number) => -((time - 12.345) ** 2);
     const windows = detectHiddenThresholdWindows(
       [0, 10, 20].map(timeSeconds => ({ timeSeconds, margin: margin(timeSeconds) })),
       margin,
