@@ -52,3 +52,11 @@ All changes remain on the isolated development branch and draft PR #137. No merg
 - The antimeridian fixture checks that sampled cell centres inside the hole are excluded and that GeographicLib hole area is subtracted from the outer area.
 - Task 33 remains **PARTIAL**. These are topology regressions, not evidence that centre-cell boundary sampling or coverage-percentage convergence is solved.
 - The new test file has been committed on the isolated branch; CI verification is pending.
+
+
+## Task 33 coverage-percentage follow-up — 2026-12-02
+
+- Added `tests/regional-coverage-convergence.test.ts` to measure area-weighted footprint coverage at 0.1°, 0.05° and 0.025° spacing for a deterministic square-region fixture.
+- The test checks that the 0.05° result is closer to the 0.025° fine-grid comparison than the 0.1° result, within a 0.7 percentage-point tolerance.
+- This is a fixture-specific refinement regression, not an independent continuous-area truth solution or a universal convergence guarantee.
+- Task 33 remains **PARTIAL** pending polar-cap grid convergence, broader topology truth cases, and a more independent continuous-area coverage benchmark.
