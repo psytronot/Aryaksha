@@ -91,3 +91,5 @@ The source register distinguishes exact defining constants from conventional or 
 - `systemVerification` synthesizes a reference maneuver target altitude as `max(120 km, current altitude + 100 km)`. This is a demonstration scenario, not a mission requirement or an operator-entered maneuver target. The verification result now returns `maneuverScenario.targetAltitudeKm`, `targetInclinationDeg` and an explicit basis string so the synthetic target is not mistaken for a requirement.
 
 - CI run [46844930251](https://github.com/psytronot/Aryaksha/actions/runs/46844930251) passed TypeScript typecheck and 150 unit tests across 21 files, including the explicit system-verification maneuver scenario test; production build and Orekit Maven tests also passed. Preview/browser/live jobs were still pending at the checkpoint.
+
+- Hidden-event detection now subdivides all-negative sample intervals into four cells before local-maximum probing. The four-way sub-cadence strategy is documented in `docs/engineering/point-access-and-revisit-contract.md`; it improves detection resolution but is not a completeness proof.
