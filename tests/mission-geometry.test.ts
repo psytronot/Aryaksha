@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectHiddenThresholdWindows, missionGeometry, orbitFromAltitude, refineThresholdCrossing, summarizeRevisit, type Mission, type Payload } from '../src/engineering';
+import { footprintCentralAngleDeg, horizonCentralAngleDeg, detectHiddenThresholdWindows, missionGeometry, orbitFromAltitude, refineThresholdCrossing, summarizeRevisit, type Mission, type Payload } from '../src/engineering';
 
 const mission: Mission = {
   name: 'Coordinate fixture',
@@ -25,6 +25,18 @@ const payload: Payload = {
   focalLengthMm: 500,
   detectorPitchUm: 5,
 };
+
+describe('geometry model input boundaries', () => {
+  it('rejects invalid altitude and field-of-view inputs instead of silently clamping them', () => {
+    expect(() => footprintCentralAngleDeg(-1, 12)).toThrow(/altitude/i);
+    expect(() => footprintCentralAngleDeg(Number.NaN, 12)).toThrow(/altitude/i);
+    expect(() => footprintCentralAngleDeg(550, 0)).toThrow(/field.of.view/i);
+    expect(() => footprintCentralAngleDeg(550, 181)).toThrow(/field.of.view/i);
+    expect(() => horizonCentralAngleDeg(-1, 10)).toThrow(/altitude/i);
+    expect(() => horizonCentralAngleDeg(550, -1)).toThrow(/elevation/i);
+    expect(() => horizonCentralAngleDeg(550, 90)).toThrow(/elevation/i);
+  });
+});
 
 describe('explicit geodetic point target contract', () => {
   it('uses the supplied WGS84 coordinates instead of resolving a target name', () => {
