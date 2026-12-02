@@ -94,7 +94,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
       - run: mvn -B -f orekit-service/pom.xml test
 
   preview-orekit-smoke:
