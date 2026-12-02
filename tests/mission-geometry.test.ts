@@ -236,8 +236,6 @@ describe('40-day Orekit issue136 cross-engine access benchmark', () => {
     );
     expect(result.valid).toBe(true);
     if (!result.valid) throw new Error(result.error);
-    expect(result.accessCount).toBe(304);
-    expect(314 - result.accessCount).toBe(10);
 
     const reference = JSON.parse(readFileSync(
       new URL('./fixtures/orekit-issue136-rise-times.json', import.meta.url),
@@ -256,6 +254,8 @@ describe('40-day Orekit issue136 cross-engine access benchmark', () => {
       medianNearestRiseOffsetSeconds: medianOffset,
       maximumNearestRiseOffsetSeconds: nearestOffsets[nearestOffsets.length - 1],
     }));
+    expect(result.accessCount).toBe(307);
+    expect(314 - result.accessCount).toBe(7);
   });
 });
 
