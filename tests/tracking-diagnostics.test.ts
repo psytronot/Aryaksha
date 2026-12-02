@@ -206,12 +206,12 @@ describe('TLE ingestion provenance and validation', () => {
     );
     expect(nonPositiveMeanMotion.satrec.error).toBe(2);
 
-    const subOrbital = parseTle('ISS sub-orbital error fixture', line1, line2);
-    subOrbital.satrec.no = 1000;
-    expect(() => propagateSgp4(subOrbital, subOrbital.epoch)).toThrow(
-      /SGP4 propagation failed \\(code 5\\).*sub-orbital/i,
+    const decayed = parseTle('ISS decay error fixture', line1, line2);
+    decayed.satrec.no = 1000;
+    expect(() => propagateSgp4(decayed, decayed.epoch)).toThrow(
+      'SGP4 propagation failed (code 6): Satellite has decayed.',
     );
-    expect(subOrbital.satrec.error).toBe(5);
+    expect(decayed.satrec.error).toBe(6);
   });
 
   it('rejects a checksum mismatch and mismatched catalog numbers', () => {
