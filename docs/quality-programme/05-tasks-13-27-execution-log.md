@@ -302,3 +302,10 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - Added regression tests for invalid propulsion, invalid maneuver geometry and missing residual propellant.
 - CI run [46844186034](https://github.com/psytronot/Aryaksha/actions/runs/46844186034): TypeScript typecheck, unit suite (including the new direct-call tests), production build, Orekit Maven tests, and deployed Orekit preview acceptance **PASS**. Live Orekit integration **PASS**; browser suite still running at the time of this note.
 - This closes three identified fallback/direct-call paths, not the entire Task 27 inventory. The remaining exported model calculators and per-result provenance audit remain open.
+
+### Task 27 Keplerian/tracking direct-call guards — 2026-12-02
+- Added shared Keplerian element validation for state conversion, propagation and summary paths: finite elements, positive semi-major axis, elliptic eccentricity and inclination bounds. Direct propagation rejects non-finite elapsed time.
+- Added finite/bounds validation for ECEF-to-geodetic conversion and ground-track segmentation inputs.
+- SGP4 orbital summary now rejects non-elliptic eccentricity and invalid inclination rather than clamping a negative angular-momentum radicand.
+- Regression tests in `tests/orbit-propagation.test.ts` and `tests/tracking-diagnostics.test.ts`.
+- CI run [46844705003](https://github.com/psytronot/Aryaksha/actions/runs/46844705003): typecheck, unit tests and production build **PASS**; Orekit Maven tests and deployed preview acceptance **PASS**. Browser and live Orekit integration jobs were still running at this checkpoint.
