@@ -257,3 +257,40 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - Commits: test `4542db49fb755a1b1d6fd6a4e22ee760255e7de8`; implementation `14f879fb3eb7886a2e2c02ac7e134c030c3388d6`; contract `5d7c531ec546fa7b6d36c13d3c6c4a31138b7cd8`.
 - Verification status: CI run [46833698481](https://github.com/psytronot/Aryaksha/actions/runs/46833698481) on the updated branch head passed `npm run typecheck`, `npm test`, `npm run build`, Orekit Maven tests, and deployed Orekit preview acceptance. The browser Playwright job is still running at this checkpoint. The new regression assertions are therefore **unit-tested in CI**, but full browser acceptance for this head is still pending. A test-first red failure was not captured, so this change is not claimed as a recorded red-green TDD cycle.
 - Scope boundary: this is one targeted constructor-level correction, not completion of the full Task 27 clamp/default/provenance audit. Other identified review targets include documented geometric clamps in footprint/horizon calculations, explicitly disclosed default RF parameters, thermal sensitivity bounds, and remaining model-specific fallback paths.
+
+## Follow-up engineering and acceptance work — 2026-12-02
+
+### Task 14 — coordinate transformation reference anchor
+- Added a J2000 GMST regression anchor: 2000-01-01 12:00:00 UTC must produce 280.46061837° in the existing Vallado GMST polynomial.
+- Added the benchmark boundary to `docs/engineering/cartesian-state-vector-contract.md`.
+- Test: `tests/orbit-propagation.test.ts`; CI run 46843706294 passed the full unit suite including this test.
+- Task 14 remains PARTIAL: this does not add UT1, polar motion, IERS EOP data, or a high-accuracy TEME/ITRF transformation.
+
+### Task 16 — full Vallado/CelesTrak reference fixture
+- Vendored `SGP4-VER.TLE` and `tcppver.out` from `brandon-rhodes/python-sgp4`, with upstream attribution and MIT notice in `tests/fixtures/sgp4/NOTICE.md`.
+- Added `tests/sgp4-vallado-full-suite.test.ts`: 33 TLE cases, 666 successful reference TEME states, position tolerance 2e-7 km and velocity tolerance 2e-7 km/s. The single invalid-state/error case surfaced by this satellite.js API is asserted separately as error code 3. Three intentionally malformed-checksum inputs remain rejected by Aryaksha's strict TLE ingestion path.
+- CI run [46843706294](https://github.com/psytronot/Aryaksha/actions/runs/46843706294) passed the full web unit suite: 21 test files, 143 tests, including the full 666-state reference comparison.
+- Task 16 is now **PARTIAL / TESTED with the full reference state comparison added**. Remaining: complete error-code mapping parity, explicit resonance branch inventory, and operation-mode/gravity-constant audit beyond the tested satellite.js configuration.
+
+### Task 18/19 — regional coverage and access events
+- Existing analytic spherical-cap reference, antimeridian and polar-cap tests remain in the passing unit suite.
+- Existing access refinement retains short/tangent contacts when a local maximum is found between coarse samples; this remains a local-unimodality method, not a proof of global event completeness.
+- Task 18 remains PARTIAL: ellipsoidal/geodesic regional area validation and broad independent region benchmarks remain open.
+- Task 19 remains PARTIAL: independent pass-time truth cases and a completeness-bounded adaptive/grazing strategy remain open.
+
+### Task 21 — extended independent Orekit access benchmark identified
+- Added the 40-day Orekit `testIssue136` reference to `docs/engineering/orekit-pass-reference-case.md`: 314 rise and 314 set events for a 5° station elevation threshold, WGS84 ellipsoid and IERS 2010 terrestrial frame.
+- This reference is identified but not yet reproduced by Aryaksha. The current model's force model, Earth orientation and station geometry differ; no tolerance or pass claim is inferred from the source event count.
+- Task 21 remains PARTIAL pending implementation of a comparable benchmark and independent revisit truth data.
+
+### Task 27 — model defaults, clamps and provenance
+- Added `docs/quality-programme/06-task-27-default-clamp-provenance-audit.md`, recording model defaults, numerical clamps, fallback values, constant sources and outstanding direct-call validation checks.
+- Added NGA WGS 84 and NIST CODATA source links for core constants; approximate solar irradiance, RF defaults, EPS factor and thermal scenario assumptions remain explicitly unverified or conceptual.
+- Added `docs/engineering/hardware-validation-data-request.md` covering the required primary evidence for ADCS, EPS, thermal, RF and imaging.
+- Task 27 remains PARTIAL: the inventory is documented, but direct-call audit closure and per-result source/revision provenance are not complete.
+
+### Live deployed application acceptance
+- Updated `.github/workflows/ci.yml` so pull requests also execute the read-only live Orekit integration and live deployed UI acceptance jobs; no deployment or production mutation is performed by these checks.
+- CI run [46842674024](https://github.com/psytronot/Aryaksha/actions/runs/46842674024): web typecheck/unit/build, Orekit Maven tests, isolated Orekit preview acceptance, live Orekit integration, browser smoke tests and live deployed UI smoke tests all **PASS**.
+- Production checks included API security headers, strict JSON validation, malformed/null request handling, live Orekit numerical propagation and response schema, and the live UI smoke workflow.
+- This verifies the current deployed service/UI against the acceptance contract. It does not deploy the quality branch to production or establish that unmerged branch code is running in production.
