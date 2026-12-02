@@ -169,7 +169,7 @@ This section records implementation evidence separately from task closure. A par
 | Task | Current disposition | Evidence / remaining gate |
 |---:|---|---|
 | 28 | Closed at software-audit scope | 169-test source baseline and CI evidence recorded in the Task 28 closure document. |
-| 29 | Partial | IERS EOP interpolation, UT1 GMST and polar-motion TEME position transform implemented; one Orekit 13.1.9 vector residual is approximately 0.485 m. Multi-epoch, full IAU 2006/2000A and velocity validation remain. |
+| 29 | Partial | IERS EOP interpolation, UT1 GMST and polar-motion TEME position transform implemented; three Orekit 13.1.9 vectors have a maximum residual of approximately 0.567 m. Multi-epoch, full IAU 2006/2000A and velocity validation remain. |
 | 30 | Partial | 33-object / 666-state reference suite, explicit improved-mode and near/deep-space provenance, standard error descriptions. Direct propagation-error fixtures and AFSPC-mode support decision remain. |
 | 31 | Partial | Orekit 13.1.9 reproduces 314 rises / 314 sets. Aryaksha's J2-secular mission geometry currently reports 304 windows; the 10-window discrepancy is unresolved. |
 | 32 | Partial | All 314 Issue 136 rise epochs are pinned and the finite-window revisit maximum is checked. A second independent orbit regime remains open. |
