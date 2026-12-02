@@ -58,15 +58,36 @@ function segmentsIntersect(a: XY, b: XY, c: XY, d: XY): boolean {
     || (Math.abs(cdA) <= EPS && onSegment(c, d, a))
     || (Math.abs(cdB) <= EPS && onSegment(c, d, b));
 }
+function toUnitVector(point: XY): [number, number, number] {
+  const latitude = point.y * Math.PI / 180;
+  const longitude = point.x * Math.PI / 180;
+  const cosLatitude = Math.cos(latitude);
+  return [cosLatitude * Math.cos(longitude), cosLatitude * Math.sin(longitude), Math.sin(latitude)];
+}
+function dot3(a: readonly number[], b: readonly number[]): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+function cross3(a: readonly number[], b: readonly number[]): [number, number, number] {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function angularDistance(a: readonly number[], b: readonly number[]): number {
+  const cross = cross3(a, b);
+  return Math.atan2(Math.hypot(...cross), Math.max(-1, Math.min(1, dot3(a, b))));
+}
+/** Spherical winding-number containment; supports antimeridian and polar-cap rings. */
 function pointInRing(point: XY, ring: readonly XY[]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const a = ring[j], b = ring[i];
-    if (onSegment(a, b, point)) return true;
-    if ((a.y > point.y) !== (b.y > point.y)
-      && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  const p = toUnitVector(point);
+  const vectors = ring.map(toUnitVector);
+  let winding = 0;
+  for (let index = 0; index < vectors.length - 1; index += 1) {
+    const a = vectors[index], b = vectors[index + 1];
+    const edge = angularDistance(a, b);
+    if (Math.abs(angularDistance(a, p) + angularDistance(p, b) - edge) <= 1e-9) return true;
+    const numerator = dot3(p, cross3(a, b));
+    const denominator = dot3(a, b) - dot3(p, a) * dot3(p, b);
+    winding += Math.atan2(numerator, denominator);
   }
-  return inside;
+  return Math.abs(winding) > Math.PI;
 }
 function validateRing(ring: readonly Wgs84Position[], label: string): XY[] {
   if (!Array.isArray(ring) || ring.length < 4) throw new Error(`${label} must contain at least four positions including closure.`);
@@ -86,7 +107,12 @@ function validateRing(ring: readonly Wgs84Position[], label: string): XY[] {
   const distinct = new Set(xy.slice(0, -1).map(p => `${p.x.toFixed(9)},${p.y.toFixed(9)}`));
   if (distinct.size < 3) throw new Error(`${label} must contain at least three distinct vertices.`);
   const minX = Math.min(...xy.map(p => p.x)), maxX = Math.max(...xy.map(p => p.x));
-  if (maxX - minX >= 360 - EPS) throw new Error(`${label} must not span a full revolution in longitude.`);
+  const spansGlobe = maxX - minX >= 360 - EPS;
+  const enclosesNorthPole = spansGlobe && xy.slice(0, -1).every(point => point.y > 0);
+  const enclosesSouthPole = spansGlobe && xy.slice(0, -1).every(point => point.y < 0);
+  if (spansGlobe && !enclosesNorthPole && !enclosesSouthPole) {
+    throw new Error(`${label} has ambiguous global longitude winding; split it into unambiguous polygons.`);
+  }
   for (let i = 0; i < xy.length - 1; i += 1) {
     for (let j = i + 1; j < xy.length - 1; j += 1) {
       if (j === i + 1 || (i === 0 && j === xy.length - 2)) continue;
@@ -152,8 +178,17 @@ export function sampleWgs84PolygonArea(
   const outer = rings[0];
   const reference = (Math.min(...outer.map(p => p.x)) + Math.max(...outer.map(p => p.x))) / 2;
   const aligned = rings.map((ring, index) => index === 0 ? ring : alignRingTo(ring, reference));
-  const minX = Math.min(...outer.map(p => p.x)), maxX = Math.max(...outer.map(p => p.x));
-  const minY = Math.min(...outer.map(p => p.y)), maxY = Math.max(...outer.map(p => p.y));
+  let minX = Math.min(...outer.map(p => p.x)), maxX = Math.max(...outer.map(p => p.x));
+  let minY = Math.min(...outer.map(p => p.y)), maxY = Math.max(...outer.map(p => p.y));
+  const longitudeSpan = maxX - minX;
+  const northPolarCap = longitudeSpan >= 360 - EPS && outer.slice(0, -1).every(point => point.y > 0);
+  const southPolarCap = longitudeSpan >= 360 - EPS && outer.slice(0, -1).every(point => point.y < 0);
+  if (northPolarCap || southPolarCap) {
+    minX = -180;
+    maxX = 180;
+    if (northPolarCap) maxY = 90;
+    if (southPolarCap) minY = -90;
+  }
   const estimatedCandidates = Math.ceil((maxX - minX) / spacingDeg) * Math.ceil((maxY - minY) / spacingDeg);
   if (!Number.isFinite(estimatedCandidates) || estimatedCandidates > MAX_GRID_SAMPLES * 8) {
     throw new Error('Coverage polygon is too large for the requested grid spacing; use a coarser spacing.');
