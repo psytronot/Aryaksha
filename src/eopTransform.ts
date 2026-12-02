@@ -16,7 +16,6 @@ export type InterpolatedEarthOrientation = EarthOrientationRecord & {
 };
 
 const ARCSEC_TO_RAD = Math.PI / (180 * 3600);
-const SECONDS_PER_DAY = 86400;
 const UNIX_EPOCH_MJD = 40587;
 const EARTH_ANGULAR_RATE_RAD_S = 7.29211514670698e-5;
 
