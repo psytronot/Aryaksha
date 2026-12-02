@@ -253,6 +253,25 @@ describe('WGS84 ellipsoidal geodesic polygon area', () => {
     }
   });
 
+  it('quantifies sampled-grid convergence against the WGS84 geodesic polygon area', () => {
+    const offsetSquare: Wgs84Polygon = {
+      type: 'Polygon', crs: 'WGS84',
+      coordinates: [[
+        [-2.13, -1.13], [2.07, -1.13], [2.07, 1.08],
+        [-2.13, 1.08], [-2.13, -1.13],
+      ]],
+    };
+    const coarse = sampleWgs84PolygonArea(offsetSquare, 1);
+    const medium = sampleWgs84PolygonArea(offsetSquare, 0.5);
+    const fine = sampleWgs84PolygonArea(offsetSquare, 0.1);
+    const error = (grid: ReturnType<typeof sampleWgs84PolygonArea>) => Math.abs(grid.areaErrorPercent ?? Number.POSITIVE_INFINITY);
+    expect(error(coarse)).toBeGreaterThan(5);
+    expect(error(fine)).toBeLessThan(error(coarse));
+    expect(error(fine)).toBeLessThan(2);
+    expect(medium.geodesicAreaM2).toBe(coarse.geodesicAreaM2);
+    expect(fine.geodesicAreaM2).toBe(coarse.geodesicAreaM2);
+  });
+
   it('subtracts holes and is invariant to ring orientation', async () => {
     const { calculateWgs84GeodesicPolygonArea } = await import('../src/regionalCoverage');
     const outer: Wgs84Polygon = {
