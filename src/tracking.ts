@@ -15,6 +15,22 @@ export type Tracking = {
 
 const lib = () => satellite as any;
 
+const SGP4_ERROR_DESCRIPTIONS: Record<number, string> = {
+  0: 'No error.',
+  1: 'Mean eccentricity is outside the supported range [0, 1).',
+  2: 'Mean motion is less than or equal to zero.',
+  3: 'Perturbed eccentricity is outside the supported range [0, 1).',
+  4: 'Semi-latus rectum is negative.',
+  5: 'Epoch elements are sub-orbital.',
+  6: 'Satellite has decayed.',
+};
+
+/** Standard Vallado SGP4 propagation error descriptions. */
+export function sgp4ErrorDescription(errorCode: number): string {
+  if (!Number.isInteger(errorCode)) return 'Unknown SGP4 error code.';
+  return SGP4_ERROR_DESCRIPTIONS[errorCode] ?? `Unknown SGP4 error code ${errorCode}.`;
+}
+
 function validateTleChecksum(line: string, lineNumber: 1 | 2) {
   const checksumCharacter = line[68];
   if (!/^[0-9]$/.test(checksumCharacter || '')) {
@@ -55,7 +71,7 @@ export function parseTle(name: string, l1: string, l2: string): Tracking {
   const s = lib();
   const satrec = s.twoline2satrec(line1, line2);
   if (satrec.error && satrec.error !== 0) {
-    throw new Error(`TLE rejected by SGP4 parser (code ${satrec.error}). Check the epoch, checksum and orbital fields.`);
+    throw new Error(`TLE rejected by SGP4 parser (code ${satrec.error}): ${sgp4ErrorDescription(satrec.error)} Check the epoch, checksum and orbital fields.`);
   }
   const epoch = new Date((Number(satrec.jdsatepoch) - 2440587.5) * 86400000);
   if (!Number.isFinite(epoch.getTime())) throw new Error('Invalid TLE epoch.');
@@ -80,7 +96,7 @@ export function propagateSgp4(t: Tracking, date: Date) {
   const s = lib();
   const result = s.propagate(t.satrec, date);
   if (!result?.position || !result?.velocity) {
-    throw new Error(`SGP4 propagation failed (code ${t.satrec.error ?? 'unknown'}).`);
+    throw new Error(`SGP4 propagation failed (code ${t.satrec.error ?? 'unknown'}): ${sgp4ErrorDescription(Number(t.satrec.error))}`);
   }
   const geo = s.eciToGeodetic(result.position, s.gstime(date));
   const r = [result.position.x, result.position.y, result.position.z];
