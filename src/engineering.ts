@@ -174,7 +174,17 @@ export function detectHiddenThresholdWindows(
       endCensored: false,
     });
   }
-  return hidden.sort((a, b) => a.startSeconds - b.startSeconds);
+  const ordered = hidden.sort((a, b) => a.startSeconds - b.startSeconds);
+  const merged: AccessWindow[] = [];
+  for (const window of ordered) {
+    const previous = merged[merged.length - 1];
+    if (previous && window.startSeconds <= previous.endSeconds + eventToleranceSeconds) {
+      previous.endSeconds = Math.max(previous.endSeconds, window.endSeconds);
+    } else {
+      merged.push({ ...window });
+    }
+  }
+  return merged;
 }
 
 export function summarizeRevisit(windows: AccessWindow[], analysisWindowSeconds: number) {
@@ -275,6 +285,7 @@ export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesig
     accessCount,accessWindows,accessFraction:duration>0?accessSeconds/duration:0,accessSeconds,
     revisitDays:revisit.revisitDays,revisitStatus:revisit.revisitStatus,revisit,
     accessPredicate:'Point target is inside the nadir footprint and meets the minimum elevation angle.',
+    grazingEventDetection:'Three-sample local maxima are refined by golden-section maximisation; short and tangent windows are captured when the margin is locally unimodal across the sampled neighbourhood.',
     sampleCadenceSeconds:step,eventTimeToleranceSeconds:eventToleranceSeconds,
     passesWithinRequirement:revisit.revisitStatus==='MEASURED'&&revisit.revisitDays<=mission.revisitDays,valid:true
   };
@@ -916,6 +927,7 @@ export function regionalMissionCoverage(
     accessWindows,
     accessWindowBoundaryMethod: 'Bisection refinement of sampled crossings plus golden-section local-maximum probes for hidden sub-cadence windows; completeness remains limited to locally unimodal events within each sampled neighbourhood.',
     accessWindowEventToleranceSeconds: 0.1,
+    grazingEventDetection:'Three-sample local maxima are refined by golden-section maximisation; short and tangent windows are captured when the margin is locally unimodal across the sampled neighbourhood.',
     timeline,
     gridSpacingDeg: grid.spacingDeg,
     areaSampleCount: grid.sampleCount,
