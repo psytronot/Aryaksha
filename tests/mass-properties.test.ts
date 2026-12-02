@@ -31,7 +31,7 @@ describe('spacecraft component mass-property aggregation', () => {
     };
     expect(() => aggregateMassProperties([extreme, { ...extreme, name: 'Second extreme component' }])).toThrow(/overflow|finite aggregate/i);
     expect(() => aggregateMassProperties([{
-      ...extreme, massKg: 1, positionM: [Number.MAX_VALUE, 0, 0],
+      ...extreme, massKg: 2, positionM: [Number.MAX_VALUE, 0, 0],
     }])).toThrow(/overflow|finite aggregate/i);
   });
 
