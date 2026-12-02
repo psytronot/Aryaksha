@@ -271,6 +271,16 @@ export function summarizeRevisit(windows: AccessWindow[], analysisWindowSeconds:
 
 
 export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesign,analysisEpoch:Date){
+  const invalid = (error: string) => ({target:null,footprintDeg:0,footprintRadiusKm:0,horizonDeg:0,accessCount:0,accessFraction:0,accessSeconds:0,revisitDays:Infinity,passesWithinRequirement:false,valid:false as const,error});
+  if (!(analysisEpoch instanceof Date) || !Number.isFinite(analysisEpoch.getTime())) return invalid('Mission geometry analysis epoch must be a valid Date.');
+  if (!mission || !payload || !orbit) return invalid('Mission, payload and orbit inputs are required.');
+  if (![orbit.altitudeKm,orbit.a,orbit.e,orbit.i,orbit.raan,orbit.argp,orbit.nu].every(Number.isFinite)
+    || orbit.altitudeKm<=0 || orbit.a<=EARTH_RADIUS || orbit.e<0 || orbit.e>=1 || orbit.i<0 || orbit.i>180) {
+    return invalid('Mission geometry orbit elements must be finite and within the supported elliptic-orbit domain.');
+  }
+  if (!Number.isFinite(payload.fovDeg) || payload.fovDeg<=0 || payload.fovDeg>180) return invalid('Mission geometry payload field of view must be in (0, 180] degrees.');
+  if (!Number.isFinite(mission.minElevationDeg) || mission.minElevationDeg<0 || mission.minElevationDeg>=90) return invalid('Mission minimum elevation must be finite and in [0, 90) degrees.');
+  if (!Number.isFinite(mission.revisitDays) || mission.revisitDays<=0) return invalid('Mission revisit requirement must be finite and positive.');
   const point = mission.targetPoint;
   if (!point || point.datum !== 'WGS84'
     || !Number.isFinite(point.latitudeDeg) || !Number.isFinite(point.longitudeDeg)) {
@@ -387,6 +397,9 @@ export function stagingMassClosure(stages: LaunchVehicleStage[], payloadMassKg: 
   let currentMassKg = payloadMassKg + stages.reduce(
     (sum, stage) => sum + stage.dryMassKg + stage.propellantMassKg, 0
   );
+  if (!Number.isFinite(currentMassKg) || currentMassKg <= payloadMassKg) {
+    throw new Error('Launch vehicle initial mass aggregate overflowed or is not finite.');
+  }
   const initialMassKg = currentMassKg;
   const results: StageMassClosure[] = [];
 
@@ -402,6 +415,9 @@ export function stagingMassClosure(stages: LaunchVehicleStage[], payloadMassKg: 
       throw new Error(`Stage ${stage.name} produces a non-physical mass sequence.`);
     }
     const idealDeltaVms = stage.ispS * G0 * Math.log(ignitionMassKg / burnoutMassKg);
+    if (![usablePropellantKg,ignitionMassKg,burnoutMassKg,jettisonMassKg,postSeparationMassKg,idealDeltaVms].every(Number.isFinite)) {
+      throw new Error(`Stage ${stage.name} mass closure or ideal delta-v overflowed or is not finite.`);
+    }
     results.push({
       name: stage.name,
       ignitionMassKg,
@@ -414,14 +430,19 @@ export function stagingMassClosure(stages: LaunchVehicleStage[], payloadMassKg: 
     currentMassKg = postSeparationMassKg;
   }
 
+  const totalIdealDeltaVms = results.reduce((sum, stage) => sum + stage.idealDeltaVms, 0);
+  const massClosureErrorKg = currentMassKg - payloadMassKg;
+  if (![currentMassKg,totalIdealDeltaVms,massClosureErrorKg].every(Number.isFinite)) {
+    throw new Error('Launch vehicle final mass, total delta-v or mass-closure residual is not finite.');
+  }
   return {
     valid: true as const,
     initialMassKg,
     finalPayloadMassKg: currentMassKg,
     payloadMassKg,
     stages: results,
-    totalIdealDeltaVms: results.reduce((sum, stage) => sum + stage.idealDeltaVms, 0),
-    massClosureErrorKg: currentMassKg - payloadMassKg,
+    totalIdealDeltaVms,
+    massClosureErrorKg,
     fidelity: 'Ideal rocket equation; instantaneous staging; no gravity, drag, steering or finite-burn losses',
   };
 }
@@ -535,16 +556,24 @@ export function propulsionAnalysis(spacecraft:Spacecraft,payloadMassKg:number){
 }
 export function maneuverDeltaV(before:OrbitDesign,afterAltitudeKm:number,afterInclinationDeg:number){
   const invalidReason =
-    ![before.altitudeKm,before.i,afterAltitudeKm,afterInclinationDeg].every(Number.isFinite)
-      ? 'Maneuver orbit altitude and inclination inputs must be finite.'
+    !before || ![before.altitudeKm,before.i,before.e,before.a,afterAltitudeKm,afterInclinationDeg].every(Number.isFinite)
+      ? 'Maneuver orbit altitude, semi-major axis, eccentricity and inclination inputs must be finite.'
       : before.altitudeKm<=0||afterAltitudeKm<=0
+        ? 'Maneuver orbit altitudes must be positive.'
+        : Math.abs(before.a-(EARTH_RADIUS+before.altitudeKm))>1e-6
+          ? 'Maneuver orbit semi-major axis must match its stated altitude for the circular transfer approximation.'
+          : before.e<0||before.e>0.01
+            ? 'Maneuver delta-v uses a near-circular initial-orbit approximation; eccentricity must be in [0, 0.01].'
+            : before.altitudeKm<=0||afterAltitudeKm<=0
         ? 'Maneuver orbit altitudes must be positive.'
         : before.i<0||before.i>180||afterInclinationDeg<0||afterInclinationDeg>180
           ? 'Maneuver inclinations must be in [0, 180] degrees.'
           : null;
   if(invalidReason)return{valid:false as const,error:invalidReason,radialDvMs:NaN,planeChangeDvMs:NaN,totalDvMs:NaN};
   const r=EARTH_RADIUS+before.altitudeKm,r2=EARTH_RADIUS+afterAltitudeKm,v1=Math.sqrt(MU/r),v2=Math.sqrt(MU/r2),transferA=(r+r2)/2,transferAtR=Math.sqrt(MU*(2/r-1/transferA)),transferAtR2=Math.sqrt(MU*(2/r2-1/transferA)),radialDv=Math.abs(transferAtR-v1)+Math.abs(v2-transferAtR2),planeDv=2*Math.sin(Math.abs(afterInclinationDeg-before.i)*Math.PI/360)*v2;
-  return{valid:true as const,radialDvMs:radialDv*1000,planeChangeDvMs:planeDv*1000,totalDvMs:(radialDv+planeDv)*1000};
+  const radialDvMs=radialDv*1000,planeChangeDvMs=planeDv*1000,totalDvMs=(radialDv+planeDv)*1000;
+  if (![radialDvMs,planeChangeDvMs,totalDvMs].every(Number.isFinite)) return {valid:false as const,error:'Maneuver delta-v calculation overflowed or produced a non-finite result.',radialDvMs:NaN,planeChangeDvMs:NaN,totalDvMs:NaN};
+  return{valid:true as const,radialDvMs,planeChangeDvMs,totalDvMs};
 }
 export function adcsAnalysis(spacecraft:Spacecraft,payload:Payload,orbit:OrbitDesign){
   const requiredValues=[spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ,spacecraft.pointingAccuracyDeg,spacecraft.settlingTimeS,orbit.altitudeKm,payload.resolutionM];
