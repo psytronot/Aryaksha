@@ -239,3 +239,12 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 
 
 - Follow-up fixture correction: the refined crossing is bracketed by the first 0–30 s sample interval for the 550 km, 12° FOV scenario; the test now uses a 180 s overall window (7 samples) and asserts the event lies strictly inside that first bracket. Final test-fixture commit: `24bb81457b608939e03eb5b420a8ffbeb4a68892`.
+
+
+## Task 18 CI acceptance checkpoint — 2026-12-01
+
+- Verified on branch commit `56704ef1e1ac03fa22f7a67627f6fb32ef527b4c`, CI run [46579013405](https://github.com/psytronot/Aryaksha/actions/runs/46579013405): **Web build and unit tests PASS** (including `npm run typecheck`, `npm test`, `npm run build`); **Orekit service build and Maven tests PASS**; **Playwright browser smoke PASS — 45 passed, 0 failed**.
+- The Regional Coverage browser acceptance test is included in that 45-test suite; the prior strict-mode locator failure is resolved by the anchored `/^Calculation unavailable:/` assertion.
+- CodeQL run [46579013493](https://github.com/psytronot/Aryaksha/actions/runs/46579013493) PASS; AppDeploy acceptance scenario contract run [46579013417](https://github.com/psytronot/Aryaksha/actions/runs/46579013417) PASS.
+- Live Orekit integration and live deployed UI smoke jobs were SKIPPED on this pull-request workflow. These checks do not establish a live deployment or production acceptance.
+- Task 18 remains PARTIAL / TESTED, not CLOSED: independent regional coverage truth cases, robust ellipsoidal/geodesic geometry for large and polar polygons, and event-completeness testing for tangent/short-duration events remain open. Threshold crossings now refine to 0.1-second interval tolerance only after a sampled bracket detects a crossing.
