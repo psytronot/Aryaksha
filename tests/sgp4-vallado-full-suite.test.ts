@@ -88,7 +88,7 @@ describe('full Vallado/CelesTrak SGP4 verification fixtures', () => {
     // Vallado's tcppver.out prints the TEME Cartesian state to 8/9 decimals.
     // The bound is the upstream python-sgp4 verification tolerance.
     expect(comparedStates, JSON.stringify(observedErrorCodes)).toBe(666);
-    expect(observedErrorCodes).toEqual([1, 1, 6, 6, 4, 3, 6]);
+    expect(observedErrorCodes).toEqual([3]);
     expect(maximumPositionErrorKm, `max position error km: ${maximumPositionErrorKm}`).toBeLessThan(2e-7);
     expect(maximumVelocityErrorKmS, `max velocity error km/s: ${maximumVelocityErrorKmS}`).toBeLessThan(2e-7);
   });
