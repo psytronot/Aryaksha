@@ -176,3 +176,17 @@ describe('mission geometry direct-call validation', () => {
 });
 
 });
+
+describe('adaptive access-event refinement', () => {
+  it('recovers an off-grid narrow asymmetric peak using curvature-triggered subdivision', () => {
+    const margin = (time: number) => 0.2 - ((time - 3.29) / 0.45) ** 2;
+    const windows = detectHiddenThresholdWindows(
+      [0, 10].map(timeSeconds => ({ timeSeconds, margin: margin(timeSeconds) })),
+      margin,
+      0.05,
+    );
+    expect(windows).toHaveLength(1);
+    expect(windows[0].startSeconds).toBeCloseTo(3.089, 1);
+    expect(windows[0].endSeconds).toBeCloseTo(3.491, 1);
+  });
+});
