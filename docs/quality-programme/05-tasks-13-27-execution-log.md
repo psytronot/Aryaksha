@@ -248,3 +248,12 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - CodeQL run [46579013493](https://github.com/psytronot/Aryaksha/actions/runs/46579013493) PASS; AppDeploy acceptance scenario contract run [46579013417](https://github.com/psytronot/Aryaksha/actions/runs/46579013417) PASS.
 - Live Orekit integration and live deployed UI smoke jobs were SKIPPED on this pull-request workflow. These checks do not establish a live deployment or production acceptance.
 - Task 18 remains PARTIAL / TESTED, not CLOSED: independent regional coverage truth cases, robust ellipsoidal/geodesic geometry for large and polar polygons, and event-completeness testing for tangent/short-duration events remain open. Threshold crossings now refine to 0.1-second interval tolerance only after a sampled bracket detects a crossing.
+
+## Task 27 follow-up — 2026-12-02
+
+- Static review identified that `orbitFromAltitude` could construct an orbit with non-positive/non-finite altitude, invalid inclination, or eccentricity outside the elliptic-orbit domain.
+- Added constructor guards for altitude > 0 km, inclination in [0, 180] degrees, and eccentricity in [0, 1). Added regression assertions for zero/negative altitude, non-finite/out-of-range inclination, and invalid eccentricity.
+- Updated `docs/engineering/engineering-input-validation-contract.md` to record this constructor-level contract.
+- Commits: test `4542db49fb755a1b1d6fd6a4e22ee760255e7de8`; implementation `14f879fb3eb7886a2e2c02ac7e134c030c3388d6`; contract `5d7c531ec546fa7b6d36c13d3c6c4a31138b7cd8`.
+- Verification status: the test and implementation are committed to the isolated branch. The connected GitHub workflow lookup returned no run associated with these commits, and local repository execution is unavailable in this session. Therefore the new regression test is **NOT YET VERIFIED**; do not advance this item to TESTED until CI runs against the updated branch head.
+- Scope boundary: this is one targeted constructor-level correction, not completion of the full Task 27 clamp/default/provenance audit. Other identified review targets include documented geometric clamps in footprint/horizon calculations, explicitly disclosed default RF parameters, thermal sensitivity bounds, and remaining model-specific fallback paths.
