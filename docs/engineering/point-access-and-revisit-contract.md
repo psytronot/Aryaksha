@@ -35,3 +35,10 @@ The reported metric is the **maximum observed start-to-start interval between co
 - First/last boundary censoring is reported separately.
 
 This finite-window statistic is not a long-term periodic revisit guarantee. A longer analysis interval or independent mission benchmark is needed for mission-level revisit claims.
+
+
+## Event input and numerical guardrails — 2026-12-02
+
+A separate regression module now checks that hidden-event detection rejects non-finite sample epochs/margins, duplicate or descending sample epochs, non-finite evaluator results and invalid event tolerances. It also checks that exact zero-valued bracket endpoints are returned without unnecessary bisection.
+
+These are input-contract and numerical-safety checks. They do not prove event completeness between sample epochs, remove the bounded-subdivision limitation, or resolve the 307-versus-314 cross-engine access mismatch.
