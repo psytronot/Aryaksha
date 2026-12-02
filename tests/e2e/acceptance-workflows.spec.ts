@@ -99,7 +99,8 @@ test('mobile tracking supports catalogue groups, name filtering and pass CSV exp
   await expect(page.getByText('Live data loaded · 1 objects · Active satellites')).toBeVisible();
 
   await page.getByPlaceholder('Filter by satellite name').fill('ISS');
-  await expect(page.locator('.sat-track-field').filter({ hasText: 'SELECTED OBJECT' }).locator('select option')).toHaveCount(1);
+  await expect(page.locator('.sat-track-field').filter({ hasText: 'SELECTED OBJECT' }).locator('select option')).toHaveCount(2);
+  await expect(page.locator('.sat-track-field').filter({ hasText: 'SELECTED OBJECT' }).locator('select option').last()).toHaveText('ISS (ZARYA)');
 
   await page.getByLabel('LATITUDE · DEG').fill('0');
   await page.getByLabel('LONGITUDE · DEG').fill('0');
