@@ -521,10 +521,16 @@ export function propulsionAnalysis(spacecraft:Spacecraft,payloadMassKg:number){
     return {valid:false as const,error:invalidReason,wetMassKg:NaN,dryPlusPayloadKg:NaN,deltaVms:NaN,massFlowKgs:NaN,burnTimeS:NaN,initialAccelerationMs2:NaN};
   }
   const prop=spacecraft.propellantKg,m0=spacecraft.dryMassKg+payloadMassKg+prop,mf=spacecraft.dryMassKg+payloadMassKg;
+  if (!Number.isFinite(m0) || !Number.isFinite(mf) || m0 <= 0 || mf <= 0) {
+    return {valid:false as const,error:'Propulsion wet and dry-plus-payload mass calculations must remain finite and positive.',wetMassKg:NaN,dryPlusPayloadKg:NaN,deltaVms:NaN,massFlowKgs:NaN,burnTimeS:NaN,initialAccelerationMs2:NaN};
+  }
   const deltaV=prop>0?spacecraft.ispS*G0*Math.log(m0/mf):0;
   const massFlow=spacecraft.thrustN>0?spacecraft.thrustN/(spacecraft.ispS*G0):0;
   const burnTime=massFlow>0?prop/massFlow:0;
   const initialAcceleration=spacecraft.thrustN/m0;
+  if (![deltaV,massFlow,burnTime,initialAcceleration].every(Number.isFinite)) {
+    return {valid:false as const,error:'Propulsion derived results overflowed or are not finite for the supplied inputs.',wetMassKg:NaN,dryPlusPayloadKg:NaN,deltaVms:NaN,massFlowKgs:NaN,burnTimeS:NaN,initialAccelerationMs2:NaN};
+  }
   return{valid:true as const,wetMassKg:m0,dryPlusPayloadKg:mf,deltaVms:deltaV,massFlowKgs:massFlow,burnTimeS:burnTime,initialAccelerationMs2:initialAcceleration};
 }
 export function maneuverDeltaV(before:OrbitDesign,afterAltitudeKm:number,afterInclinationDeg:number){
