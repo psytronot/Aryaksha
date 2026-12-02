@@ -3,6 +3,7 @@ import {
   EARTH_RADIUS,
   MU,
   eciToEcef,
+  elementsToState,
   ecefToEci,
   propagate,
   propagateState,
@@ -23,6 +24,13 @@ const leoOrbit: Elements = {
 };
 
 describe('two-body Kepler propagation', () => {
+  test('rejects invalid Keplerian elements and non-finite propagation time at the public model boundary', () => {
+    expect(() => elementsToState({ ...leoOrbit, a: 0 })).toThrow(/semi.major axis/i);
+    expect(() => elementsToState({ ...leoOrbit, e: 1 })).toThrow(/eccentricity/i);
+    expect(() => elementsToState({ ...leoOrbit, i: Number.NaN })).toThrow(/inclination/i);
+    expect(() => propagate(leoOrbit, Number.NaN)).toThrow(/elapsed time/i);
+  });
+
   test('advances true anomaly and position with elapsed time', () => {
     const next = propagate(leoOrbit, 20);
     const initialState = propagateState(leoOrbit, 0);
