@@ -78,7 +78,7 @@ function App() {
   // Keep the workspace navigable while invalid user-entered elements are shown
   // and reported. Derived views use a clearly flagged safe display orbit only;
   // verification checks are invalidated below and never pass on this fallback.
-  const calculationOrbit = orbitIsValid ? orbit : orbitFromAltitude(550, 97.6);
+  const calculationOrbit = useMemo(() => orbitIsValid ? orbit : orbitFromAltitude(550, 97.6), [orbit, orbitIsValid]);
   const summary = useMemo(() => orbitalSummary(calculationOrbit), [calculationOrbit]);
   const duration = Math.max(3600, summary.period * 2);
   const model = useMemo(() => sampleOrbitAtEpoch(calculationOrbit, duration, ANALYSIS_EPOCH, 20), [calculationOrbit, duration]);
