@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orbitFromAltitude, validateEngineeringInputs, propulsionAnalysis, maneuverDeltaV, type Mission, type Payload, type Spacecraft } from '../src/engineering';
+import { orbitFromAltitude, validateEngineeringInputs, propulsionAnalysis, maneuverDeltaV, systemVerification, type Mission, type Payload, type Spacecraft } from '../src/engineering';
 
 const mission: Mission = {
   name: 'Validation fixture', type: 'Technology Demonstration', target: 'Label',
@@ -44,6 +44,16 @@ describe('engineering input validation and diagnostics', () => {
     const invalidInclination = maneuverDeltaV(orbit, 600, 181);
     expect(invalidAltitude.valid).toBe(false);
     expect(invalidInclination.valid).toBe(false);
+  });
+
+  it('labels the generated reference maneuver as a demonstration scenario, not a mission requirement', () => {
+    const orbit = orbitFromAltitude(550, 97.6);
+    const result = systemVerification(mission, payload, spacecraft, orbit, new Date('2026-01-01T00:00:00.000Z'));
+    expect(result.maneuverScenario).toMatchObject({
+      targetAltitudeKm: 650,
+      targetInclinationDeg: 97.6,
+    });
+    expect(result.maneuverScenario.basis).toMatch(/not a mission requirement/i);
   });
 
   it('accepts valid inputs and preserves physically meaningful zero duty cycles and equatorial coordinates', () => {
