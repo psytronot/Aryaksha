@@ -22,4 +22,17 @@ describe('spacecraft component mass-property aggregation', () => {
       { name: 'Invalid', massKg: -1, positionM: [0, 0, 0], inertiaKgM2: [1, 1, 1, 0, 0, 0] },
     ])).toThrow(/mass/i);
   });
+
+  it('rejects finite component values whose aggregate arithmetic overflows', () => {
+    const extreme = {
+      name: 'Extreme component', massKg: Number.MAX_VALUE,
+      positionM: [Number.MAX_VALUE, 0, 0] as [number, number, number],
+      inertiaKgM2: [1, 1, 1, 0, 0, 0] as [number, number, number, number, number, number],
+    };
+    expect(() => aggregateMassProperties([extreme, { ...extreme, name: 'Second extreme component' }])).toThrow(/overflow|finite aggregate/i);
+    expect(() => aggregateMassProperties([{
+      ...extreme, massKg: 1, positionM: [Number.MAX_VALUE, 0, 0],
+    }])).toThrow(/overflow|finite aggregate/i);
+  });
+
 });
