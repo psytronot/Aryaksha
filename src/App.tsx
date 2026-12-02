@@ -16,7 +16,7 @@ import { computeDayNightBoundary, solarSubpoint } from './daynight';
 import {
   Mission, Payload, Spacecraft, OrbitDesign, orbitFromAltitude, missionGeometry,
   propulsionAnalysis, maneuverDeltaV, adcsAnalysis, powerAnalysis, thermalAnalysis,
-  communicationsAnalysis, systemVerification, regionalMissionCoverage, formatNumber
+  communicationsAnalysis, systemVerification, validateEngineeringInputs, regionalMissionCoverage, formatNumber
 } from './engineering';
 
 const ANALYSIS_EPOCH = new Date(SIMULATION_EPOCH);
@@ -73,23 +73,42 @@ function App() {
   const [maneuverAltitude, setManeuverAltitude] = useState(700);
   const [maneuverInclination, setManeuverInclination] = useState(97.6);
 
-  const summary = useMemo(() => orbitalSummary(orbit), [orbit]);
+  const orbitIsValid = [orbit.altitudeKm, orbit.a, orbit.e, orbit.i, orbit.raan, orbit.argp, orbit.nu].every(Number.isFinite)
+    && orbit.altitudeKm > 0 && orbit.a > EARTH_RADIUS && orbit.e >= 0 && orbit.e < 1 && orbit.i >= 0 && orbit.i <= 180;
+  // Keep the workspace navigable while invalid user-entered elements are shown
+  // and reported. Derived views use a clearly flagged safe display orbit only;
+  // verification checks are invalidated below and never pass on this fallback.
+  const calculationOrbit = orbitIsValid ? orbit : orbitFromAltitude(550, 97.6);
+  const summary = useMemo(() => orbitalSummary(calculationOrbit), [calculationOrbit]);
   const duration = Math.max(3600, summary.period * 2);
-  const model = useMemo(() => sampleOrbitAtEpoch(orbit, duration, ANALYSIS_EPOCH, 20), [orbit, duration]);
+  const model = useMemo(() => sampleOrbitAtEpoch(calculationOrbit, duration, ANALYSIS_EPOCH, 20), [calculationOrbit, duration]);
   const currentState = useMemo(() => {
-    const s = propagateStateAtEpoch(orbit, Math.min(seconds, duration), ANALYSIS_EPOCH);
+    const s = propagateStateAtEpoch(calculationOrbit, Math.min(seconds, duration), ANALYSIS_EPOCH);
     const epoch = new Date(s.stateVector.epoch);
     const lla = stateToLla(s.r, epoch);
     return { ...s, ...lla, time: epoch.toISOString() };
-  }, [orbit, seconds, duration]);
-  const geometry = useMemo(() => missionGeometry(mission, payload, orbit, ANALYSIS_EPOCH), [mission, payload, orbit]);
-  const verification = useMemo(() => systemVerification(mission, payload, spacecraft, orbit, ANALYSIS_EPOCH), [mission, payload, spacecraft, orbit]);
+  }, [calculationOrbit, seconds, duration]);
+  const geometry = useMemo(() => missionGeometry(mission, payload, calculationOrbit, ANALYSIS_EPOCH), [mission, payload, calculationOrbit]);
+  const verification = useMemo(() => {
+    const validation = validateEngineeringInputs(mission, payload, spacecraft, orbit);
+    const result = systemVerification(mission, payload, spacecraft, calculationOrbit, ANALYSIS_EPOCH);
+    if (orbitIsValid && validation.valid) return result;
+    const checks = result.checks.map(check => ({ ...check, value: NaN, pass: false }));
+    return {
+      ...result,
+      validInputs: false,
+      inputValidation: validation,
+      checks,
+      passCount: 0,
+      failCount: checks.length,
+    };
+  }, [mission, payload, spacecraft, orbit, calculationOrbit, orbitIsValid]);
   const propulsion = useMemo(() => propulsionAnalysis(spacecraft, payload.massKg), [spacecraft, payload.massKg]);
-  const power = useMemo(() => powerAnalysis(mission, payload, spacecraft, orbit), [mission, payload, spacecraft, orbit]);
+  const power = useMemo(() => powerAnalysis(mission, payload, spacecraft, calculationOrbit), [mission, payload, spacecraft, calculationOrbit]);
   const thermal = useMemo(() => thermalAnalysis(payload, spacecraft), [payload, spacecraft]);
-  const comms = useMemo(() => communicationsAnalysis(mission, payload, spacecraft, orbit, ANALYSIS_EPOCH), [mission, payload, spacecraft, orbit]);
-  const adcs = useMemo(() => adcsAnalysis(spacecraft, payload, orbit), [spacecraft, payload, orbit]);
-  const maneuver = useMemo(() => maneuverDeltaV(orbit, maneuverAltitude, maneuverInclination), [orbit, maneuverAltitude, maneuverInclination]);
+  const comms = useMemo(() => communicationsAnalysis(mission, payload, spacecraft, calculationOrbit, ANALYSIS_EPOCH), [mission, payload, spacecraft, calculationOrbit]);
+  const adcs = useMemo(() => adcsAnalysis(spacecraft, payload, calculationOrbit), [spacecraft, payload, calculationOrbit]);
+  const maneuver = useMemo(() => maneuverDeltaV(calculationOrbit, maneuverAltitude, maneuverInclination), [calculationOrbit, maneuverAltitude, maneuverInclination]);
 
   useEffect(() => {
     localStorage.setItem('orbital-lab-coach-enabled', String(coachEnabled));
@@ -256,11 +275,11 @@ function App() {
           {view === 'orbit' && <OrbitView orbit={orbit} updateOrbit={updateOrbit} maneuverAltitude={maneuverAltitude} setManeuverAltitude={setManeuverAltitude} maneuverInclination={maneuverInclination} setManeuverInclination={setManeuverInclination} maneuver={maneuver} applyPreset={applyPreset} selectedPreset={selectedPreset} />}
           {view === 'simulation' && <SimulationView model={model} current={currentState} seconds={seconds} duration={duration} running={running} setRunning={setRunning} playback={playback} setPlayback={setPlayback} setSeconds={setSeconds} mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} footprintAngle={geometry.footprintDeg} applyPreset={applyPreset} selectedPreset={selectedPreset} updateOrbit={updateOrbit} go={setView} />}
           {view === 'tracking' && <SatelliteTrackingView />}
-          {view === 'missionAnalysis' && <MissionAnalysisView initialAltitudeKm={orbit.altitudeKm} initialInclinationDeg={orbit.i} initialEccentricity={orbit.e} />}
-          {view === 'regionalCoverage' && <RegionalCoverageView orbit={orbit} payload={payload} minElevationDeg={mission.minElevationDeg} />}
-          {view === 'analysis' && <AnalysisView mission={mission} orbit={orbit} geometry={geometry} power={power} thermal={thermal} comms={comms} adcs={adcs} propulsion={propulsion} />}
+          {view === 'missionAnalysis' && <MissionAnalysisView initialAltitudeKm={calculationOrbit.altitudeKm} initialInclinationDeg={calculationOrbit.i} initialEccentricity={calculationOrbit.e} />}
+          {view === 'regionalCoverage' && <RegionalCoverageView orbit={calculationOrbit} payload={payload} minElevationDeg={mission.minElevationDeg} />}
+          {view === 'analysis' && <AnalysisView mission={mission} orbit={calculationOrbit} geometry={geometry} power={power} thermal={thermal} comms={comms} adcs={adcs} propulsion={propulsion} />}
           {view === 'verification' && <VerificationView verification={verification} />}
-          {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} summary={summary} geometry={geometry} verification={verification} onExport={exportReport} />}
+          {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={calculationOrbit} summary={summary} geometry={geometry} verification={verification} onExport={exportReport} />}
           {view === 'instructions' && <InstructionsView />}
           {view === 'tools' && <ToolsView />}
           </Suspense>
@@ -462,12 +481,14 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
 }
 
 function OrbitView({ orbit, updateOrbit, maneuverAltitude, setManeuverAltitude, maneuverInclination, setManeuverInclination, maneuver, applyPreset, selectedPreset }: { orbit: OrbitDesign; updateOrbit: (p: Partial<OrbitDesign>) => void; maneuverAltitude: number; setManeuverAltitude: (n: number) => void; maneuverInclination: number; setManeuverInclination: (n: number) => void; maneuver: ReturnType<typeof maneuverDeltaV>; applyPreset: (name: string, altitude: number, inclination: number) => void; selectedPreset: string }) {
-  const summary = orbitalSummary(orbit);
+  const orbitValid = [orbit.altitudeKm, orbit.a, orbit.e, orbit.i, orbit.raan, orbit.argp, orbit.nu].every(Number.isFinite) && orbit.altitudeKm > 0 && orbit.a > EARTH_RADIUS && orbit.e >= 0 && orbit.e < 1 && orbit.i >= 0 && orbit.i <= 180;
+  const summary = orbitValid ? orbitalSummary(orbit) : { rp: NaN, ra: NaN, period: NaN, speed: NaN, energy: NaN, h: NaN };
   const presets = [['LEO Technology Demo',400,51.6],['ISS-class',420,51.6],['Sun-Synchronous Reference',550,97.6],['SAR / SSO Reference',650,98],['Weather / Polar',820,98.7],['GNSS MEO',20200,55],['GEO Communications',35786,0]] as const;
   return <div className="page">
     <PageHeader eyebrow="04 · ORBIT & MANEUVER" title="Make the orbital mechanics visible." text="Edit the classical elements, inspect the state consequences and design a maneuver from one orbit to another." />
     <div className="orbit-layout">
       <Card title="Classical orbital elements" icon={<Orbit size={17} />}>
+        {!orbitValid && <div role="alert" className="callout"><TriangleAlert size={15}/><span><b>Invalid orbit inputs.</b> Derived orbit metrics are suspended. Open Verification to review the failed input checks.</span></div>}
         <div className="field-grid">
           <Field label="ALTITUDE" value={orbit.altitudeKm} unit="km" type="number" onChange={v => updateOrbit({ altitudeKm: Number(v) })} />
           <Field label="ECCENTRICITY" value={orbit.e} type="number" onChange={v => updateOrbit({ e: Number(v) })} />
