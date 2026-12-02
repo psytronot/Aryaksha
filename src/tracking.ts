@@ -186,7 +186,15 @@ export type GroundTrackSegment = SubPoint[];
  * Input longitude must use the conventional [-180, 180] degree range.
  */
 export function generateContinuousGroundTrack(points: SubPoint[]): GroundTrackSegment[] {
+  if (!Array.isArray(points)) throw new Error('Ground-track points must be an array.');
   if (points.length === 0) return [];
+  for (const [index, point] of points.entries()) {
+    if (!point || ![point.lat, point.lon, point.alt, point.epoch].every(Number.isFinite)) {
+      throw new Error(`Ground-track point ${index + 1} must contain finite latitude, longitude, altitude and epoch values.`);
+    }
+    if (point.lat < -90 || point.lat > 90) throw new Error(`Ground-track point ${index + 1} latitude must be in [-90, 90] degrees.`);
+    if (point.lon < -180 || point.lon > 180) throw new Error(`Ground-track point ${index + 1} longitude must be in [-180, 180] degrees.`);
+  }
 
   const segments: GroundTrackSegment[] = [];
   let currentSegment: GroundTrackSegment = [{ ...points[0] }];
@@ -231,13 +239,16 @@ export function sgp4Summary(t: Tracking) {
   const period = (2 * Math.PI * 60) / n;
   const a = Math.cbrt(mu / (n / 60) ** 2);
   const e = Number(s.ecco);
+  const inclinationRad = Number(s.inclo);
+  if (!Number.isFinite(e) || e < 0 || e >= 1) throw new Error('Invalid SGP4 eccentricity for elliptic orbital summary.');
+  if (!Number.isFinite(inclinationRad) || inclinationRad < 0 || inclinationRad > Math.PI) throw new Error('Invalid SGP4 inclination.');
   const energy = -mu / (2 * a);
-  const h = Math.sqrt(Math.max(0, mu * a * (1 - e * e)));
+  const h = Math.sqrt(mu * a * (1 - e * e));
   return {
     period,
     a,
     e,
-    i: (Number(s.inclo) * 180) / Math.PI,
+    i: (inclinationRad * 180) / Math.PI,
     rp: a * (1 - e),
     ra: a * (1 + e),
     energy,
