@@ -184,6 +184,23 @@ describe('TLE ingestion provenance and validation', () => {
     expect(state.sourceIdentity).toContain('25544');
   });
 
+  it('records the SGP4 gravity constant model in tracking and propagated-state provenance', () => {
+    const tracking = parseTle('ISS fixture', line1, line2);
+    const state = propagateSgp4(tracking, tracking.epoch);
+    expect(tracking.sourceIdentity).toContain('gravity WGS72');
+    expect(state).toHaveProperty('gravityModel', 'WGS72');
+  });
+
+  it('surfaces each standard propagation-time error code without returning a state', () => {
+    const tracking = parseTle('ISS error fixture', line1, line2);
+    for (const code of [1, 2, 3, 4, 5, 6]) {
+      tracking.satrec.error = code;
+      expect(() => propagateSgp4(tracking, tracking.epoch)).toThrow(
+        new RegExp(`SGP4 propagation failed \\(code ${code}\\)`),
+      );
+    }
+  });
+
   it('rejects a checksum mismatch and mismatched catalog numbers', () => {
     expect(() => parseTle('bad checksum', line1.slice(0, 68) + (line1[68] === '9' ? '8' : '9'), line2)).toThrow(/checksum/i);
     const mismatched = checksum('2 43013  51.6461 211.2001 0002185  95.3861  23.3182 15.4930262925635');
