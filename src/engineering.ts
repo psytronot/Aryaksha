@@ -118,25 +118,25 @@ export function detectHiddenThresholdWindows(
   if (!Number.isFinite(eventToleranceSeconds) || eventToleranceSeconds <= 0) {
     throw new Error('Hidden-event detection requires a positive finite event tolerance.');
   }
+  if (!Array.isArray(samples)) throw new Error('Hidden-event samples must be an array.');
+  if (samples.length < 2) return [];
+  for (let index = 0; index < samples.length; index += 1) {
+    const sample = samples[index];
+    if (![sample.timeSeconds, sample.margin].every(Number.isFinite)
+      || (index > 0 && sample.timeSeconds <= samples[index - 1].timeSeconds)) {
+      throw new Error('Hidden-event samples must contain ordered finite times and margins.');
+    }
+  }
+
   const hidden: AccessWindow[] = [];
   const marginTolerance = 1e-6;
   const maximumToleranceSeconds = Math.min(0.001, eventToleranceSeconds / 10);
-  for (let index = 1; index < samples.length - 1; index += 1) {
-    const left = samples[index - 1];
-    const centre = samples[index];
-    const right = samples[index + 1];
-    if (![left.timeSeconds, left.margin, centre.timeSeconds, centre.margin,
-      right.timeSeconds, right.margin].every(Number.isFinite)
-      || left.timeSeconds >= centre.timeSeconds || centre.timeSeconds >= right.timeSeconds) {
-      throw new Error('Hidden-event samples must contain ordered finite times and margins.');
-    }
-    if (left.margin >= 0 || centre.margin >= 0 || right.margin >= 0
-      || centre.margin < left.margin || centre.margin < right.margin
-      || (centre.margin === left.margin && centre.margin === right.margin)) continue;
+  const subdivisionsPerInterval = 4;
+  const ratio = (Math.sqrt(5) - 1) / 2;
 
-    let lower = left.timeSeconds;
-    let upper = right.timeSeconds;
-    const ratio = (Math.sqrt(5) - 1) / 2;
+  const refineMaximum = (leftSeconds: number, rightSeconds: number): AccessWindow | null => {
+    let lower = leftSeconds;
+    let upper = rightSeconds;
     let x1 = upper - ratio * (upper - lower);
     let x2 = lower + ratio * (upper - lower);
     let f1 = evaluate(x1), f2 = evaluate(x2);
@@ -163,26 +163,68 @@ export function detectHiddenThresholdWindows(
     }
     const peakTime = f1 >= f2 ? x1 : x2;
     const peakMargin = Math.max(f1, f2);
-    if (peakMargin < -marginTolerance) continue;
-
-    const rise = refineThresholdCrossing(
-      timeSeconds => evaluate(timeSeconds) + (peakMargin < 0 ? -peakMargin : 0),
-      left.timeSeconds, peakTime, eventToleranceSeconds,
-    );
-    const set = refineThresholdCrossing(
-      timeSeconds => evaluate(timeSeconds) + (peakMargin < 0 ? -peakMargin : 0),
-      peakTime, right.timeSeconds, eventToleranceSeconds,
-    );
+    if (peakMargin < -marginTolerance) return null;
+    const thresholdOffset = peakMargin < 0 ? -peakMargin : 0;
+    const predicate = (timeSeconds: number) => evaluate(timeSeconds) + thresholdOffset;
+    const rise = refineThresholdCrossing(predicate, leftSeconds, peakTime, eventToleranceSeconds);
+    const set = refineThresholdCrossing(predicate, peakTime, rightSeconds, eventToleranceSeconds);
     if (!rise.converged || !set.converged) {
       throw new Error('Hidden-event boundary refinement did not converge.');
     }
-    hidden.push({
+    return {
       startSeconds: rise.timeSeconds,
       endSeconds: Math.max(rise.timeSeconds, set.timeSeconds),
       startCensored: false,
       endCensored: false,
-    });
+    };
+  };
+
+  // Retain the original three-sample local-maximum search for tangent contacts
+  // whose peak lies on an original sample epoch.
+  for (let index = 1; index < samples.length - 1; index += 1) {
+    const left = samples[index - 1];
+    const centre = samples[index];
+    const right = samples[index + 1];
+    if (left.margin >= 0 || centre.margin >= 0 || right.margin >= 0
+      || centre.margin < left.margin || centre.margin < right.margin
+      || (centre.margin === left.margin && centre.margin === right.margin)) continue;
+    const window = refineMaximum(left.timeSeconds, right.timeSeconds);
+    if (window) hidden.push(window);
   }
+
+  // Subdivide every all-negative sample interval into four cells. This finds
+  // multiple narrow maxima separated by a negative valley inside one original
+  // cadence interval, which a single three-sample search can miss.
+  for (let index = 0; index < samples.length - 1; index += 1) {
+    const left = samples[index];
+    const right = samples[index + 1];
+    if (left.margin >= 0 || right.margin >= 0) continue;
+    const dense: { timeSeconds: number; margin: number }[] = [left];
+    for (let part = 1; part < subdivisionsPerInterval; part += 1) {
+      const timeSeconds = left.timeSeconds
+        + (right.timeSeconds - left.timeSeconds) * part / subdivisionsPerInterval;
+      const margin = evaluate(timeSeconds);
+      if (!Number.isFinite(margin)) throw new Error('Hidden-event subdivision evaluator must return finite margins.');
+      dense.push({ timeSeconds, margin });
+    }
+    dense.push(right);
+
+    for (let peakIndex = 1; peakIndex < dense.length - 1; peakIndex += 1) {
+      const peak = dense[peakIndex];
+      if (peak.margin < dense[peakIndex - 1].margin
+        || peak.margin < dense[peakIndex + 1].margin
+        || peak.margin < -marginTolerance) continue;
+
+      let leftIndex = peakIndex - 1;
+      while (leftIndex > 0 && dense[leftIndex].margin >= 0) leftIndex -= 1;
+      let rightIndex = peakIndex + 1;
+      while (rightIndex < dense.length - 1 && dense[rightIndex].margin >= 0) rightIndex += 1;
+      if (dense[leftIndex].margin >= 0 || dense[rightIndex].margin >= 0) continue;
+      const window = refineMaximum(dense[leftIndex].timeSeconds, dense[rightIndex].timeSeconds);
+      if (window) hidden.push(window);
+    }
+  }
+
   const ordered = hidden.sort((a, b) => a.startSeconds - b.startSeconds);
   const merged: AccessWindow[] = [];
   for (const window of ordered) {
