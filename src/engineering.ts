@@ -292,7 +292,19 @@ export function summarizeRevisit(windows: AccessWindow[], analysisWindowSeconds:
 }
 
 
-export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesign,analysisEpoch:Date){
+export type MissionGeometryAnalysisOptions = {
+  durationSeconds?: number;
+  sampleCadenceSeconds?: number;
+  eventTimeToleranceSeconds?: number;
+};
+
+export function missionGeometry(
+  mission: Mission,
+  payload: Payload,
+  orbit: OrbitDesign,
+  analysisEpoch: Date,
+  options: MissionGeometryAnalysisOptions = {},
+) {
   const invalid = (error: string) => ({target:null,footprintDeg:0,footprintRadiusKm:0,horizonDeg:0,accessCount:0,accessFraction:0,accessSeconds:0,revisitDays:Infinity,passesWithinRequirement:false,valid:false as const,error});
   if (!(analysisEpoch instanceof Date) || !Number.isFinite(analysisEpoch.getTime())) return invalid('Mission geometry analysis epoch must be a valid Date.');
   if (!mission || !payload || !orbit) return invalid('Mission, payload and orbit inputs are required.');
@@ -315,7 +327,14 @@ export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesig
     return {target:null,footprintDeg:0,footprintRadiusKm:0,horizonDeg:0,accessCount:0,accessFraction:0,accessSeconds:0,revisitDays:Infinity,passesWithinRequirement:false,valid:false,error:'Target longitude must be between -180 and 180 degrees.'};
   }
   const target = { lat: point.latitudeDeg, lon: point.longitudeDeg, datum: point.datum };
-  const footprintDeg=footprintCentralAngleDeg(orbit.altitudeKm,payload.fovDeg), horizonDeg=horizonCentralAngleDeg(orbit.altitudeKm,mission.minElevationDeg), duration=48*3600, step=30, eventToleranceSeconds=0.1;
+  const duration = options.durationSeconds ?? 48 * 3600;
+  const step = options.sampleCadenceSeconds ?? 30;
+  const eventToleranceSeconds = options.eventTimeToleranceSeconds ?? 0.1;
+  if (!Number.isFinite(duration) || duration <= 0) return invalid('Mission geometry analysis duration must be finite and positive.');
+  if (!Number.isFinite(step) || step <= 0) return invalid('Mission geometry sample cadence must be finite and positive.');
+  if (!Number.isFinite(eventToleranceSeconds) || eventToleranceSeconds <= 0) return invalid('Mission geometry event tolerance must be finite and positive.');
+  if (Math.ceil(duration / step) + 1 > 100_000) return invalid('Mission geometry analysis exceeds the 100,000-sample budget.');
+  const footprintDeg=footprintCentralAngleDeg(orbit.altitudeKm,payload.fovDeg), horizonDeg=horizonCentralAngleDeg(orbit.altitudeKm,mission.minElevationDeg);
   const samples=sampleOrbitAtEpoch(orbit,duration,analysisEpoch,step);
   const accessMarginAt = (timeSeconds:number) => {
     const state=propagateStateAtEpoch(orbit,timeSeconds,analysisEpoch);
