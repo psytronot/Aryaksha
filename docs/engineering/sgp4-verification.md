@@ -1,6 +1,6 @@
 # SGP4 verification and operation-mode contract — Task 30
 
-**Disposition:** VALLADO REFERENCE REGIMES AND ERROR DESCRIPTIONS IMPLEMENTED; FULL MODE/ERROR-PATH AUDIT REMAINS OPEN.
+**Disposition:** IMPROVED-MODE / WGS72 PROVENANCE AND A REAL PROPAGATION ERROR PATH ARE TESTED; FULL ERROR-CODE AND MODE AUDIT REMAINS OPEN.
 
 ## Reference verification already present
 
@@ -14,7 +14,7 @@ The reference values are retained in their source units (km and km/s) with expli
 
 ## Explicit library mode
 
-The current `satellite.js` 6.0.1 `twoline2satrec` API initializes in improved mode (`i`). Aryaksha now records this as `operationMode: IMPROVED` in the parsed tracking object and propagated state provenance, and rejects unexpected modes.
+The current `satellite.js` 6.0.1 `twoline2satrec` API initializes in improved mode (`i`) and uses the WGS-72 gravity constants. Aryaksha records `operationMode: IMPROVED` and `gravityModel: WGS72` in the parsed tracking object and propagated-state provenance, and rejects unexpected operation modes. The source identity now carries both choices.
 
 The current public wrapper does not expose an AFSPC-mode selection argument. Therefore, Aryaksha does not claim AFSPC-mode parity with historical Vallado output. The existing object 00005 test documents the expected small differences from the AFSPC reference.
 
@@ -30,11 +30,11 @@ The standard Vallado SGP4 codes are mapped to deterministic descriptions:
 5. sub-orbital epoch elements;
 6. satellite decay.
 
-Unknown codes remain explicit and are not silently converted into a successful state.
+Unknown codes remain explicit and are not silently converted into a successful state. The propagation wrapper now checks the library's post-propagation error field and refuses to return a state when the SGP4 engine reports a non-zero code. A real invalid-eccentricity propagation case verifies error code 1 and its surfaced diagnostic; the full standard-code description map (1–6) is also tested.
 
 ## Remaining acceptance gates
 
-- Add direct regression fixtures that force each propagation-time error code, not only test the description map.
+- Add independent fixtures that force propagation-time error codes 2–6; only the real error-1 path is currently forced end-to-end.
 - Verify the deep-space resonance branches and operation-mode behavior against independent reference vectors.
 - Decide whether AFSPC support is required; if so, select a library/API that exposes it and pin its exact version.
 - Include gravity-constant model selection and source provenance in the SGP4 result contract.
