@@ -48,6 +48,39 @@ describe('WGS84 regional polygon contract', () => {
     })).toThrow(/inside/i);
   });
 
+  it('samples a north-polar cap across all longitudes', () => {
+    const polar: Wgs84Polygon = {
+      type: 'Polygon', crs: 'WGS84',
+      coordinates: [[
+        [-180, 80], [-90, 80], [0, 80], [90, 80], [180, 80], [-180, 80],
+      ]],
+    };
+    expect(validateWgs84Polygon(polar).valid).toBe(true);
+    const grid = sampleWgs84PolygonArea(polar, 1);
+    expect(grid.sampleCount).toBeGreaterThan(0);
+    expect(grid.samples.some(point => point.latitudeDeg > 89)).toBe(true);
+    expect(grid.samples.every(point => point.latitudeDeg >= 80 && point.latitudeDeg < 90)).toBe(true);
+  });
+
+  it('samples a south-polar cap and rejects ambiguous global winding', () => {
+    const polar: Wgs84Polygon = {
+      type: 'Polygon', crs: 'WGS84',
+      coordinates: [[
+        [-180, -80], [-90, -80], [0, -80], [90, -80], [180, -80], [-180, -80],
+      ]],
+    };
+    const grid = sampleWgs84PolygonArea(polar, 1);
+    expect(grid.sampleCount).toBeGreaterThan(0);
+    expect(grid.samples.some(point => point.latitudeDeg < -89)).toBe(true);
+    const ambiguous: Wgs84Polygon = {
+      type: 'Polygon', crs: 'WGS84',
+      coordinates: [[
+        [-180, -10], [-90, 10], [0, -10], [90, 10], [180, -10], [-180, -10],
+      ]],
+    };
+    expect(() => validateWgs84Polygon(ambiguous)).toThrow(/ambiguous global longitude winding/i);
+  });
+
   it('handles a polygon crossing the antimeridian', () => {
     const dateline: Wgs84Polygon = {
       type: 'Polygon', crs: 'WGS84',
