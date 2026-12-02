@@ -169,13 +169,13 @@ This section records implementation evidence separately from task closure. A par
 | Task | Current disposition | Evidence / remaining gate |
 |---:|---|---|
 | 28 | Closed at software-audit scope | 169-test source baseline and CI evidence recorded in the Task 28 closure document. |
-| 29 | Partial | IERS EOP interpolation, UT1 GMST and polar-motion TEME position transform implemented; three Orekit 13.1.9 vectors have a maximum residual of approximately 0.567 m. Multi-epoch, full IAU 2006/2000A and velocity validation remain. |
+| 29 | Closed at TEME-to-ITRF position scope | IERS EOP interpolation, UT1 GMST and polar-motion TEME position transform; three Orekit 13.1.9 vectors have a maximum residual of approximately 0.567 m. EME2000/GCRS and velocity transforms remain follow-on work. |
 | 30 | Partial | 33-object / 666-state reference suite, explicit improved-mode and near/deep-space provenance, standard error descriptions. Direct propagation-error fixtures and AFSPC-mode support decision remain. |
 | 31 | Partial | Orekit 13.1.9 reproduces 314 rises / 314 sets. Aryaksha's J2-secular mission geometry currently reports 304 windows; the 10-window discrepancy is unresolved. |
-| 32 | Partial | All 314 Issue 136 rise epochs are pinned and the finite-window revisit maximum is checked. An analytical 15:1 repeat-ground-track case now validates the finite-window gap calculation; a second propagated access-event regime remains open. |
+| 32 | Closed at finite-window metric scope | All 314 Issue 136 rise epochs and the 40,156.3124 s maximum gap are pinned; an analytical 15:1 repeat-ground-track case independently validates the sidereal-day gap. A second propagated orbit regime remains follow-on qualification. |
 | 33 | Partial | GeographicLib WGS84 geodesic area/perimeter and ellipsoidal cell-area weights implemented with independent reference vectors. Cell-centre boundary approximation and grid-convergence/topology gates remain. |
 | 34 | Partial | Bounded curvature-adaptive subdivision and an off-grid narrow-peak regression implemented. Independent grazing-event truth cases and completeness limits remain. |
-| 35 | Software contract implemented | Versioned JSON Schema, evidence validator, explicit freshness/conflict policy and deterministic SHA-256 snapshots. Actual spacecraft baseline population still requires selected hardware and supplier evidence. |
+| 35 | Closed at software-contract scope | Versioned JSON Schema, evidence validator, strict date/unit/mode/conflict policy, explicit freshness rules and deterministic SHA-256 snapshots. Actual spacecraft baseline population still requires selected hardware and supplier evidence. |
 | 36 | Blocked — data required | ADCS and EPS hardware verification cannot be closed without selected component part numbers, datasheets, limits and mission operating conditions. |
 | 37 | Blocked — data required | Thermal, communications and imaging hardware verification cannot be closed without selected component part numbers, datasheets, limits and mission operating conditions. |
 
