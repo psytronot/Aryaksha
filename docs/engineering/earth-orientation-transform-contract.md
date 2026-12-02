@@ -27,7 +27,7 @@ These values are a reproducible test fixture for interpolation and transform plu
 - EOP records are validated for finite values, supported quality status and strictly increasing MJD.
 - Interpolation is linear between adjacent records and retains `PREDICTED` status if either bracket is predicted.
 - Requests outside the supplied EOP coverage are rejected; there is no extrapolation or silent fallback.
-- `temeToItrfPosition` converts TEME position (km) to terrestrial position (km) using UT1-driven GMST followed by the polar-motion matrix `W = R2(-xp) · R1(-yp)`.
+- `temeToItrfPosition` converts TEME position (km) to terrestrial position (km) using UT1-driven GMST followed by the IERS polar-motion matrix in the coordinate-vector convention.
 - The transformation validates the UTC epoch, input vector and EOP values. The PEF-to-ITRF polar-motion matrix is applied in the coordinate-vector convention verified by the Orekit comparison.
 
 ## Independent Orekit comparison
