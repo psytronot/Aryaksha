@@ -294,3 +294,11 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - CI run [46842674024](https://github.com/psytronot/Aryaksha/actions/runs/46842674024): web typecheck/unit/build, Orekit Maven tests, isolated Orekit preview acceptance, live Orekit integration, browser smoke tests and live deployed UI smoke tests all **PASS**.
 - Production checks included API security headers, strict JSON validation, malformed/null request handling, live Orekit numerical propagation and response schema, and the live UI smoke workflow.
 - This verifies the current deployed service/UI against the acceptance contract. It does not deploy the quality branch to production or establish that unmerged branch code is running in production.
+
+### Task 27 direct-call audit corrections — 2026-12-02
+- Removed the silent `Math.max(0, propellantKg)` in `propulsionAnalysis`; invalid direct inputs now return an explicit invalid result rather than a plausible clamped ΔV.
+- Added direct-call finite/range validation to `maneuverDeltaV`.
+- Made `residualPropellantKg` mandatory in `LaunchVehicleStage`; staging no longer silently assumes a zero residual when the caller omits it.
+- Added regression tests for invalid propulsion, invalid maneuver geometry and missing residual propellant.
+- CI run [46844186034](https://github.com/psytronot/Aryaksha/actions/runs/46844186034): TypeScript typecheck, unit suite (including the new direct-call tests), production build, Orekit Maven tests, and deployed Orekit preview acceptance **PASS**. Live Orekit integration **PASS**; browser suite still running at the time of this note.
+- This closes three identified fallback/direct-call paths, not the entire Task 27 inventory. The remaining exported model calculators and per-result provenance audit remain open.
