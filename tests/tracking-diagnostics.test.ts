@@ -199,3 +199,17 @@ describe('TLE ingestion provenance and validation', () => {
   });
 
 });
+
+describe('SGP4 error-code contract', () => {
+  it('maps all standard Vallado SGP4 error codes to deterministic descriptions', async () => {
+    const { sgp4ErrorDescription } = await import('../src/tracking');
+    expect(sgp4ErrorDescription(1)).toMatch(/eccentricity/i);
+    expect(sgp4ErrorDescription(2)).toMatch(/mean motion/i);
+    expect(sgp4ErrorDescription(3)).toMatch(/perturbed eccentricity/i);
+    expect(sgp4ErrorDescription(4)).toMatch(/semi-latus rectum/i);
+    expect(sgp4ErrorDescription(5)).toMatch(/sub-orbital/i);
+    expect(sgp4ErrorDescription(6)).toMatch(/decayed/i);
+    expect(sgp4ErrorDescription(0)).toMatch(/no error/i);
+    expect(sgp4ErrorDescription(99)).toMatch(/unknown/i);
+  });
+});
