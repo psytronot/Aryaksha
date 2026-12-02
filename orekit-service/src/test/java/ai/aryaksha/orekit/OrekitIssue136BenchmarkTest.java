@@ -123,4 +123,28 @@ class OrekitIssue136BenchmarkTest {
     }
 
 
+    @Test
+    void emitsMultiEpochTemeToItrfReferenceVectors() {
+        Frame teme = FramesFactory.getTEME();
+        Frame itrf = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
+        AbsoluteDate[] dates = {
+            new AbsoluteDate(2004, 1, 20, 0, 0, 0.0, TimeScalesFactory.getUTC()),
+            new AbsoluteDate(2004, 2, 10, 0, 0, 0.0, TimeScalesFactory.getUTC())
+        };
+        Vector3D[] positions = {
+            new Vector3D(4000.0e3, -6000.0e3, 1200.0e3),
+            new Vector3D(6500.0e3, 2000.0e3, 2000.0e3)
+        };
+        int[] mjd = { 53024, 53045 };
+        for (int index = 0; index < dates.length; index++) {
+            Vector3D result = teme.getTransformTo(itrf, dates[index]).transformPosition(positions[index]);
+            System.out.printf(
+                java.util.Locale.ROOT,
+                "OREKIT_TEME_CASE_%d=%.12f,%.12f,%.12f%n",
+                mjd[index], result.getX(), result.getY(), result.getZ());
+            org.junit.jupiter.api.Assertions.assertTrue(
+                Double.isFinite(result.getX()) && Double.isFinite(result.getY()) && Double.isFinite(result.getZ()));
+        }
+    }
+
 }
