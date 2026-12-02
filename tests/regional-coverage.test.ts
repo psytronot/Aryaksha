@@ -174,6 +174,8 @@ describe('regional coverage over an explicit orbital epoch', () => {
     ] as const;
     expect(() => regionalMissionCoverage(...args, 0)).toThrow(/threshold/i);
     expect(() => regionalMissionCoverage(...args, 101)).toThrow(/threshold/i);
+    expect(() => regionalMissionCoverage(square, orbitFromAltitude(550, 0), payload, 0, new Date('invalid'), 60, 30, 50)).toThrow(/epoch/i);
+    expect(() => regionalMissionCoverage(square, orbitFromAltitude(550, 0), payload, 0, new Date('2026-01-01T00:00:00.000Z'), 60, 0, 50)).toThrow(/sample step/i);
     expect(() => regionalMissionCoverage(
       square, orbitFromAltitude(550, 0), payload, 0,
       new Date('2026-01-01T00:00:00.000Z'), 0, 30, 50,
