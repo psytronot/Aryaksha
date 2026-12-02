@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
 
+import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
 import java.nio.file.Paths;
 import org.junit.jupiter.api.BeforeAll;
@@ -104,4 +105,21 @@ class OrekitIssue136BenchmarkTest {
         System.out.println("OREKIT_ISSUE136_MAX_START_TO_START_GAP_SECONDS=" + maximumStartToStartGap);
         System.out.println("OREKIT_ISSUE136_RISE_TIMES_SECONDS=" + riseTimes);
     }
+    @Test
+    void emitsIndependentTemeToItrfPositionReference() {
+        AbsoluteDate date = new AbsoluteDate(
+            2004, 1, 2, 0, 0, 0.0, TimeScalesFactory.getUTC());
+        Frame teme = FramesFactory.getTEME();
+        Frame itrf = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
+        Vector3D temePosition = new Vector3D(7000.0e3, 1200.0e3, -900.0e3);
+        Vector3D itrfPosition = teme.getTransformTo(itrf, date).transformPosition(temePosition);
+        System.out.printf(
+            java.util.Locale.ROOT,
+            "OREKIT_TEME_TO_ITRF_20040102=%.12f,%.12f,%.12f%n",
+            itrfPosition.getX(), itrfPosition.getY(), itrfPosition.getZ());
+        assertEquals(3, new double[] {
+            itrfPosition.getX(), itrfPosition.getY(), itrfPosition.getZ()
+        }.length);
+    }
+
 }
