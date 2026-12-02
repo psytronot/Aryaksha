@@ -11,6 +11,7 @@ export type Tracking = {
   tleLine2: string;
   sourceIdentity: string;
   checksumStatus: 'VALIDATED' | 'NOT_PROVIDED';
+  operationMode: 'IMPROVED' | 'AFSPC';
 };
 
 const lib = () => satellite as any;
@@ -70,6 +71,10 @@ export function parseTle(name: string, l1: string, l2: string): Tracking {
 
   const s = lib();
   const satrec = s.twoline2satrec(line1, line2);
+  if (satrec.operationmode !== 'i' && satrec.operationmode !== 'a') {
+    throw new Error('SGP4 library returned an unsupported operation mode.');
+  }
+  const operationMode = satrec.operationmode === 'a' ? 'AFSPC' : 'IMPROVED';
   if (satrec.error && satrec.error !== 0) {
     throw new Error(`TLE rejected by SGP4 parser (code ${satrec.error}): ${sgp4ErrorDescription(satrec.error)} Check the epoch, checksum and orbital fields.`);
   }
@@ -84,8 +89,9 @@ export function parseTle(name: string, l1: string, l2: string): Tracking {
     catalogNumber: catalogNumber1,
     tleLine1: line1,
     tleLine2: line2,
-    sourceIdentity: `NORAD ${catalogNumber1} · TLE epoch ${epoch.toISOString()} · checksum ${checksumStatus}`,
+    sourceIdentity: `NORAD ${catalogNumber1} · TLE epoch ${epoch.toISOString()} · checksum ${checksumStatus} · SGP4 ${operationMode}`,
     checksumStatus,
+    operationMode,
   };
 }
 
@@ -120,6 +126,7 @@ export function propagateSgp4(t: Tracking, date: Date) {
     tleEpoch: t.epoch.toISOString(),
     sourceIdentity: t.sourceIdentity,
     checksumStatus: t.checksumStatus,
+    operationMode: t.operationMode,
     stateEpoch: date.toISOString(),
     lla: {
       lat: (geo.latitude * 180) / Math.PI,
