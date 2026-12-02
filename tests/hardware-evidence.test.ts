@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import Ajv from 'ajv';
+import { readFileSync } from 'node:fs';
 import {
   createHardwareBaselineSnapshot,
   validateHardwareBaseline,
@@ -105,5 +107,19 @@ describe('spacecraft hardware evidence baseline', () => {
     expect(Object.isFrozen(snapshot)).toBe(true);
     expect(Object.isFrozen(snapshot.baseline)).toBe(true);
     expect(snapshot.baseline).not.toBe(baseline);
+  });
+});
+
+describe('hardware evidence JSON Schema v1', () => {
+  it('accepts the versioned baseline structure and rejects missing traceability fields', () => {
+    const schema = JSON.parse(readFileSync(
+      new URL('../schemas/hardware-evidence-baseline.v1.schema.json', import.meta.url),
+      'utf8',
+    ));
+    const validate = new Ajv({ allErrors: true }).compile(schema);
+    expect(validate(baseline)).toBe(true);
+    const invalid = structuredClone(baseline);
+    invalid.evidence[0].source.page = '';
+    expect(validate(invalid)).toBe(false);
   });
 });
