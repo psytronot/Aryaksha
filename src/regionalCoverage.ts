@@ -231,6 +231,26 @@ export function calculateRegionalCoveragePercent(
   if (!grid || !Array.isArray(grid.samples) || grid.samples.length === 0) {
     throw new Error('A non-empty validated regional coverage grid is required.');
   }
+  if (!Number.isFinite(grid.spacingDeg) || grid.spacingDeg < 0.01 || grid.spacingDeg > 2) {
+    throw new Error('Coverage grid spacing metadata must be finite and within the supported range.');
+  }
+  if (grid.sampleCount !== grid.samples.length) {
+    throw new Error('Coverage grid sample count metadata must match the supplied samples.');
+  }
+  let declaredAreaWeight = 0;
+  for (const [index, sample] of grid.samples.entries()) {
+    if (!sample || ![sample.latitudeDeg, sample.longitudeDeg, sample.areaWeight].every(Number.isFinite)
+      || sample.latitudeDeg < -90 || sample.latitudeDeg > 90
+      || sample.longitudeDeg < -180 || sample.longitudeDeg > 180
+      || sample.areaWeight <= 0) {
+      throw new Error(`Coverage grid sample ${index + 1} must have finite WGS84 coordinates and a positive finite area weight.`);
+    }
+    declaredAreaWeight += sample.areaWeight;
+  }
+  if (!Number.isFinite(grid.estimatedAreaWeight) || grid.estimatedAreaWeight <= 0
+    || Math.abs(declaredAreaWeight - grid.estimatedAreaWeight) > Math.max(1e-9, declaredAreaWeight * 1e-9)) {
+    throw new Error('Coverage grid estimated area weight metadata must match the supplied sample weights.');
+  }
   const { latitudeDeg, longitudeDeg } = subSatellitePoint;
   if (![latitudeDeg, longitudeDeg, footprintCentralAngleDeg].every(Number.isFinite)
     || latitudeDeg < -90 || latitudeDeg > 90 || longitudeDeg < -180 || longitudeDeg > 180
