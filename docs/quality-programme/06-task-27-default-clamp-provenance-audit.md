@@ -80,3 +80,5 @@ The source register distinguishes exact defining constants from conventional or 
 - Ground-track segmentation validates every point's finite latitude/longitude/altitude/epoch and geographic coordinate bounds before antimeridian interpolation.
 - SGP4 orbital summary rejects invalid eccentricity and inclination and no longer clamps a negative angular-momentum radicand into a plausible zero.
 - Regression tests were added in `tests/orbit-propagation.test.ts` and `tests/tracking-diagnostics.test.ts`. CI for these latest commits is pending.
+
+- CI run [46844705003](https://github.com/psytronot/Aryaksha/actions/runs/46844705003) passed typecheck, the full unit suite and production build with these Keplerian, ECEF/LLA, ground-track and SGP4-summary guards. Orekit Maven and deployed preview acceptance also passed; browser and live integration jobs were still running at the checkpoint.
