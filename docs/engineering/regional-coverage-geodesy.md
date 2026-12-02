@@ -36,3 +36,14 @@ The reported grid spacing and area residual must be retained when comparing cove
 - Keep the exact geodesic area distinct from the sampled coverage estimate in API/UI provenance.
 
 Task 33 remains open until grid convergence and topology residual gates are measured and accepted.
+
+
+## Additional regional grid-convergence fixtures — 2026-12-02
+
+The regression suite now measures the sampled-grid residual against the exact GeographicLib WGS84 geodesic area for additional geometries:
+
+- Antimeridian rectangle (179°E to 179°W): 0.25° grid residual is approximately -0.0102%.
+- Concave mid-latitude polygon: the 1° grid residual is approximately +4.86%; the 0.5° grid improves it, and the 0.1° grid residual is approximately +0.843%.
+- Square with a centred 0.5° × 0.5° hole: the boundary-aligned 0.25° grid residual is approximately -0.0109%.
+
+These are deterministic regression fixtures, not global error bounds. The holed-polygon case intentionally uses a boundary-aligned spacing; other spacings can include/exclude boundary cells differently. Polar-cap area convergence and broader hole/topology cases remain separate acceptance work. Coverage percentages still inherit the centre-cell classification approximation.
