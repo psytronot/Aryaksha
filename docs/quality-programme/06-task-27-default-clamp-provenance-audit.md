@@ -93,3 +93,5 @@ The source register distinguishes exact defining constants from conventional or 
 - CI run [46844930251](https://github.com/psytronot/Aryaksha/actions/runs/46844930251) passed TypeScript typecheck and 150 unit tests across 21 files, including the explicit system-verification maneuver scenario test; production build and Orekit Maven tests also passed. Preview/browser/live jobs were still pending at the checkpoint.
 
 - Hidden-event detection now subdivides all-negative sample intervals into four cells before local-maximum probing. The four-way sub-cadence strategy is documented in `docs/engineering/point-access-and-revisit-contract.md`; it improves detection resolution but is not a completeness proof.
+
+- UI boundary: invalid orbit elements previously threw during React rendering after strict model validation. The workspace now keeps the invalid entered values visible, uses a labelled safe display orbit only for non-verification rendering, and forces verification checks to FAIL/N/A until the input is corrected. Playwright regression is pending CI run 46846133556.
