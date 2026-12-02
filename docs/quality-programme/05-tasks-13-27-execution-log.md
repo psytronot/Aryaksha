@@ -314,3 +314,9 @@ Work remains isolated on the named branch and draft PR. Do not merge, deploy, ch
 - `systemVerification` now returns the generated reference maneuver target altitude, target inclination and an explicit basis string stating that it is a demonstration scenario, not a mission requirement.
 - Added a regression assertion for the disclosed scenario metadata.
 - CI run [46844930251](https://github.com/psytronot/Aryaksha/actions/runs/46844930251): TypeScript typecheck, **150 unit tests across 21 files**, production build and Orekit Maven tests **PASS**. Deployed Orekit preview, browser and live integration jobs are queued/in progress at this checkpoint.
+
+### Task 19 — multi-peak sub-cadence event refinement — 2026-12-02
+- Extended hidden-event detection to subdivide every all-negative coarse sample interval into four cells, probe interior margins, identify multiple local maxima and refine each candidate peak plus rise/set boundaries.
+- Added a regression case with two 0.2-second access windows hidden between 10-second sample epochs. The test failed before implementation (0 windows) and passed after the four-way refinement was added.
+- CI run [46845449087](https://github.com/psytronot/Aryaksha/actions/runs/46845449087): TypeScript typecheck and all 151 unit tests **PASS**; full build and remaining integration/browser jobs are still running at this checkpoint.
+- Task 19 remains PARTIAL: this improves the bounded sampling resolution but does not prove global event completeness or replace independent pass-time benchmarks.
