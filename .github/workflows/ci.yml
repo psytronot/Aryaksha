@@ -97,6 +97,60 @@ jobs:
           cache: maven
       - run: mvn -B -f orekit-service/pom.xml test
 
+  preview-orekit-smoke:
+    name: Deployed Orekit preview acceptance
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    needs: [orekit-service]
+    env:
+      OREKIT_URL: https://aryaksha-orekit-quality-preview.onrender.com
+    steps:
+      - name: Wait for the isolated Orekit preview
+        shell: bash
+        run: |
+          ready=false
+          for attempt in $(seq 1 18); do
+            status=$(curl --silent --show-error --max-time 20 -o /tmp/orekit-health.json -w '%{http_code}' "$OREKIT_URL/api/v1/health" || true)
+            if [ "$status" = "200" ] && node -e 'const p=require("/tmp/orekit-health.json"); if (p.status!=="ok" || p.engine!=="Orekit" || p.version!=="13.1.9") process.exit(1);'; then
+              cat /tmp/orekit-health.json
+              ready=true
+              break
+            fi
+            echo "Preview not ready (attempt $attempt/18; HTTP ${status:-000})"
+            sleep 10
+          done
+          test "$ready" = true
+
+      - name: Verify numerical propagation and response metadata
+        shell: bash
+        run: |
+          status=$(curl --silent --show-error --max-time 45 -o /tmp/orekit-analysis.json -w '%{http_code}' -H 'content-type: application/json' -d '{"altitudeKm":550,"inclinationDeg":97.6,"eccentricity":0.001,"elapsedSeconds":600}' "$OREKIT_URL/api/v1/orbit/analysis" || true)
+          test "$status" = "200"
+          node <<'NODE'
+          const p = require('/tmp/orekit-analysis.json');
+          if (p.valid !== true || p.engine !== 'Orekit' ||
+              p.fidelity !== 'Orekit numerical propagation (two-body)' ||
+              p.state?.elapsedSeconds !== 600 ||
+              p.state?.epoch !== '2000-01-01T12:09:27.816' ||
+              p.state?.timeScale !== 'TAI' || p.state?.frame !== 'EME2000' ||
+              p.state?.positionKm?.length !== 3 || p.state?.velocityKmS?.length !== 3 ||
+              ![...p.state.positionKm, ...p.state.velocityKmS].every(Number.isFinite)) {
+            console.error(JSON.stringify(p, null, 2));
+            process.exit(1);
+          }
+          console.log('Preview Orekit numerical propagation advanced the state by 600 seconds.');
+          NODE
+
+      - name: Verify malformed and null request handling
+        shell: bash
+        run: |
+          malformed=$(curl --silent --show-error --max-time 15 -o /tmp/orekit-malformed.json -w '%{http_code}' -H 'content-type: application/json' --data-binary '{"altitudeKm":' "$OREKIT_URL/api/v1/orbit/analysis" || true)
+          null_body=$(curl --silent --show-error --max-time 15 -o /tmp/orekit-null.json -w '%{http_code}' -H 'content-type: application/json' -d 'null' "$OREKIT_URL/api/v1/orbit/analysis" || true)
+          test "$malformed" = "400"
+          test "$null_body" = "400"
+          node -e 'for (const path of ["/tmp/orekit-malformed.json", "/tmp/orekit-null.json"]) { const p=require(path); if (p.error !== "Request body must be valid JSON.") process.exit(1); }'
+          echo "Preview Orekit returns structured HTTP 400 errors for malformed and null bodies."
+
   live-integration-smoke:
     name: Live Orekit integration smoke tests
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
