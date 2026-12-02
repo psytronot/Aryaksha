@@ -97,8 +97,8 @@ describe('spacecraft hardware evidence baseline', () => {
     expect(result.errors.join(' ')).toMatch(/unit/i);
   });
 
-  it('creates a detached, immutable scenario snapshot with baseline revision provenance', () => {
-    const snapshot = createHardwareBaselineSnapshot(baseline);
+  it('creates a detached, immutable scenario snapshot with baseline revision provenance', async () => {
+    const snapshot = await createHardwareBaselineSnapshot(baseline);
     expect(snapshot.baselineId).toBe('ARY-EDU-001');
     expect(snapshot.baselineRevision).toBe('A');
     expect(snapshot.snapshotHash).toMatch(/^[a-f0-9]{64}$/);
