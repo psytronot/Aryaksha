@@ -168,4 +168,9 @@ describe('inertial/Earth-fixed rotation invariants', () => {
       expect(component).toBeCloseTo(inertial[index], 10);
     });
   });
+  test('rejects sampling requests that exceed the documented sample budget', () => {
+    const epoch = new Date('2031-04-05T06:07:08.000Z');
+    expect(() => sampleOrbitAtEpoch(leoOrbit, 100_000, epoch, 1)).toThrow(/sample budget/i);
+  });
+
 });
