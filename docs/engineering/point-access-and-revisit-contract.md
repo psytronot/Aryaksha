@@ -19,7 +19,9 @@ This is a nadir point-target predicate. It is not an area-coverage or sensor-att
 - Windows touching the analysis interval boundaries are marked as censored.
 - Each result reports the predicate description, cadence, event tolerance and access windows.
 
-**Known limitation:** A grazing/tangent access event or a very short access interval that begins and ends between two 30-second samples can be missed. No independent published pass dataset has yet established accuracy for representative orbital regimes. Do not claim complete event-detection closure until adaptive/tangent handling and independent benchmarks are added.
+**Hidden-event refinement:** In addition to the original three-sample local-maximum search, each all-negative coarse interval is now subdivided into four cells and its interior local maxima are refined with golden-section maximisation and bisection. This detects multiple narrow windows separated by a sampled negative valley inside one coarse interval. A regression test uses two 0.2-second windows hidden inside 10-second sample intervals.
+
+**Known limitation:** Four-way subdivision is a bounded sampling improvement, not a mathematical completeness proof. Events narrower than the subdivision spacing, multiple extrema between subdivision points, and pathological non-unimodal peaks can still be missed. The 40-day Orekit `testIssue136` reference has been identified but not yet reproduced by Aryaksha. No independent published pass dataset has established accuracy across representative orbital regimes.
 
 ## Revisit metric
 
