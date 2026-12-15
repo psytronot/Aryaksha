@@ -8,11 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class AccessAnalysisControllerTest {
     private final AccessAnalysisController controller = new AccessAnalysisController();
-    private final var http = MockMvcBuilders.standaloneSetup(controller).build();
+    private final MockMvc http = MockMvcBuilders.standaloneSetup(controller).build();
 
     private static final String ISSUE_136_REQUEST = """
         {
