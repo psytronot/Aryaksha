@@ -150,6 +150,32 @@ jobs:
           node -e 'for (const path of ["/tmp/orekit-malformed.json", "/tmp/orekit-null.json"]) { const p=require(path); if (p.error !== "Request body must be valid JSON.") process.exit(1); }'
           echo "Preview Orekit returns structured HTTP 400 errors for malformed and null bodies."
 
+      - name: Verify 40-day Orekit Issue 136 access benchmark
+        shell: bash
+        run: |
+          status=$(curl --silent --show-error --max-time 180 -o /tmp/orekit-access.json -w '%{http_code}' -H 'content-type: application/json' -d '{"epochUtc":"2004-01-01T23:30:00Z","semiMajorAxisM":6828137.005,"eccentricity":7.322641382145889e-10,"inclinationRad":1.6967079057368113,"raanRad":0.0,"argumentOfPerigeeRad":1.658054062748353,"meanAnomalyRad":0.0001223149429077902,"stationLatitudeDeg":64.0,"stationLongitudeDeg":-147.5,"stationAltitudeM":160.0,"elevationMaskDeg":5.0,"durationSeconds":3456000.0,"maxCheckSeconds":120.0,"eventThresholdSeconds":10.0}' "$OREKIT_URL/api/v1/access/analysis" || true)
+          test "$status" = "200"
+          node <<'NODE'
+          const p = require('/tmp/orekit-access.json');
+          const events = p.events || [];
+          const rises = events.filter(event => event.direction === 'RISE');
+          const sets = events.filter(event => event.direction === 'SET');
+          if (p.valid !== true || p.engine !== 'Orekit' || p.engineVersion !== '13.1.9' ||
+              p.propagationModel !== 'Eckstein-Hechler analytical propagation; EGM96 C20 only' ||
+              p.inertialFrame !== 'EME2000' || p.terrestrialFrame !== 'ITRF' ||
+              p.earthOrientation !== 'IERS 2010 with packaged finals2000A data' ||
+              p.risingEvents !== 314 || p.settingEvents !== 314 ||
+              rises.length !== 314 || sets.length !== 314 || events.length !== 628 ||
+              !Number.isFinite(p.maximumStartToStartGapSeconds) ||
+              Math.abs(p.maximumStartToStartGapSeconds - 40156.3124) > 1.0 ||
+              events.some((event, index) => !Number.isFinite(event.elapsedSeconds) ||
+                (index > 0 && event.elapsedSeconds <= events[index - 1].elapsedSeconds))) {
+            console.error(JSON.stringify(p, null, 2));
+            process.exit(1);
+          }
+          console.log('Live Orekit access endpoint reproduced 314 rises, 314 sets and the pinned finite-window revisit gap.');
+          NODE
+
   live-integration-smoke:
     name: Live Orekit integration smoke tests
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
