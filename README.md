@@ -52,6 +52,10 @@ Once deployed, configure `OREKIT_SERVICE_URL` on the Aryaksha API host to the se
 
 **Current fidelity:** Orekit numerical propagation using a Dormand–Prince 8(5,3) integrator and Newtonian central gravity only, with a seven-day maximum propagation horizon. J2, drag, solar radiation pressure and third-body forces are not configured. This is numerical two-body propagation, not a high-fidelity force model. Dependency licence review remains necessary before redistributing a production bundle.
 
+## Advanced Orbital Dynamics workspace
+
+The integrated Telemetry Intelligence workspace provides browser-local CSV ingestion, strict UTC timestamp validation, duplicate/out-of-order diagnostics, sampling cadence and jitter, per-channel missingness, bounded interpolation utilities, robust anomaly screening, operating-mode segmentation and SHA-256 provenance. The integrated Advanced Orbital Dynamics workspace provides a client-side RK4 step-doubling propagator with optional J2, exponential-atmosphere drag, third-body and cylindrical-eclipse SRP terms. Its fixed Sun/Moon vectors are illustrative inputs, not ephemerides. This is an educational model and does not replace the Orekit service or constitute flight-dynamics validation. See docs/ORBITAL_LAB_INTEGRATION.md for the integration boundary and remaining work.
+
 ## Verification gate
 
 The nine scenarios in tests/tests.json are acceptance definitions, not evidence that all nine have passed. Current CI executes TypeScript checking, unit/API-schema/security tests, a production build, two Playwright browser smoke tests, Orekit Java tests, and post-deployment live checks for health, numerical orbit output, schema conformance, security headers and Earth-intersection rejection. Full nine-scenario browser acceptance, visual regression, WebGL lifecycle/performance, accessibility and a rollback drill remain open.
