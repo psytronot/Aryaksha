@@ -162,7 +162,7 @@ public class AccessAnalysisController {
     private static synchronized void registerReferenceData() {
         if (!referenceDataRegistered) {
             DataContext.getDefault().getDataProvidersManager()
-                .addProvider(new ClasspathCrawler("regular-data"));
+                .addProvider(new ClasspathCrawler("regular-data/finals2000A.all", "regular-data/tai-utc.dat", "regular-data/itrf-versions.conf"));
             referenceDataRegistered = true;
         }
     }
