@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Orbit, Play, RefreshCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Orbit, Play, RefreshCw } from "lucide-react";
 import {
-  compareTwoBodyPerturbed, MU_EARTH_KM3_S2, propagatePerturbed,
+  compareTwoBodyPerturbed, propagatePerturbed,
   type DynamicsConfig, type OrbitState
 } from "./orbitalLabDynamics";
 
@@ -84,7 +84,7 @@ export default function OrbitalDynamicsView() {
         {field("Spacecraft mass (kg)",mass,setMass)}
       </div>}
       {(thirdSun||thirdMoon||srp)&&<p style={{color:"#fbbf24",margin:0,fontSize:13}}>Sun and Moon position vectors are fixed illustrative references in this first integration slice, not time-tagged ephemerides. Do not treat these force results as mission-grade predictions.</p>}
-      <button type="button" style={buttonStyle} onClick={run} disabled={busy}>{busy?<RefreshCw size={16}/>:<Play size={16}/ >}{busy?"Propagating…":"Propagate and compare"}</button>
+      <button type="button" style={buttonStyle} onClick={run} disabled={busy}>{busy?<RefreshCw size={16}/>:<Play size={16}/>}{busy?"Propagating…":"Propagate and compare"}</button>
     </section>
     {error&&<div role="alert" style={{...panel,borderColor:"#b45353",color:"#fecaca",display:"flex",gap:10}}><AlertTriangle size={18}/><span>{error}</span></div>}
     {result&&<>
