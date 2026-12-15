@@ -180,7 +180,7 @@ test('advanced Orbital Lab dynamics workspace propagates and compares a J2 traje
   await expect(page.getByRole('heading', { name: 'Advanced Orbital Dynamics' })).toBeVisible();
   await page.getByRole('button', { name: 'Propagate and compare', exact: true }).click();
   await expect(page.getByText('Propagation completed')).toBeVisible();
-  await expect(page.getByText('EARTH J2 OBLATENESS')).toBeVisible();
-  await expect(page.getByText(/Position difference/)).toBeVisible();
+  await expect(page.getByText('Earth J2 oblateness')).toBeVisible();
+  await expect(page.getByText(/POSITION DIFFERENCE/i)).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
