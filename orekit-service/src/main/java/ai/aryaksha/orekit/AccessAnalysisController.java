@@ -3,7 +3,6 @@ package ai.aryaksha.orekit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.hipparchus.util.FastMath;
 import org.orekit.bodies.GeodeticPoint;
@@ -129,6 +128,9 @@ public class AccessAnalysisController {
             .sorted(Comparator.comparingDouble(AccessEvent::elapsedSeconds))
             .toList();
 
+        if (events.size() > MAX_EVENTS) {
+            throw new IllegalStateException("Access analysis exceeded the 20,000-event response budget.");
+        }
         long rises = events.stream().filter(event -> "RISE".equals(event.direction())).count();
         long sets = events.size() - rises;
         List<Double> riseTimes = events.stream()
