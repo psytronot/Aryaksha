@@ -13,9 +13,9 @@ const inputStyle: React.CSSProperties = { width: '100%', background: '#081525', 
 const buttonStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 8, border: 0, borderRadius: 8, padding: '11px 15px', background: 'linear-gradient(135deg,#0e7490,#2563eb)', color: 'white', fontWeight: 700, cursor: 'pointer' };
 
 export default function MissionAnalysisView({ initialAltitudeKm = 550, initialInclinationDeg = 97.6, initialEccentricity = 0.001 }: { initialAltitudeKm?: number; initialInclinationDeg?: number; initialEccentricity?: number }) {
-  const [altitudeKm, setAltitudeKm] = useState(String(Math.max(120, initialAltitudeKm)));
+  const [altitudeKm, setAltitudeKm] = useState(String(initialAltitudeKm));
   const [inclinationDeg, setInclinationDeg] = useState(String(initialInclinationDeg));
-  const [eccentricity, setEccentricity] = useState(String(Math.min(.8, Math.max(0, initialEccentricity))));
+  const [eccentricity, setEccentricity] = useState(String(initialEccentricity));
   const [elapsedSeconds, setElapsedSeconds] = useState('0');
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
