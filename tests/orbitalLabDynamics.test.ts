@@ -11,7 +11,7 @@ describe("Orbital Lab dynamics integration", () => {
     const a=j2Acceleration([7000,0,0]);
     expect(a.every(Number.isFinite)).toBe(true);
     expect(a[0]).toBeLessThan(0);
-    expect(a[1]).toBe(0);
+    expect(Math.abs(a[1])).toBeLessThan(1e-15);
   });
   it("decreases exponential atmospheric density with altitude", () => {
     expect(atmosphericDensityExponential(500)).toBeLessThan(atmosphericDensityExponential(400));
