@@ -3,7 +3,17 @@
 ## Purpose
 Integrate the separately developed Orbital Lab engineering capabilities into the existing Aryaksha React application without replacing or reconfiguring the live Aryaksha web or Orekit services.
 
-## First integrated slice
+## First integrated slices
+
+### Telemetry intelligence
+- Browser-local CSV ingestion and explicit UTC timestamp validation.
+- Duplicate and out-of-order timestamp diagnostics, median cadence and jitter.
+- Per-channel missingness and configurable quality threshold warnings.
+- Bounded linear interpolation utility with no edge extrapolation.
+- Robust median/MAD anomaly screening and subsystem ranking.
+- Operating-mode segmentation and SHA-256 source provenance.
+
+### Advanced orbital dynamics
 - Earth central gravity baseline and J2 acceleration.
 - Exponential-atmosphere density approximation and co-rotating-atmosphere drag.
 - Differential point-mass third-body acceleration for Sun and Moon.
