@@ -17,8 +17,6 @@ export const MU_EARTH_KM3_S2 = 398600.4418;
 export const EARTH_RADIUS_KM = 6378.137;
 export const EARTH_J2 = 1.08262668e-3;
 const EARTH_ROTATION_RAD_S = 7.2921150e-5;
-const SUN_MU_KM3_S2 = 1.32712440018e11;
-const MOON_MU_KM3_S2 = 4902.800066;
 const SUN_PRESSURE_N_M2 = 4.56e-6;
 
 const vec = (v: number[], label: string): Vec3 => {
