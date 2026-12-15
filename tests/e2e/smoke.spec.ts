@@ -170,3 +170,17 @@ test('seasonal ground-track overlay matches equinox and solstice calibration', a
   await expect(terminator).toHaveCount(2);
   await expect(groundTrack.first()).toBeVisible();
 });
+
+
+test('advanced Orbital Lab dynamics workspace propagates and compares a J2 trajectory', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Advanced Orbital Dynamics', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Advanced Orbital Dynamics' })).toBeVisible();
+  await page.getByRole('button', { name: 'Propagate and compare', exact: true }).click();
+  await expect(page.getByText('Propagation completed')).toBeVisible();
+  await expect(page.getByText('EARTH J2 OBLATENESS')).toBeVisible();
+  await expect(page.getByText(/Position difference/)).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
