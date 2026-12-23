@@ -12,6 +12,7 @@ const ScientificCalculator = lazy(() => import('./ScientificCalculator'));
 const SatelliteTrackingView = lazy(() => import('./SatelliteTrackingView'));
 const MissionAnalysisView = lazy(() => import('./MissionAnalysisView'));
 const OrbitalDynamicsView = lazy(() => import('./OrbitalDynamicsView'));
+const MissionOperationsView = lazy(() => import('./MissionOperationsView'));
 const LandLayer = lazy(() => import('./LandLayer'));
 const TelemetryIntelligenceView = lazy(() => import('./TelemetryIntelligenceView'));
 const FaultDiagnosisView = lazy(() => import('./FaultDiagnosisView'));
@@ -43,7 +44,7 @@ const spacecraftDefaults: Spacecraft = {
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 
-type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'telemetry' | 'fleet' | 'faultDiagnosis';
+type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'telemetry' | 'operations' | 'fleet' | 'faultDiagnosis';
 const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] = [
   { id: 'mission', label: 'Mission', icon: <Target size={16} />, group: 'DESIGN' },
   { id: 'payload', label: 'Payload', icon: <Globe2 size={16} />, group: 'DESIGN' },
@@ -52,6 +53,7 @@ const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] =
   { id: 'simulation', label: 'Simulation', icon: <Gauge size={16} />, group: 'RUN' },
   { id: 'tracking', label: 'Satellite Tracking', icon: <Radio size={16} />, group: 'RUN' },
   { id: 'missionAnalysis', label: 'Mission Analysis', icon: <Orbit size={16} />, group: 'RUN' },
+  { id: 'operations', label: 'Operations & Resources', icon: <Battery size={16} />, group: 'RUN' },
   { id: 'telemetry', label: 'Telemetry Intelligence', icon: <Activity size={16} />, group: 'RUN' },
   { id: 'faultDiagnosis', label: 'Fault Diagnosis', icon: <Wrench size={16} />, group: 'RUN' },
   { id: 'orbitalDynamics', label: 'Advanced Orbital Dynamics', icon: <Orbit size={16} />, group: 'RUN' },
@@ -304,6 +306,7 @@ function App() {
           {view === 'simulation' && <SimulationView model={model} current={currentState} seconds={seconds} duration={duration} running={running} setRunning={setPlaying} playback={playback} setPlayback={setPlayback} setSeconds={setSeconds} mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} footprintAngle={geometry.footprintDeg} applyPreset={applyPreset} selectedPreset={selectedPreset} updateOrbit={updateOrbit} go={setView} />}
           {view === 'tracking' && <SatelliteTrackingView />}
           {view === 'missionAnalysis' && <MissionAnalysisView initialAltitudeKm={orbit.altitudeKm} initialInclinationDeg={orbit.i} initialEccentricity={orbit.e} />}
+          {view === 'operations' && <MissionOperationsView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} onUseRaan={raan => { updateOrbit({ raan }); flash(`RAAN set to ${raan}°.`); }} onEditMission={() => setView('mission')} />}
           {view === 'telemetry' && <TelemetryIntelligenceView />}
           {view === 'faultDiagnosis' && <FaultDiagnosisView />}
           {view === 'orbitalDynamics' && <OrbitalDynamicsView />}
@@ -897,6 +900,7 @@ function contextEntry(label: string | null, view: View): GlossaryEntry {
     Simulation: { term: 'Simulation workspace', definition: 'Propagates the spacecraft state through time and exposes that same state to the globe and telemetry.', calculation: 'The propagator produces position and velocity, then converts the state to Earth-fixed geographic coordinates.', why: 'The visualization and telemetry should always represent the same mathematical state.', fidelity: 'Two-body Keplerian model; perturbations are not included.' },
     'Satellite Tracking': { term: 'Satellite tracking', definition: 'Tracks catalogue objects and predicts when they are visible from a ground station.', calculation: 'Two-line element sets are propagated with SGP4, then converted to azimuth, elevation and range.', why: 'Pass times and look angles determine when a station can observe or contact a satellite.', fidelity: 'Accuracy depends on the age and quality of the element set.' },
     'Mission Analysis': { term: 'Orbital mission analysis', definition: 'Computes orbital metrics and a timestamped state vector through the hosted Orekit service.', calculation: 'Orekit numerically propagates the orbit under Newtonian central gravity.', why: 'An independent engine gives a check on the in-browser orbit model.', fidelity: 'Two-body only; no J2, drag, solar radiation pressure or third-body forces.' },
+    'Operations & Resources': { term: 'Mission operations and resources', definition: 'Schedules images and ground contacts, and follows battery, recorder and propellant through the plan.', calculation: 'Passes, contacts and eclipses are found on the propagated orbit. Battery and recorder are then integrated between events.', why: 'A design can pass on daily averages and still run out of battery, storage or contact time on a given day.', fidelity: 'Two-body orbit, cylindrical shadow and constant loads; not flight planning software.' },
     'Telemetry Intelligence': { term: 'Telemetry intelligence', definition: 'Checks a telemetry CSV for timing problems, missing data and unusual values.', calculation: 'Timestamps, cadence and missing fractions are validated, then each channel is screened for anomalies.', why: 'Data quality must be understood before telemetry is used to judge spacecraft health.', fidelity: 'Local screening; not calibrated fault diagnosis.' },
     'Fault Diagnosis': { term: 'Fault detection and isolation', acronym: 'FDI', definition: 'Finds which part of a spacecraft has failed by checking relations between its telemetry channels.', calculation: 'Each relation is learned from a healthy period. Faults are matched to the set of relations that break afterwards.', why: 'One fault can disturb many readings. Isolation separates the cause from its side effects, and a failed part from a failed sensor.', fidelity: 'Educational fault library; not validated on flight data.' },
     'Advanced Orbital Dynamics': { term: 'Advanced orbital dynamics', definition: 'Propagates a state with selectable perturbation forces and compares it with a two-body reference.', calculation: 'A client-side RK4 step-doubling integrator applies the selected force models.', why: 'The difference shows how much each perturbation changes the orbit.', fidelity: 'Educational model; Sun and Moon vectors are illustrative fixed inputs.' },
