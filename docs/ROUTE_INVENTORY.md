@@ -25,7 +25,7 @@ See API_CONTRACT.md and the JSON schemas under schemas/.
 
 ## Frontend workspaces
 
-The main React application exposes these navigation workspaces: Mission, Payload, Spacecraft, Orbit & Maneuver, Simulation, Satellite Tracking, Mission Analysis, Telemetry Intelligence, Advanced Orbital Dynamics, Regional Coverage, Engineering Analysis, Verification, Design Report, Instructions & Glossary, and Calculator & Reference. Advanced Orbital Dynamics currently runs a client-side RK4 step-doubling model with optional J2, exponential-atmosphere drag, point-mass Sun/Moon terms and cylindrical-eclipse SRP; Sun/Moon vectors are illustrative fixed inputs, not ephemerides.
+The main React application exposes these navigation workspaces: Mission, Payload, Spacecraft, Orbit & Maneuver, Simulation, Satellite Tracking, Mission Analysis, Telemetry Intelligence, Advanced Orbital Dynamics, Orbit Determination, Regional Coverage, Engineering Analysis, Verification, Design Report, Instructions & Glossary, and Calculator & Reference. Advanced Orbital Dynamics currently runs a client-side RK4 step-doubling model with optional J2, exponential-atmosphere drag, point-mass Sun/Moon terms and cylindrical-eclipse SRP; Sun/Moon vectors are illustrative fixed inputs, not ephemerides. Orbit Determination runs entirely in the browser, in a web worker, and sends no tracking data to a server.
 
 ## External dependencies and boundaries
 

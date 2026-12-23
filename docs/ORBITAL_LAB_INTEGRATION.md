@@ -22,15 +22,18 @@ Integrate the separately developed Orbital Lab engineering capabilities into the
 - Comparison against a two-body baseline and visible integrator diagnostics.
 - Unit and browser acceptance tests.
 
+### Orbit determination and estimation
+- First orbit, batch least squares, extended Kalman filter and uncertainty prediction from ground tracking. See ORBIT_DETERMINATION.md.
+
 ## Explicit limitations
 - Sun and Moon vectors in the initial UI are fixed illustrative vectors, not time-tagged ephemerides.
 - Atmospheric density is exponential, not NRLMSISE-00 or JB2008.
 - Eclipse is cylindrical; penumbra transition modelling is not implemented.
-- No high-degree gravity, attitude-dependent area, covariance, manoeuvre estimation or independent authoritative ephemeris benchmark is included.
+- No high-degree gravity, attitude-dependent area, manoeuvre estimation or independent authoritative ephemeris benchmark is included.
 - Educational analysis only; not flight-certified or operational flight-dynamics software.
 
 ## Remaining integration work
-The standalone Orbital Lab package also contains telemetry ingestion, fault diagnosis, constellation analysis, mission operations, orbit determination and model-evaluation workstreams. These remain separate until each receives an explicit API/UI contract, test fixtures, dependency/security review and preview acceptance.
+The standalone Orbital Lab package also contains telemetry ingestion, fault diagnosis, constellation analysis, mission operations and model-evaluation workstreams. These remain separate until each receives an explicit API/UI contract, test fixtures, dependency/security review and preview acceptance.
 
 ## Release boundary
 Changes are isolated on feature/orbital-lab-dynamics-2026. The existing main-branch production web and Orekit services are not modified by this branch. Merge and production deployment remain gated on CI, preview acceptance and serial-number verification.
