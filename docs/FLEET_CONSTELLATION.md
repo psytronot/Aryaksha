@@ -24,7 +24,7 @@ It takes its starting orbit, target, camera view, minimum elevation and revisit 
 | Real fleet planes | Nodes are moved to one time with J2, then split at the largest jump in spacing. No clear jump means no planes are reported |
 | Real fleet overhead count | SGP4 |
 
-The Mission and Verification pages use two-body motion and a 30 s step over 48 hours, so their revisit figure can differ from this one.
+The Mission and Verification pages use two-body motion over 48 hours and measure from the start of one pass to the start of the next, so their revisit figure can differ from this one.
 
 ## Limits
 

@@ -1,3 +1,4 @@
+import { readTextFile } from './files';
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, CircleHelp, Download, Eye, OctagonAlert, Stethoscope } from "lucide-react";
 import FaultScoreChart from "./FaultScoreChart";
@@ -60,7 +61,7 @@ export default function FaultDiagnosisView(){
   const load=(text:string,name:string,sampleId:string)=>{setCsv(text);setSourceName(name);setSample(sampleId);setResult(null);setError("");};
   const onFile=async(event:React.ChangeEvent<HTMLInputElement>)=>{
     const file=event.target.files?.[0];if(!file)return;
-    try{load(await file.text(),file.name,"");}catch{load("","","");setError("The selected CSV file could not be read.");}
+    try{load(await readTextFile(file),file.name,"");}catch(cause){load("","","");setError((cause as Error).message);}
   };
   const onSample=(id:string)=>id?load(sampleTelemetryCsv(id==="healthy"?[]:[id]),"simulated-"+id+".csv",id):load("","","");
   const number=(value:string)=>value.trim()===""?NaN:Number(value);

@@ -1,3 +1,4 @@
+import { csvCell } from './files';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as satellite from 'satellite.js';
 import {
@@ -212,7 +213,7 @@ function exportPassesCsv(passes: Pass[], satelliteName: string) {
       ((pass.los.getTime() - pass.aos.getTime()) / 60000).toFixed(2)
     ])
   ];
-  const csv = rows.map(row => row.map(value => '"' + String(value).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const csv = rows.map(row => row.map(csvCell).join(',')).join('\r\n');
   const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = blobUrl;

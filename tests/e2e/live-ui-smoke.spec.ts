@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('live deployed UI serves the app shell and report-only CSP', async ({ page }) => {
+test('live deployed UI serves the app shell and enforced CSP', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
 
@@ -9,8 +9,8 @@ test('live deployed UI serves the app shell and report-only CSP', async ({ page 
   await expect(page.getByRole('heading', { name: /Explore Space/ })).toBeVisible();
 
   const headers = await response?.allHeaders();
-  expect(headers?.['content-security-policy-report-only']).toContain("default-src 'self'");
-  expect(headers?.['content-security-policy-report-only']).toContain("connect-src 'self' https://celestrak.org https://assets.science.nasa.gov");
+  expect(headers?.['content-security-policy']).toContain("default-src 'self'");
+  expect(headers?.['content-security-policy']).toContain("connect-src 'self' https://celestrak.org https://assets.science.nasa.gov");
   expect(pageErrors).toEqual([]);
 });
 
@@ -96,7 +96,7 @@ test('live deployed UI loads the lazy simulation, tracking and calculator worksp
 });
 
 
-test('CSP report-only audit records no blocked resources across key workspaces', async ({ page }) => {
+test('CSP audit records no blocked resources across key workspaces', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('orbital-lab-coach-enabled', 'false'));
   await page.addInitScript(() => {
     const target = window as Window & { __cspViolations?: string[] };

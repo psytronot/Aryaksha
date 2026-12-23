@@ -1,3 +1,4 @@
+import { readTextFile } from '../files';
 import { useEffect, useRef, useState } from 'react';
 import { Download, Eye, Layers3, Satellite, TriangleAlert, Upload } from 'lucide-react';
 import { targetCoordinates } from '../engineering';
@@ -58,7 +59,7 @@ export default function RealFleetPanel({ place, setPlace, minElevationDeg, setMi
     if (!file) return;
     const id = ++request.current;
     setError(''); setStatus('');
-    try { const text = await file.text(); if (id === request.current) show(file.name, parseFleetCsv(text)); }
+    try { const text = await readTextFile(file); if (id === request.current) show(file.name, parseFleetCsv(text)); }
     catch (reason) { if (id === request.current) { setLoaded(null); setError(reason instanceof Error ? reason.message : 'The file could not be read.'); } }
   }
 

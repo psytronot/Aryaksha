@@ -1,3 +1,4 @@
+import { readTextFile } from './files';
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Download, RefreshCw, Satellite } from 'lucide-react';
 import type { DynamicsConfig, Vec3 } from './orbitalLabDynamics';
@@ -106,7 +107,7 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
     const chosen = event.target.files?.[0];
     if (!chosen) return;
     setError(''); setResult(null);
-    try { setFile({ name: chosen.name, text: await chosen.text() }); } catch { setError('The file could not be read.'); }
+    try { setFile({ name: chosen.name, text: await readTextFile(chosen) }); } catch (cause) { setFile(null); setError((cause as Error).message); }
   };
 
   return <div className="page od">

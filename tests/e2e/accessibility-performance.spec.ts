@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 type DrawMetric = { durationMs: number; method: string };
@@ -8,6 +9,7 @@ declare global {
 }
 
 test('accessibility audit: critical and serious axe violations are absent in key workspaces', async ({ page }) => {
+  const axeSource = readFileSync('node_modules/axe-core/axe.min.js', 'utf8');
   const results: Array<{ workspace: string; violations: Array<{ id: string; impact: string; description: string; nodes: Array<{ target: string[]; failureSummary: string }> }> }> = [];
 
   const workspaces = [
@@ -29,7 +31,8 @@ test('accessibility audit: critical and serious axe violations are absent in key
 
   for (const workspace of workspaces) {
     await workspace.open();
-    await page.addScriptTag({ path: `${process.cwd()}/node_modules/axe-core/axe.min.js` });
+    // Evaluated rather than added as a script tag, which the site's Content-Security-Policy blocks.
+    await page.evaluate(axeSource);
     const report = await page.evaluate(async () => {
       const axe = (window as Window & { axe?: { run: (context: Document, options: object) => Promise<{ violations: Array<{ id: string; impact: string; description: string; nodes: Array<{ target: string[]; failureSummary?: string }> }> }> } }).axe;
       if (!axe) throw new Error('axe-core did not load');
