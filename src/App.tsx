@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Activity, ArrowRight, Battery, BookOpen, Calculator, Check, CircleHelp, Cpu, Download,
   Gauge, Globe2, Info, Layers3, Orbit, Play, Radio, RefreshCw, Rocket,
@@ -93,6 +93,9 @@ function App() {
     localStorage.setItem('orbital-lab-coach-enabled', String(coachEnabled));
   }, [coachEnabled]);
 
+  // Any route to another workspace dismisses the navigation drawer.
+  useEffect(() => { setMobileNavOpen(false); }, [view]);
+
   // A simulation workspace is a focused mission-control destination, not a
   // continuation of the long-form landing page's previous scroll position.
   useEffect(() => {
@@ -179,7 +182,7 @@ function App() {
   };
 
   return (
-    <div className={view === 'simulation' ? 'app-shell simulation-active' : 'app-shell'}>
+    <div className={['app-shell', view === 'simulation' && 'simulation-active', coachEnabled && 'coach-enabled'].filter(Boolean).join(' ')}>
       <header className="topbar">
         <button className="brand" onClick={() => { setView('mission'); setMobileNavOpen(false); }}>
           <span className="brand-mark"><AryakshaMark size={34} /></span>
@@ -196,7 +199,7 @@ function App() {
           </nav>
         )}
         <div className="engine-status"><span /> PHYSICS ENGINE <b>READY</b></div>
-        <div className="topbar-actions"><button className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}><Layers3 size={17} /></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>COACH {coachEnabled ? "ON" : "OFF"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>HELP · DEFINITIONS</span></button></div>
+        <div className="topbar-actions"><button className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}><Layers3 size={17} /><span>ALL WORKSPACES</span></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>COACH {coachEnabled ? "ON" : "OFF"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>HELP · DEFINITIONS</span></button></div>
       </header>
 
       {view === 'mission' && <>
@@ -647,119 +650,69 @@ function GlossaryRow({entry}:{entry:GlossaryEntry}){return <div className="gloss
 function HelpTip({label}:{label:string}){const entry=getGlossaryEntry(label);if(!entry)return null;return <span className="help-tip"><button type="button" aria-label={`Explain ${entry.term}`}><CircleHelp size={11}/></button><span className="help-popover"><strong>{entry.term}{entry.acronym?` · ${entry.acronym}`:''}</strong><span>{entry.definition}</span>{entry.calculation&&<small>{entry.calculation}</small>}</span></span>}
 
 function ContextCoach({ view }: { view: View }) {
-  type CoachTarget = { element: HTMLElement; label: string; rect: DOMRect } | null;
+  const [expanded, setExpanded] = useState(false);
   const [manual, setManual] = useState<GlossaryEntry | null>(null);
-  const [target, setTarget] = useState<CoachTarget>(null);
-  const [position, setPosition] = useState({ left: 16, top: 16, above: true });
-  const closeTimer = useRef<number | null>(null);
-  const active = manual || contextEntry(target?.label || null, view);
+  const [label, setLabel] = useState<string | null>(null);
+  const [pointed, setPointed] = useState<HTMLElement | null>(null);
+  const active = manual || contextEntry(label, view);
 
   useEffect(() => {
     setManual(null);
-    setTarget(null);
+    setLabel(null);
+    setPointed(null);
   }, [view]);
 
+  // The last item pointed at stays selected, so the reader can move to the
+  // coach without losing the definition. The coach itself never moves.
   useEffect(() => {
-    const clearClose = () => {
-      if (closeTimer.current !== null) {
-        window.clearTimeout(closeTimer.current);
-        closeTimer.current = null;
-      }
-    };
-    const closeSoon = () => {
-      clearClose();
-      closeTimer.current = window.setTimeout(() => setTarget(null), 140);
-    };
-    const pointAt = (source: HTMLElement) => {
-      const label = source.dataset.contextLabel || source.getAttribute('aria-label') || '';
-      if (!label) return;
-      clearClose();
-      setTarget({ element: source, label, rect: source.getBoundingClientRect() });
+    const pointAt = (node: EventTarget | null) => {
+      if (!(node instanceof Element) || node.closest('.context-coach')) return;
+      const source = node.closest<HTMLElement>('[data-context-label]');
+      setPointed(source);
+      if (!source?.dataset.contextLabel) return;
+      setManual(null);
+      setLabel(source.dataset.contextLabel);
     };
     const onPointerOver = (event: PointerEvent) => {
-      if (event.pointerType === 'touch') return;
-      const targetNode = event.target as HTMLElement | null;
-      if (!targetNode || targetNode.closest('.context-coach')) return;
-      const source = targetNode.closest('[data-context-label]') as HTMLElement | null;
-      if (source) pointAt(source);
-      else closeSoon();
+      if (event.pointerType !== 'touch') pointAt(event.target);
     };
-    const onPointerOut = (event: PointerEvent) => {
-      if (event.pointerType === 'touch') return;
-      const source = (event.target as HTMLElement | null)?.closest('[data-context-label]');
-      const next = event.relatedTarget as HTMLElement | null;
-      if (source && next && source.contains(next)) return;
-      if (next?.closest('.context-coach')) return;
-      closeSoon();
-    };
-    const onFocus = (event: FocusEvent) => {
-      const source = (event.target as HTMLElement | null)?.closest('[data-context-label]') as HTMLElement | null;
-      if (source) pointAt(source);
-    };
-    const onResize = () => {
-      setTarget(current => current?.element.isConnected ? { ...current, rect: current.element.getBoundingClientRect() } : null);
-    };
+    const onFocus = (event: FocusEvent) => pointAt(event.target);
 
     document.addEventListener('pointerover', onPointerOver);
-    document.addEventListener('pointerout', onPointerOut);
     document.addEventListener('focusin', onFocus);
-    window.addEventListener('resize', onResize);
-    window.addEventListener('scroll', onResize, true);
     return () => {
-      clearClose();
       document.removeEventListener('pointerover', onPointerOver);
-      document.removeEventListener('pointerout', onPointerOut);
       document.removeEventListener('focusin', onFocus);
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('scroll', onResize, true);
     };
   }, []);
 
   useEffect(() => {
-    if (!target?.element) return;
-    target.element.classList.add('coach-pointed');
-    return () => target.element.classList.remove('coach-pointed');
-  }, [target?.element]);
-
-  useEffect(() => {
-    if (!target?.rect) return;
-    const margin = 14;
-    const width = Math.min(390, window.innerWidth - margin * 2);
-    const estimatedHeight = Math.min(420, Math.max(250, window.innerHeight * 0.52));
-    const above = target.rect.top > estimatedHeight + 24;
-    const rawLeft = target.rect.left + target.rect.width / 2 - width / 2;
-    const left = Math.max(margin, Math.min(rawLeft, window.innerWidth - width - margin));
-    const top = above
-      ? Math.max(margin, target.rect.top - 10)
-      : Math.min(window.innerHeight - margin, target.rect.bottom + 10);
-    setPosition({ left, top, above });
-  }, [target?.rect]);
-
-  if (!active) return null;
-
-  const pinCurrent = () => setManual(current => current ? null : active);
+    if (!expanded || !pointed) return;
+    pointed.classList.add('coach-pointed');
+    return () => pointed.classList.remove('coach-pointed');
+  }, [expanded, pointed]);
 
   return (
-    <aside
-      className={`context-coach is-open ${position.above ? 'coach-above' : 'coach-below'}`}
-      style={{ left: position.left, top: position.top }}
-      aria-label="On-board tutor"
-    >
-      <div className="coach-connector" aria-hidden="true" />
-      <div className="coach-head">
-        <div>
-          <span className="coach-kicker">ON-BOARD TUTOR</span>
-          <strong>Context Coach</strong>
-        </div>
-        <button className="coach-toggle" onClick={pinCurrent} aria-label={manual ? 'Unpin guidance' : 'Pin guidance'}>
-          {manual ? '−' : '+'}
-        </button>
-      </div>
-      <div className="coach-body">
+    <aside className={expanded ? 'context-coach is-open' : 'context-coach'} aria-label="On-board tutor">
+      <button
+        className="coach-head"
+        type="button"
+        aria-expanded={expanded}
+        aria-controls="context-coach-body"
+        aria-label={expanded ? 'Close Context Coach' : 'Open Context Coach'}
+        onClick={() => setExpanded(value => !value)}
+      >
+        <span className="coach-heading">
+          <span className="coach-kicker">Context Coach</span>
+          <strong>{active.term}</strong>
+        </span>
+        <span className="coach-toggle" aria-hidden="true">{expanded ? '−' : '+'}</span>
+      </button>
+      {expanded && <div className="coach-body" id="context-coach-body">
         <div className="coach-location">
           <span className="coach-dot" />
           <span>{nav.find(item => item.id === view)?.label || 'Aryaksha'}</span>
-          <small>{manual ? 'PINNED' : `POINTING AT: ${target?.label || ''}`}</small>
+          {label && !manual && <small>POINTING AT: {label}</small>}
         </div>
         <div className="coach-title">
           <b>{active.term}</b>
@@ -773,10 +726,10 @@ function ContextCoach({ view }: { view: View }) {
           <span>{active.fidelity || 'Engineering guidance'}</span>
         </div>
         <div className="coach-actions">
-          <button onClick={() => setManual(contextEntry('Model Fidelity', view))}>Model assumptions</button>
-          <button onClick={() => setManual(contextEntry('State Vector', view))}>Source of truth</button>
+          <button type="button" onClick={() => setManual(contextEntry('Model Fidelity', view))}>Model assumptions</button>
+          <button type="button" onClick={() => setManual(contextEntry('State Vector', view))}>Source of truth</button>
         </div>
-      </div>
+      </div>}
     </aside>
   );
 }
@@ -874,7 +827,7 @@ const coachLabelAliases: Record<string, string> = {
   'State Vector': 'State Vector'
 };
 
-function contextEntry(label: string | null, view: View): GlossaryEntry | null {
+function contextEntry(label: string | null, view: View): GlossaryEntry {
   if (label) {
     const direct = getGlossaryEntry(label);
     if (direct) return direct;
@@ -885,13 +838,18 @@ function contextEntry(label: string | null, view: View): GlossaryEntry | null {
     }
   }
 
-  const page = nav.find(item => item.id === view);
+  // Menu items name another workspace, so explain that one, not the open one.
+  const page = nav.find(item => item.label === label) || nav.find(item => item.id === view);
   const pageMap: Record<string, GlossaryEntry> = {
     Mission: { term: 'Mission definition', definition: 'Defines what the spacecraft must accomplish. These requirements drive payload, orbit and spacecraft trades.', calculation: 'Mission requirements are inputs to the coupled geometry, resource and verification models.', why: 'Requirements establish what the spacecraft must achieve before an orbit or subsystem is selected.', fidelity: 'System-level requirements model.' },
     Payload: { term: 'Payload definition', definition: 'Defines the instrument that produces the mission data, including mass, power, data generation and optical parameters.', calculation: 'Payload parameters feed GSD, footprint, data generation, power demand and ADCS pointing checks.', why: 'The payload is the source of mission value and drives several spacecraft resources.', fidelity: 'Preliminary payload model.' },
     Spacecraft: { term: 'Spacecraft configuration', definition: 'Defines the vehicle mass, power, propulsion, attitude, thermal and communications assumptions used by the analysis.', calculation: 'Subsystem parameters are consumed by the shared engineering model and verification checks.', why: 'Spacecraft resources determine whether the mission can actually support its payload and orbit.', fidelity: 'Preliminary subsystem model.' },
     'Orbit & Maneuver': { term: 'Orbit & maneuver design', definition: 'Defines the orbital state and estimates the idealized velocity change required for a target orbit.', calculation: 'Orbital elements define the propagated state; maneuver estimates use two-body transfer and plane-change equations.', why: 'Orbit affects period, coverage, access, lighting and downstream subsystem constraints.', fidelity: 'Two-body Keplerian propagation + analytical maneuver estimate.' },
     Simulation: { term: 'Simulation workspace', definition: 'Propagates the spacecraft state through time and exposes that same state to the globe and telemetry.', calculation: 'The propagator produces position and velocity, then converts the state to Earth-fixed geographic coordinates.', why: 'The visualization and telemetry should always represent the same mathematical state.', fidelity: 'Two-body Keplerian model; perturbations are not included.' },
+    'Satellite Tracking': { term: 'Satellite tracking', definition: 'Tracks catalogue objects and predicts when they are visible from a ground station.', calculation: 'Two-line element sets are propagated with SGP4, then converted to azimuth, elevation and range.', why: 'Pass times and look angles determine when a station can observe or contact a satellite.', fidelity: 'Accuracy depends on the age and quality of the element set.' },
+    'Mission Analysis': { term: 'Orbital mission analysis', definition: 'Computes orbital metrics and a timestamped state vector through the hosted Orekit service.', calculation: 'Orekit numerically propagates the orbit under Newtonian central gravity.', why: 'An independent engine gives a check on the in-browser orbit model.', fidelity: 'Two-body only; no J2, drag, solar radiation pressure or third-body forces.' },
+    'Telemetry Intelligence': { term: 'Telemetry intelligence', definition: 'Checks a telemetry CSV for timing problems, missing data and unusual values.', calculation: 'Timestamps, cadence and missing fractions are validated, then each channel is screened for anomalies.', why: 'Data quality must be understood before telemetry is used to judge spacecraft health.', fidelity: 'Local screening; not calibrated fault diagnosis.' },
+    'Advanced Orbital Dynamics': { term: 'Advanced orbital dynamics', definition: 'Propagates a state with selectable perturbation forces and compares it with a two-body reference.', calculation: 'A client-side RK4 step-doubling integrator applies the selected force models.', why: 'The difference shows how much each perturbation changes the orbit.', fidelity: 'Educational model; Sun and Moon vectors are illustrative fixed inputs.' },
     'Engineering Analysis': { term: 'Engineering analysis', definition: 'Evaluates mission geometry and coupled subsystem budgets from the current design inputs.', calculation: 'ADCS, power, thermal, communications, propulsion and payload checks consume shared model inputs.', why: 'A coupled model exposes design consequences instead of isolated calculator results.', fidelity: 'Mixed analytical and preliminary subsystem models.' },
     Verification: { term: 'Verification', acronym: 'V&V', definition: 'Compares calculated quantities against explicit requirements or engineering limits.', calculation: 'Each check applies a declared pass/fail inequality to a calculated value.', why: 'Verification makes the design decision traceable and exposes failures that need investigation.', fidelity: 'Preliminary requirement screening.' },
     'Design Report': { term: 'Design report', definition: 'Packages the current requirements, inputs, derived results, assumptions and verification status.', calculation: 'Report values are read from the same shared model used by simulation and analysis.', why: 'Traceability makes a design study reproducible and reviewable.', fidelity: 'Study/report output; not flight certification.' },

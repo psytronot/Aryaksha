@@ -95,9 +95,10 @@ THERMALCONFIGURATION:'Thermal configuration',BATTERYEFFICIENCY:'Battery State',B
 SOLAREOLDEGRADATION:'Power Budget',THERMALHOTFACTOR:'Thermal Balance',THERMALCOLDFACTOR:'Thermal Balance',
 ORBITDEFINITION:'Orbit & maneuver design',INERTIAXYZ:'Moment of Inertia','VX/VY/VZ':'State Vector'
 };
-function normalize(v:string){return v.toUpperCase().replace(/[^A-Z0-9Δ]+/g,'')}
+// Keep every letter and digit, Greek symbols included: stripping 'ε' to an empty key made every unknown label match Emissivity.
+function normalize(v:string){return v.toUpperCase().replace(/[^\p{L}\p{N}]+/gu,'')}
 const byTerm=new Map(entries.map(e=>[normalize(e.term),e]));
 for(const e of entries)if(e.acronym)byTerm.set(normalize(e.acronym),e);
 for(const [alias,term] of Object.entries(aliases)){const e=entries.find(x=>x.term===term);if(e)byTerm.set(normalize(alias),e)}
-export function getGlossaryEntry(label:string){const key=normalize(label);return byTerm.get(key)||byTerm.get(normalize(aliases[key]||''))}
+export function getGlossaryEntry(label:string){const key=normalize(label),alias=aliases[key];return byTerm.get(key)||(alias?byTerm.get(normalize(alias)):undefined)}
 export function getGlossaryEntries(){return entries}
