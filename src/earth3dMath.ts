@@ -1,3 +1,12 @@
+/**
+ * Maps an inertial (Z-up) vector into the Y-up scene. North becomes +Y and inertial +Y becomes
+ * scene -Z, which keeps the frame right-handed. Swapping Y and Z without the sign mirrors every
+ * orbit relative to the Earth textures.
+ */
+export function eciToScene(x: number, y: number, z: number): [number, number, number] {
+  return [x, z, -y];
+}
+
 export const EARTH_3D_FOV_DEGREES = 42;
 export const MOON_CAMERA_MARGIN = 1.7;
 // SphereGeometry's 0° texture meridian is local +X; rotate it onto the Earth-facing +Z axis.
@@ -44,7 +53,7 @@ export function cloudRelativeRotation(earthRotation: number): number {
 export function moonSynchronousYaw(phase: number): number {
   const safePhase = Number.isFinite(phase) ? phase : 0;
   // After the Moon geometry's -90° texture-centre rotation, local +Z points from the Moon back toward Earth.
-  return -safePhase - Math.PI / 2;
+  return safePhase - Math.PI / 2;
 }
 
 export function moonCameraYaw(phase: number, yawOffset = 0): number {
@@ -94,5 +103,5 @@ export function planetaryPositionAt(name: PlanetaryBodyName, elapsedSeconds: num
   if (!body || body.name === 'Sun') return { x: 0, y: 0, z: 0 };
   const safeSeconds = Number.isFinite(elapsedSeconds) ? elapsedSeconds : 0;
   const phase = body.phaseOffsetRad + (safeSeconds / (body.orbitalPeriodDays * 86400)) * Math.PI * 2;
-  return { x: Math.cos(phase) * body.orbitRadius, y: 0, z: Math.sin(phase) * body.orbitRadius };
+  return { x: Math.cos(phase) * body.orbitRadius, y: 0, z: -Math.sin(phase) * body.orbitRadius };
 }

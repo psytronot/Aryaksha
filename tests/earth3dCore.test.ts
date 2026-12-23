@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   cloudRelativeRotation,
   earthCameraDistance,
+  eciToScene,
   EARTH_CAMERA_MARGIN,
   fitCameraDistance,
   MOON_CAMERA_MARGIN,
@@ -22,7 +23,8 @@ import { EARTH_IMAGERY_SOURCES, loadEarthImagery } from '../src/earthImagery';
 import { cloudAlphaFromLuminance, loadPlanetaryImagery, PLANETARY_IMAGERY_SOURCES } from '../src/planetaryImagery';
 import { disposeObjectResources, updateFootprint } from '../src/earth3dGeometry';
 import { greenwichMeanSiderealAngle, solarEciDirection, solarSubpoint } from '../src/daynight';
-import { eciToEcef } from '../src/orbit';
+import { eciToEcef, propagateState, stateToLla } from '../src/orbit';
+import { orbitFromAltitude } from '../src/engineering';
 
 describe('NASA Earth imagery source and fallback behavior', () => {
   it('pins the NASA Blue Marble and Black Marble equirectangular sources with attribution', () => {
@@ -81,19 +83,46 @@ describe('Sun direction and Earth-fixed frame coherence', () => {
       expect(ecefLatitude).toBeCloseTo(subsolar.lat, 6);
       expect(longitudeError).toBeCloseTo(0, 6);
 
-      // Earth-fixed local +X at longitude zero rotates by -GMST in the
+      // Earth-fixed local +X at longitude zero rotates by +GMST in the
       // Three.js Y-up scene. The subsolar surface normal must face the Sun.
       const latitude = subsolar.lat / degrees;
       const longitude = subsolar.lon / degrees;
       const earthFixedNormal = new THREE.Vector3(
         Math.cos(latitude) * Math.cos(longitude),
         Math.sin(latitude),
-        Math.cos(latitude) * Math.sin(longitude)
+        -Math.cos(latitude) * Math.sin(longitude)
       );
-      earthFixedNormal.applyAxisAngle(northAxis, -greenwichMeanSiderealAngle(date));
-      const sunSceneDirection = new THREE.Vector3(sun.x, sun.z, sun.y);
+      earthFixedNormal.applyAxisAngle(northAxis, greenwichMeanSiderealAngle(date));
+      const sunSceneDirection = new THREE.Vector3(...eciToScene(sun.x, sun.y, sun.z));
       expect(earthFixedNormal.dot(sunSceneDirection)).toBeCloseTo(1, 8);
     }
+  });
+});
+
+describe('Spacecraft position over the Earth texture', () => {
+  it('draws the spacecraft above the map location its telemetry reports', () => {
+    // Read the texture coordinate from the same geometry the scene uses, so a mirrored map fails here.
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96));
+    const orbit = orbitFromAltitude(550, 51.6);
+    for (const seconds of [0, 600, 1500, 2700, 4100, 5200]) {
+      const date = new Date(Date.parse('2026-01-01T00:00:00.000Z') + seconds * 1000);
+      const { r } = propagateState(orbit, seconds);
+      const { lla } = stateToLla(r, date);
+      sphere.rotation.y = greenwichMeanSiderealAngle(date);
+      sphere.updateMatrixWorld(true);
+      const outside = new THREE.Vector3(...eciToScene(r[0], r[1], r[2])).normalize().multiplyScalar(3);
+      const [hit] = new THREE.Raycaster(outside, outside.clone().normalize().negate()).intersectObject(sphere);
+      const textureLon = hit.uv!.x * 360 - 180;
+      const textureLat = hit.uv!.y * 180 - 90;
+      expect(Math.abs(((textureLon - lla.lon + 540) % 360) - 180)).toBeLessThan(0.5);
+      expect(Math.abs(textureLat - lla.lat)).toBeLessThan(0.5);
+    }
+  });
+
+  it('keeps the inertial frame right-handed', () => {
+    const x = new THREE.Vector3(...eciToScene(1, 0, 0));
+    const y = new THREE.Vector3(...eciToScene(0, 1, 0));
+    expect(x.cross(y).toArray()).toEqual(eciToScene(0, 0, 1).map(value => expect.closeTo(value, 12)));
   });
 });
 
@@ -205,7 +234,7 @@ describe('Earth 3D lighting, camera and lunar geometry', () => {
       const phase = i * Math.PI / 8;
       const yaw = moonSynchronousYaw(phase);
       const facing = { x: Math.sin(yaw), z: Math.cos(yaw) };
-      const earthDirection = { x: -Math.cos(phase), z: -Math.sin(phase) };
+      const earthDirection = { x: -Math.cos(phase), z: Math.sin(phase) };
       expect(facing.x * earthDirection.x + facing.z * earthDirection.z).toBeCloseTo(1, 8);
     }
   });
@@ -335,7 +364,7 @@ describe('Earth-facing lunar camera', () => {
       const phase = i * Math.PI / 16;
       const yaw = moonCameraYaw(phase);
       const cameraDirection = { x: Math.sin(yaw), z: Math.cos(yaw) };
-      const earthDirection = { x: -Math.cos(phase), z: -Math.sin(phase) };
+      const earthDirection = { x: -Math.cos(phase), z: Math.sin(phase) };
       const dot = cameraDirection.x * earthDirection.x + cameraDirection.z * earthDirection.z;
       expect(dot).toBeCloseTo(1, 10);
     }
@@ -347,7 +376,7 @@ describe('Earth-facing lunar camera', () => {
     for (let i = 0; i < 32; i += 1) {
       const phase = i * Math.PI / 16;
       const textureCenterWorld = textureCenterLocal.clone().applyAxisAngle(yAxis, moonSynchronousYaw(phase));
-      const earthDirection = new THREE.Vector3(-Math.cos(phase), 0, -Math.sin(phase));
+      const earthDirection = new THREE.Vector3(-Math.cos(phase), 0, Math.sin(phase));
       expect(textureCenterWorld.dot(earthDirection)).toBeCloseTo(1, 10);
     }
   });

@@ -35,7 +35,7 @@ export default function TelemetryIntelligenceView(){
   return <div className="page" style={{display:"grid",gap:18}}>
     <div className="page-header"><div><small>ARYAKSHA · DATA ENGINEERING</small><h1>Telemetry Intelligence</h1><p>Inspect telemetry quality, sampling behaviour, missing data and explainable subsystem anomalies.</p></div></div>
     <section style={{...panel,display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14}}>
-      <div><label style={label}>TELEMETRY CSV FILE</label><input aria-label="Telemetry CSV file" type="file" accept=".csv,text/csv" onChange={onFile} style={{...inputStyle,padding:8}}/><small style={{color:"#aba8bd"}}>{csv?fileName:"CSV is processed locally in this browser session."}</small></div>
+      <div><label style={label}>TELEMETRY CSV FILE</label><input aria-label="Telemetry CSV file" type="file" accept=".csv,text/csv" onClick={event=>{event.currentTarget.value="";}} onChange={onFile} style={{...inputStyle,padding:8}}/><small style={{color:"#aba8bd"}}>{csv?fileName:"CSV is processed locally in this browser session."}</small></div>
       <div><label style={label}>TIMESTAMP COLUMN</label><input aria-label="Timestamp column" style={inputStyle} value={timestampColumn} onChange={e=>setTimestampColumn(e.target.value)}/></div>
       <div><label style={label}>MAXIMUM MISSING FRACTION</label><input aria-label="Maximum missing fraction" style={inputStyle} value={maxMissing} onChange={e=>setMaxMissing(e.target.value)}/></div>
     </section>

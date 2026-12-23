@@ -115,3 +115,21 @@ html.aryaksha-app-active pwa-install {
   .context-coach{right:10px;bottom:10px;width:min(200px,calc(100vw - 20px))}
   .context-coach.is-open{width:calc(100vw - 20px)}
 }
+
+/* Input problems shown beside the page that is affected. */
+.orbit-input-alert{display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;padding:11px 13px;border:1px solid rgba(217,167,74,.5);border-radius:10px;background:rgba(217,167,74,.1);color:#f5eedf;font-size:13px;line-height:1.5}
+.field-grid+.orbit-input-alert{margin-top:14px}
+.main>.orbit-input-alert{margin:14px 14px 0}
+.orbit-input-alert>svg{flex:none;margin-top:2px;color:var(--amber)}
+.orbit-input-alert>span{flex:1;min-width:0}
+.orbit-input-alert>button{flex:none;min-height:32px;padding:0 12px;border:1px solid rgba(217,167,74,.6);border-radius:8px;background:transparent;color:inherit;font:600 13px var(--font-ui);cursor:pointer}
+.ground-track-land{fill:rgba(143,190,204,.2);stroke:rgba(143,190,204,.42);stroke-width:1}
+@media(max-width:800px){
+  .verification-row{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+  .verification-row>div{grid-column:1/-1}
+  .verification-row>span:nth-child(3){display:block;grid-column:1;grid-row:3}
+  .verification-row>strong{grid-column:2;grid-row:2/span 2;align-self:center}
+  .orbit-input-alert{flex-wrap:wrap}
+  .orbit-input-alert>span{flex-basis:calc(100% - 26px)}
+  .orbit-input-alert>button{margin-left:26px;min-height:40px}
+}

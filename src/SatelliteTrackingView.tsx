@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as satellite from 'satellite.js';
 import {
   Activity, Clock3, Download, ExternalLink, MapPin, Radio,
@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { generateContinuousGroundTrack, parseTle, SubPoint, Tracking } from './tracking';
 import { parseOmmCsv, toTracking, type OrbitElements } from './orbitElements';
+import LandLayer from './LandLayer';
 import './satellite-tracking.css';
 import { Globe2 } from 'lucide-react';
 
@@ -222,7 +223,7 @@ function exportPassesCsv(passes: Pass[], satelliteName: string) {
 
 export default function SatelliteTrackingView() {
   const [catalog, setCatalog] = useState<OrbitElements[]>([]);
-  const [selectedName, setSelectedName] = useState('');
+  const [selectedId, setSelectedId] = useState('');
   const [catalogGroup, setCatalogGroup] = useState<CatalogGroup>('stations');
   const [catalogStatus, setCatalogStatus] = useState('Loading current orbital elements…');
   const [loading, setLoading] = useState(false);
@@ -239,7 +240,7 @@ export default function SatelliteTrackingView() {
   const [selectedPassIndex, setSelectedPassIndex] = useState(0);
   const [predicting, setPredicting] = useState(false);
 
-  const selected = catalog.find(item => item.name === selectedName) || catalog[0] || null;
+  const selected = catalog.find(item => item.id === selectedId) || catalog[0] || null;
   const tracking = useMemo(() => {
     if (!selected) return null;
     try { return toTracking(selected); }
@@ -263,9 +264,14 @@ export default function SatelliteTrackingView() {
 
   const tleAgeHours = tracking ? Math.max(0, (now.getTime() - tracking.epoch.getTime()) / 3600000) : null;
   const filteredCatalog = catalog.filter(item => item.name.toLowerCase().includes(search.trim().toLowerCase()));
-  const catalogOptions = selected && !filteredCatalog.some(item => item.name === selected.name)
+  const catalogOptions = selected && !filteredCatalog.some(item => item.id === selected.id)
     ? [selected, ...filteredCatalog]
     : filteredCatalog;
+  const repeatedNames = useMemo(() => {
+    const seen = new Set<string>(), repeated = new Set<string>();
+    catalog.forEach(item => (seen.has(item.name) ? repeated : seen).add(item.name));
+    return repeated;
+  }, [catalog]);
   const selectedPass = passes[selectedPassIndex] || null;
   const skyPath = selectedPass
     ? selectedPass.points.map((point, index) => {
@@ -287,7 +293,12 @@ export default function SatelliteTrackingView() {
     return () => window.clearInterval(timer);
   }, []);
 
+  // Only the latest request may update the page; a slow earlier group must not replace it.
+  const latestRequest = useRef(0);
+  const shownGroup = useRef<CatalogGroup | null>(null);
+
   async function refreshCatalog(group = catalogGroup) {
+    const request = ++latestRequest.current;
     setLoading(true);
     setError('');
     setCatalogStatus('Fetching current orbital elements…');
@@ -302,23 +313,36 @@ export default function SatelliteTrackingView() {
         entry = { rows, fetchedAt: Date.now() };
         catalogCache.set(group, entry);
       }
+      if (request !== latestRequest.current) return;
       const { rows, fetchedAt } = entry;
+      shownGroup.current = group;
       setCatalog(rows);
       const preferred = rows.find(item => /ISS\s*\(ZARYA\)|\bISS\b|ZARYA/i.test(item.name)) || rows[0];
-      setSelectedName(preferred.name);
+      setSelectedId(preferred.id);
       setPasses([]);
       setSelectedPassIndex(0);
       setCatalogStatus('Live data loaded · ' + rows.length.toLocaleString() + ' objects · ' + GROUPS.find(item => item.value === group)?.label +
         (reused ? ' · downloaded ' + formatIST(new Date(fetchedAt)) + ', updates every 2 hours' : ''));
     } catch (reason) {
+      if (request !== latestRequest.current) return;
+      // Do not leave another group's satellites under this group's name.
+      if (shownGroup.current && shownGroup.current !== group) {
+        shownGroup.current = null;
+        setCatalog([]);
+        setPasses([]);
+        setSelectedPassIndex(0);
+      }
       setCatalogStatus('Live data unavailable. Manual TLE import is still available.');
       setError(reason instanceof Error ? reason.message : 'Unable to fetch current orbital elements.');
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }
 
   useEffect(() => { void refreshCatalog('stations'); }, []);
+
+  // A prediction belongs to the station and mask it was made with.
+  useEffect(() => { setPasses([]); setSelectedPassIndex(0); }, [lat, lon, heightM, minElevation]);
 
   function useManualTle() {
     setError('');
@@ -330,8 +354,11 @@ export default function SatelliteTrackingView() {
       const line2 = named ? lines[2] || '' : lines[1] || '';
       const parsed = parseTle(name, line1, line2);
       const entry: OrbitElements = { name: parsed.name, id: line2.slice(2, 7).trim(), line1, line2 };
-      setCatalog(previous => [entry, ...previous.filter(item => item.name !== entry.name)]);
-      setSelectedName(entry.name);
+      latestRequest.current++;
+      setLoading(false);
+      shownGroup.current = null;
+      setCatalog(previous => [entry, ...previous.filter(item => item.id !== entry.id)]);
+      setSelectedId(entry.id);
       setPasses([]);
       setSelectedPassIndex(0);
       setCatalogStatus('Manual orbital elements loaded · SGP4 active');
@@ -421,12 +448,12 @@ export default function SatelliteTrackingView() {
           {catalog.length > 0 && (
             <label className="sat-track-field">
               <span>SELECTED OBJECT · {catalogOptions.length.toLocaleString()} SHOWN</span>
-              <select value={selected?.name || ''} onChange={event => {
-                setSelectedName(event.target.value);
+              <select value={selected?.id || ''} onChange={event => {
+                setSelectedId(event.target.value);
                 setPasses([]);
                 setSelectedPassIndex(0);
               }}>
-                {catalogOptions.map(item => <option key={item.name + item.id} value={item.name}>{item.name}</option>)}
+                {catalogOptions.map(item => <option key={item.id} value={item.id}>{item.name}{repeatedNames.has(item.name) ? ` · NORAD ${item.id}` : ''}</option>)}
               </select>
             </label>
           )}
@@ -493,16 +520,10 @@ export default function SatelliteTrackingView() {
               <linearGradient id="sat-world-track" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#39b8ff" /><stop offset="100%" stopColor="#7cf7d4" /></linearGradient>
             </defs>
             <rect width="720" height="360" rx="8" className="sat-track-world-ocean" />
-            {Array.from({ length: 11 }, (_, index) => <line key={'lon-' + index} x1={index * 72} y1="0" x2={index * 72} y2="360" className="sat-track-world-grid" />)}
+            {Array.from({ length: 13 }, (_, index) => <line key={'lon-' + index} x1={index * 60} y1="0" x2={index * 60} y2="360" className="sat-track-world-grid" />)}
             {Array.from({ length: 7 }, (_, index) => <line key={'lat-' + index} x1="0" y1={index * 60} x2="720" y2={index * 60} className="sat-track-world-grid" />)}
             <g className="sat-track-world-land">
-              <path d="M 45 58 L 77 36 117 43 142 61 173 69 190 91 176 112 155 120 145 145 126 159 112 190 94 177 88 148 68 133 61 107 45 94 Z" />
-              <path d="M 153 184 L 177 194 195 220 191 247 178 271 171 305 154 326 144 300 149 272 137 247 139 220 Z" />
-              <path d="M 315 66 L 339 52 367 57 383 72 371 85 350 83 340 98 321 91 Z" />
-              <path d="M 336 104 L 367 92 396 107 412 135 402 165 384 194 372 228 355 251 343 221 339 190 325 162 326 133 Z" />
-              <path d="M 382 61 L 426 39 473 47 504 60 541 62 572 83 602 87 637 108 663 136 642 153 611 147 593 163 567 154 548 171 521 162 499 144 477 148 463 126 438 121 425 98 401 91 Z" />
-              <path d="M 565 203 L 595 194 624 206 643 231 633 255 606 267 583 252 568 228 Z" />
-              <path d="M 655 281 L 674 276 690 289 683 305 663 308 651 296 Z" />
+              <LandLayer width={720} height={360} className="" />
             </g>
             <g className="sat-track-world-track">
               {visualTrackPaths.map((path, index) => <path key={'track-' + index} d={path} />)}
