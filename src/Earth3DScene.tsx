@@ -415,7 +415,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
 
       const onContextLost = (event: Event) => {
         event.preventDefault();
-        console.warn('Orbital Lab: WebGL context lost.');
+        console.warn('Aryaksha: WebGL context lost.');
         setErrorState('GPU WebGL context was lost. Reload to reinitialize the 3D viewport.');
         if (frameRef.current !== null) {
           cancelAnimationFrame(frameRef.current);
@@ -519,7 +519,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         earthImagerySummary = `${albedo ? 'NASA Blue Marble' : 'Cartographic fallback'} · ${nightLights ? 'NASA Black Marble' : 'No night-light layer'}`;
         refreshImageryStatus();
         if (Object.keys(failures).length > 0) {
-          console.warn('Orbital Lab: one or more NASA Earth imagery layers used their safe fallback.', failures);
+          console.warn('Aryaksha: one or more NASA Earth imagery layers used their safe fallback.', failures);
         }
       }).catch((error) => {
         if (error instanceof Error && error.name === 'AbortError') return;
@@ -530,7 +530,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         setImageryState('fallback');
         earthImagerySummary = 'Cartographic fallback · No night-light layer';
         refreshImageryStatus();
-        console.warn('Orbital Lab: NASA Earth imagery could not be loaded; safe fallback textures remain active.', error);
+        console.warn('Aryaksha: NASA Earth imagery could not be loaded; safe fallback textures remain active.', error);
       });
 
       // The Moon and planet layer use a deliberately compressed display scale;
@@ -570,7 +570,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
           .join(';');
         planetaryImagerySummary = (nasaClouds ? 'NASA/NOAA CPC clouds (2014)' : 'Procedural cloud fallback') + ' · ' + (moonColor ? 'NASA LROC Moon (2025)' : 'Procedural lunar fallback') + ' · ' + (moonElevation ? 'LOLA elevation' : 'No LOLA elevation map');
         refreshImageryStatus();
-        if (Object.keys(failures).length) console.warn('Orbital Lab: NASA cloud/lunar layers used safe fallbacks.', failures);
+        if (Object.keys(failures).length) console.warn('Aryaksha: NASA cloud/lunar layers used safe fallbacks.', failures);
       }).catch((error) => {
         if (error instanceof Error && error.name === 'AbortError') return;
         if (!mounted) return;
@@ -580,7 +580,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         container.dataset.earthImageryPlanetaryFailures = 'load-error';
         planetaryImagerySummary = 'Procedural cloud fallback · Procedural lunar fallback · No LOLA elevation map';
         refreshImageryStatus();
-        console.warn('Orbital Lab: NASA cloud/lunar imagery could not be loaded; safe fallbacks remain active.', error);
+        console.warn('Aryaksha: NASA cloud/lunar imagery could not be loaded; safe fallbacks remain active.', error);
       });
 
       const orbitGeometry = new THREE.BufferGeometry();
