@@ -105,7 +105,12 @@ app.use((err, _req, res, next) => {
   return next(err);
 });
 
+app.use('/api', (_req, res) => res.status(404).json({ error: 'Unknown API route.' }));
 app.use(express.static(path.resolve('dist')));
-app.get('*', (_req, res) => res.sendFile(path.resolve('dist/index.html')));
+// Only page addresses fall back to the app. A missing file must be a 404, not HTML with a 200 status.
+app.get('*', (req, res) => {
+  if (path.extname(req.path)) return res.status(404).type('text').send('Not found');
+  return res.sendFile(path.resolve('dist/index.html'));
+});
 
 app.listen(port, '0.0.0.0', () => console.log(`Aryaksha API listening on :${port}`));

@@ -142,7 +142,7 @@ export function createSpaceEnvironment(moonRadius: number, moonDistance: number)
   const moonOrbit = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints(Array.from({ length: 257 }, (_, i) => {
       const angle = (i / 256) * Math.PI * 2;
-      return new THREE.Vector3(Math.cos(angle) * moonDistance, 0, Math.sin(angle) * moonDistance);
+      return new THREE.Vector3(Math.cos(angle) * moonDistance, 0, -Math.sin(angle) * moonDistance);
     })),
     new THREE.LineBasicMaterial({ color: 0xc7d9e8, transparent: true, opacity: 0.3 })
   );
@@ -183,7 +183,7 @@ export function createSpaceEnvironment(moonRadius: number, moonDistance: number)
     if (spec.name !== 'Sun') {
       const orbitPoints = Array.from({ length: 193 }, (_, index) => {
         const angle = index / 192 * Math.PI * 2;
-        return new THREE.Vector3(Math.cos(angle) * spec.orbitRadius, 0, Math.sin(angle) * spec.orbitRadius);
+        return new THREE.Vector3(Math.cos(angle) * spec.orbitRadius, 0, -Math.sin(angle) * spec.orbitRadius);
       });
       const orbit = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(orbitPoints),
@@ -215,7 +215,7 @@ export function createSpaceEnvironment(moonRadius: number, moonDistance: number)
       moon.position.set(
         Math.cos(phase) * moonDistance * distanceScale,
         0,
-        Math.sin(phase) * moonDistance * distanceScale
+        -Math.sin(phase) * moonDistance * distanceScale
       );
       moonOrbit.scale.setScalar(distanceScale);
       moon.rotation.y = moonSynchronousYaw(phase);

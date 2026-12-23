@@ -4,7 +4,7 @@
  * The globe's coastlines come from Natural Earth 1:110m land data (public domain).
  */
 import * as THREE from 'three';
-import land from './land.json';
+import { worldLandPath } from '../worldLand';
 
 export const AXIAL_TILT = THREE.MathUtils.degToRad(23.44);
 export const PALETTE = { night: '#10142e', brass: '#d9a74a', brassPale: '#f0cf8a', ivory: '#f5eedf', verdigris: '#7fd6be' };
@@ -72,36 +72,23 @@ function globeTextures(size: number) {
   };
   const color = make();
   const surface = make(); // G = roughness, B = metalness
-  const s = size / 3600;
-  const trace = (c: CanvasRenderingContext2D) => {
-    c.beginPath();
-    for (const ring of land as number[][]) {
-      for (let i = 0; i < ring.length; i += 2) {
-        const x = (ring[i] + 1800) * s;
-        const y = (900 - ring[i + 1]) * s;
-        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
-      }
-      c.closePath();
-    }
-  };
+  const shape = new Path2D(worldLandPath(size, size / 2));
   color.context.fillStyle = '#141b4a';
   color.context.fillRect(0, 0, size, size / 2);
   color.context.strokeStyle = 'rgba(214,170,90,.34)';
   color.context.lineWidth = size / 2048;
   for (let i = 0; i <= 24; i++) { const x = (i / 24) * size; color.context.beginPath(); color.context.moveTo(x, size / 24); color.context.lineTo(x, size / 2 - size / 24); color.context.stroke(); }
   for (let i = 1; i < 12; i++) { const y = (i / 24) * size; color.context.beginPath(); color.context.moveTo(0, y); color.context.lineTo(size, y); color.context.stroke(); }
-  trace(color.context);
   color.context.fillStyle = '#d6a044';
-  color.context.fill('evenodd');
+  color.context.fill(shape, 'evenodd');
   color.context.lineWidth = size / 900;
   color.context.strokeStyle = '#f3d594';
-  color.context.stroke();
+  color.context.stroke(shape);
 
   surface.context.fillStyle = 'rgb(0,74,20)';
   surface.context.fillRect(0, 0, size, size / 2);
-  trace(surface.context);
   surface.context.fillStyle = 'rgb(0,96,235)';
-  surface.context.fill('evenodd');
+  surface.context.fill(shape, 'evenodd');
 
   const map = new THREE.CanvasTexture(color.canvas);
   map.colorSpace = THREE.SRGBColorSpace;

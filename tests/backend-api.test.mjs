@@ -165,4 +165,18 @@ describe('standalone orbit-analysis HTTP contract', () => {
     expect(payload.error).toBe('Both TLE lines are required.');
   });
 
+  it('answers unknown API routes with a JSON 404 instead of the web page', async () => {
+    const response = await fetch(`${baseUrl}/api/nope`);
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect((await response.json()).error).toBe('Unknown API route.');
+  });
+
+  it('answers missing files with a 404 instead of the web page', async () => {
+    const response = await fetch(`${baseUrl}/assets/missing-chunk.js`);
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).not.toContain('text/html');
+  });
 });

@@ -1,16 +1,18 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowRight, Battery, BookOpen, Calculator, Check, CircleHelp, Cpu, Download,
   Gauge, Globe2, Info, Layers3, Orbit, Play, Radio, RefreshCw, Rocket,
   Satellite, Search, Settings2, Target, Thermometer, TriangleAlert, Wrench, Zap
 } from 'lucide-react';
 const Earth3DScene = lazy(() => import('./Earth3DScene'));
+import NumberInput from './NumberInput';
 import AryakshaMark, { AryakshaWordmark } from './AryakshaMark';
 import HeroInstrument from './HeroInstrument';
 const ScientificCalculator = lazy(() => import('./ScientificCalculator'));
 const SatelliteTrackingView = lazy(() => import('./SatelliteTrackingView'));
 const MissionAnalysisView = lazy(() => import('./MissionAnalysisView'));
 const OrbitalDynamicsView = lazy(() => import('./OrbitalDynamicsView'));
+const LandLayer = lazy(() => import('./LandLayer'));
 const TelemetryIntelligenceView = lazy(() => import('./TelemetryIntelligenceView'));
 import { EARTH_RADIUS, orbitalSummary, propagateState, sampleOrbit, stateToLla } from './orbit';
 import { getGlossaryEntries, getGlossaryEntry, GlossaryEntry } from './glossary';
@@ -19,7 +21,7 @@ import { computeDayNightBoundary, solarSubpoint } from './daynight';
 import {
   Mission, Payload, Spacecraft, OrbitDesign, orbitFromAltitude, missionGeometry,
   propulsionAnalysis, maneuverDeltaV, adcsAnalysis, powerAnalysis, thermalAnalysis,
-  communicationsAnalysis, systemVerification, formatNumber
+  communicationsAnalysis, systemVerification, formatNumber, orbitInputError, targetCoordinates, type RevisitStatus
 } from './engineering';
 
 const missionDefaults: Mission = {
@@ -57,11 +59,24 @@ const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] =
   { id: 'tools', label: 'Calculator & Reference', icon: <Calculator size={16} />, group: 'TOOLS' }
 ];
 
+const REVISIT_NOTES: Record<RevisitStatus, string> = {
+  MEASURED: 'Longest gap between passes over the target, sampled over 48 hours.',
+  HORIZON_BOUND: 'Only one pass over the target in 48 hours, so the revisit time is not confirmed.',
+  NO_ACCESS: 'No pass over the target in 48 hours.',
+  UNKNOWN_TARGET: 'The target is not recognised, so revisit cannot be calculated. Enter it as latitude, longitude.'
+};
+
 function App() {
   const [mission, setMission] = useState(missionDefaults);
   const [payload, setPayload] = useState(payloadDefaults);
   const [spacecraft, setSpacecraft] = useState(spacecraftDefaults);
-  const [orbit, setOrbit] = useState<OrbitDesign>(orbitFromAltitude(550, 97.6));
+  const [orbitInput, setOrbitInput] = useState<OrbitDesign>(orbitFromAltitude(550, 97.6));
+  // Everything downstream reads the last orbit that can be propagated. Half-typed or impossible
+  // values stay on the form, fail Verification and never reach the simulation.
+  const orbitIssue = orbitInputError(orbitInput);
+  const usableOrbit = useRef(orbitInput);
+  if (!orbitIssue) usableOrbit.current = orbitInput;
+  const orbit = usableOrbit.current;
   const [view, setView] = useState<View>('mission');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [coachEnabled, setCoachEnabled] = useState(() => localStorage.getItem('orbital-lab-coach-enabled') !== 'false');
@@ -82,7 +97,7 @@ function App() {
     return { ...s, ...lla, time: new Date(Date.parse('2026-01-01T00:00:00.000Z') + Math.min(seconds, duration) * 1000).toISOString() };
   }, [orbit, seconds, duration]);
   const geometry = useMemo(() => missionGeometry(mission, payload, orbit), [mission, payload, orbit]);
-  const verification = useMemo(() => systemVerification(mission, payload, spacecraft, orbit), [mission, payload, spacecraft, orbit]);
+  const verification = useMemo(() => systemVerification(mission, payload, spacecraft, orbit, orbitIssue), [mission, payload, spacecraft, orbit, orbitIssue]);
   const propulsion = useMemo(() => propulsionAnalysis(spacecraft, payload.massKg), [spacecraft, payload.massKg]);
   const power = useMemo(() => powerAnalysis(mission, payload, spacecraft, orbit), [mission, payload, spacecraft, orbit]);
   const thermal = useMemo(() => thermalAnalysis(payload, spacecraft), [payload, spacecraft]);
@@ -97,11 +112,33 @@ function App() {
   // Any route to another workspace dismisses the navigation drawer.
   useEffect(() => { setMobileNavOpen(false); }, [view]);
 
-  // A simulation workspace is a focused mission-control destination, not a
-  // continuation of the long-form landing page's previous scroll position.
-  useEffect(() => {
-    if (view === 'simulation') window.scrollTo(0, 0);
+  // Every workspace opens at its own heading, not at the last page's scroll position.
+  // The mission form sits below the welcome section, so only the brand button lands above it.
+  const openedView = useRef<View>(view);
+  const goingHome = useRef(false);
+  useLayoutEffect(() => {
+    if (openedView.current === view) return;
+    openedView.current = view;
+    const shell = document.querySelector('.shell');
+    const header = document.querySelector('.topbar');
+    const top = view === 'mission' && !goingHome.current && shell
+      ? shell.getBoundingClientRect().top + window.scrollY - (header?.getBoundingClientRect().height ?? 0)
+      : 0;
+    goingHome.current = false;
+    window.scrollTo({ top, behavior: 'instant' });
   }, [view]);
+
+  // A shorter orbit shortens the timeline, so keep the clock on it.
+  useEffect(() => { setSeconds(value => Math.min(value, duration)); }, [duration]);
+
+  // Pressing play at the end of the timeline starts it again.
+  const clock = useRef({ seconds, duration });
+  clock.current = { seconds, duration };
+  const setPlaying = useCallback((next: boolean) => {
+    // The timeline slider moves in steps, so its last stop can sit just short of the end.
+    if (next && clock.current.seconds >= clock.current.duration - 1) setSeconds(0);
+    setRunning(next);
+  }, []);
 
   useEffect(() => {
     if (!running) return;
@@ -118,16 +155,18 @@ function App() {
     return () => window.clearInterval(id);
   }, [running, playback, duration]);
 
+  const noticeTimer = useRef(0);
   const flash = (message: string) => {
+    window.clearTimeout(noticeTimer.current);
     setNotice(message);
-    window.setTimeout(() => setNotice(''), 2800);
+    noticeTimer.current = window.setTimeout(() => setNotice(''), 2800);
   };
 
-  const updateOrbit = (patch: Partial<OrbitDesign>) => { setSelectedPreset('Custom Orbit'); setOrbit(current => ({ ...current, ...patch, a: EARTH_RADIUS + (patch.altitudeKm ?? current.altitudeKm) })); };
+  const updateOrbit = (patch: Partial<OrbitDesign>) => { setSelectedPreset('Custom Orbit'); setOrbitInput(current => ({ ...current, ...patch, a: EARTH_RADIUS + (patch.altitudeKm ?? current.altitudeKm) })); };
 
   const applyPreset = (name: string, altitude: number, inclination: number) => {
     setSelectedPreset(name);
-    setOrbit(orbitFromAltitude(altitude, inclination));
+    setOrbitInput(orbitFromAltitude(altitude, inclination));
     flash(`Applied ${name} concept.`);
   };
 
@@ -143,6 +182,7 @@ function App() {
       `Data rate: ${payload.dataRateMbps} Mbps`, `FOV: ${payload.fovDeg} deg`, `Resolution: ${payload.resolutionM} m`,
       `Duty cycle: ${payload.dutyCyclePct}%`, '',
       'ORBIT',
+      ...(orbitIssue ? [`NOTE: the orbit entered is not usable (${orbitIssue}) These figures use the last usable orbit.`] : []),
       `Altitude: ${orbit.altitudeKm} km`, `Eccentricity: ${orbit.e}`, `Inclination: ${orbit.i} deg`,
       `RAAN: ${orbit.raan} deg`, `Argument of perigee: ${orbit.argp} deg`, `True anomaly: ${orbit.nu} deg`,
       `Period: ${formatNumber(summary.period / 60, 3)} min`, `Speed at epoch: ${formatNumber(summary.speed, 4)} km/s`, '',
@@ -150,19 +190,19 @@ function App() {
       `Available delta-V: ${formatNumber(propulsion.deltaVms, 2)} m/s`, `Burn time: ${formatNumber(propulsion.burnTimeS, 1)} s`, '',
       'MISSION GEOMETRY',
       `Computed footprint radius: ${formatNumber(geometry.footprintRadiusKm, 1)} km`,
-      `Estimated 48 h revisit: ${formatNumber(geometry.revisitDays, 2)} days`, '',
+      `Estimated 48 h revisit: ${Number.isFinite(geometry.revisitDays) ? `${formatNumber(geometry.revisitDays, 2)} days` : REVISIT_NOTES[geometry.revisitStatus]}`, '',
       'POWER',
       `Generation: ${formatNumber(power.generationW, 1)} W`, `Average load: ${formatNumber(power.averageLoadW, 1)} W`,
       `Eclipse: ${formatNumber(power.eclipseMin, 1)} min`, `Power margin: ${formatNumber(power.marginW, 1)} W`, '',
       'THERMAL',
       `Estimated temperature: ${formatNumber(thermal.temperatureC, 1)} C`, `Margin: ${formatNumber(thermal.marginC, 1)} C`, '',
       'COMMUNICATIONS',
-      `Link margin: ${formatNumber(comms.marginDb, 1)} dB`, `Pass capacity: ${formatNumber(comms.capacityGb, 3)} GB`,
+      `Link margin: ${formatNumber(comms.marginDb, 1)} dB`, `Daily downlink capacity: ${formatNumber(comms.capacityGb, 3)} GB`,
       `Estimated daily data: ${formatNumber(comms.generatedGbPerDay, 2)} GB`, '',
       'ADCS',
-      `Required torque: ${formatNumber(adcs.requiredTorqueNm, 5)} Nm`, `Pointing requirement: ${formatNumber(adcs.pointingMarginDeg, 2)} deg margin`, '',
+      `Required torque: ${formatNumber(adcs.requiredTorqueNm, 5)} Nm`, `Required pointing: ${formatNumber(adcs.requiredPointingDeg, 4)} deg`, `Pointing margin: ${formatNumber(adcs.pointingMarginDeg, 4)} deg`, '',
       'VERIFICATION',
-      ...verification.checks.map(check => `${check.pass ? 'PASS' : 'FAIL'} | ${check.id} | ${check.name} | ${formatNumber(check.value, 3)} ${check.unit}`),
+      ...verification.checks.map(check => `${check.pass ? 'PASS' : 'FAIL'} | ${check.id} | ${check.name} | ${formatNumber(check.value, 3)} ${check.unit} | limit ${formatNumber(check.limit, 3)} ${check.unit}`),
       '',
       'MODEL FIDELITY',
       'Orbit: two-body Keplerian analytical propagation.',
@@ -185,7 +225,7 @@ function App() {
   return (
     <div className={['app-shell', view === 'simulation' && 'simulation-active', coachEnabled && 'coach-enabled'].filter(Boolean).join(' ')}>
       <header className="topbar">
-        <button className="brand" onClick={() => { setView('mission'); setMobileNavOpen(false); }}>
+        <button className="brand" onClick={() => { goingHome.current = view !== 'mission'; window.scrollTo(0, 0); setView('mission'); setMobileNavOpen(false); }}>
           <span className="brand-mark"><AryakshaMark size={40} /></span>
           <span><strong><AryakshaWordmark height={17} /><span className="sr-only">Aryaksha</span></strong><small>Space Exploration Lab</small></span>
         </button>
@@ -209,11 +249,11 @@ function App() {
         <div className="welcome-copy">
         <h1>Explore Space.<br />Learn by Doing.<br />Build What’s Next.</h1>
         <p className="welcome-description">A free, hands-on space lab for students to explore satellite tracking, understand orbits, run spacecraft simulations and learn real space engineering.</p>
-        <div className="welcome-actions"><button type="button" className="welcome-primary" onClick={() => { setView('tracking'); document.querySelector('.shell')?.scrollIntoView({ behavior: 'smooth' }); }}><Rocket size={17} /> Start Exploring <ArrowRight size={17} /></button><button type="button" className="welcome-secondary" onClick={() => document.getElementById('about-aryaksha')?.scrollIntoView({ behavior: 'smooth' })}><BookOpen size={17} /> About the Lab</button></div></div>
+        <div className="welcome-actions"><button type="button" className="welcome-primary" onClick={() => { setView('tracking'); }}><Rocket size={17} /> Start Exploring <ArrowRight size={17} /></button><button type="button" className="welcome-secondary" onClick={() => document.getElementById('about-aryaksha')?.scrollIntoView({ behavior: 'smooth' })}><BookOpen size={17} /> About the Lab</button></div></div>
         <div className="welcome-feature-grid">
-          <button className="welcome-feature" onClick={() => { setView('tracking'); document.querySelector('.shell')?.scrollIntoView({ behavior: 'smooth' }); }}><img src="/brand/icon-track.webp" width={96} height={96} alt="" /><span><b>Track Satellites</b><small>Explore satellites and orbital paths around Earth.</small></span></button>
-          <button className="welcome-feature" onClick={() => { setView('orbit'); document.querySelector('.shell')?.scrollIntoView({ behavior: 'smooth' }); }}><img src="/brand/icon-orbit.webp" width={96} height={96} alt="" /><span><b>Learn Orbital Science</b><small>Understand trajectories and orbital mechanics.</small></span></button>
-          <button className="welcome-feature" onClick={() => { setView('simulation'); document.querySelector('.shell')?.scrollIntoView({ behavior: 'smooth' }); }}><img src="/brand/icon-simulate.webp" width={96} height={96} alt="" /><span><b>Run Simulations</b><small>Experiment with mission and spacecraft concepts.</small></span></button>
+          <button className="welcome-feature" onClick={() => { setView('tracking'); }}><img src="/brand/icon-track.webp" width={96} height={96} alt="" /><span><b>Track Satellites</b><small>Explore satellites and orbital paths around Earth.</small></span></button>
+          <button className="welcome-feature" onClick={() => { setView('orbit'); }}><img src="/brand/icon-orbit.webp" width={96} height={96} alt="" /><span><b>Learn Orbital Science</b><small>Understand trajectories and orbital mechanics.</small></span></button>
+          <button className="welcome-feature" onClick={() => { setView('simulation'); }}><img src="/brand/icon-simulate.webp" width={96} height={96} alt="" /><span><b>Run Simulations</b><small>Experiment with mission and spacecraft concepts.</small></span></button>
           <button className="welcome-feature" onClick={() => { setView('mission'); document.querySelector('.shell')?.scrollIntoView({ behavior: 'smooth' }); }}><img src="/brand/icon-build.webp" width={96} height={96} alt="" /><span><b>Build Projects</b><small>Turn curiosity into practical engineering work.</small></span></button>
         </div>
       </section>
@@ -247,16 +287,17 @@ function App() {
             <div><small>ACTIVE MISSION</small><b>{mission.name}</b><span>{mission.type} · {mission.target}</span></div>
             <div className="mission-strip-actions">
               <button data-context-label="Reset Simulation" onClick={() => { setSeconds(0); setRunning(false); }}><RefreshCw size={14} /> RESET SIM</button>
-              <button data-context-label="Run Mission" className="run-button" onClick={() => { setRunning(true); setView('simulation'); }}><Play size={14} /> RUN MISSION</button>
+              <button data-context-label="Run Mission" className="run-button" onClick={() => { setPlaying(true); setView('simulation'); }}><Play size={14} /> RUN MISSION</button>
             </div>
           </div>
 
+          {orbitIssue && view !== 'orbit' && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span><b>The orbit you entered cannot be used.</b> {orbitIssue} This page uses your last usable orbit: {formatNumber(orbit.altitudeKm, 0)} km at {formatNumber(orbit.i, 1)}°.</span><button type="button" onClick={() => setView('orbit')}>Fix the orbit</button></div>}
           <Suspense fallback={<div role="status" className="page"><p>Loading workspace…</p></div>}>
           {view === 'mission' && <MissionView mission={mission} setMission={setMission} go={setView} />}
-          {view === 'payload' && <PayloadView payload={payload} setPayload={setPayload} go={setView} />}
+          {view === 'payload' && <PayloadView payload={payload} setPayload={setPayload} footprintRadiusKm={geometry.footprintRadiusKm} go={setView} />}
           {view === 'spacecraft' && <SpacecraftView spacecraft={spacecraft} setSpacecraft={setSpacecraft} payload={payload} mission={mission} verification={verification} />}
-          {view === 'orbit' && <OrbitView orbit={orbit} updateOrbit={updateOrbit} maneuverAltitude={maneuverAltitude} setManeuverAltitude={setManeuverAltitude} maneuverInclination={maneuverInclination} setManeuverInclination={setManeuverInclination} maneuver={maneuver} applyPreset={applyPreset} selectedPreset={selectedPreset} />}
-          {view === 'simulation' && <SimulationView model={model} current={currentState} seconds={seconds} duration={duration} running={running} setRunning={setRunning} playback={playback} setPlayback={setPlayback} setSeconds={setSeconds} mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} footprintAngle={geometry.footprintDeg} applyPreset={applyPreset} selectedPreset={selectedPreset} updateOrbit={updateOrbit} go={setView} />}
+          {view === 'orbit' && <OrbitView orbit={orbitInput} issue={orbitIssue} updateOrbit={updateOrbit} maneuverAltitude={maneuverAltitude} setManeuverAltitude={setManeuverAltitude} maneuverInclination={maneuverInclination} setManeuverInclination={setManeuverInclination} maneuver={maneuver} applyPreset={applyPreset} selectedPreset={selectedPreset} />}
+          {view === 'simulation' && <SimulationView model={model} current={currentState} seconds={seconds} duration={duration} running={running} setRunning={setPlaying} playback={playback} setPlayback={setPlayback} setSeconds={setSeconds} mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} footprintAngle={geometry.footprintDeg} applyPreset={applyPreset} selectedPreset={selectedPreset} updateOrbit={updateOrbit} go={setView} />}
           {view === 'tracking' && <SatelliteTrackingView />}
           {view === 'missionAnalysis' && <MissionAnalysisView initialAltitudeKm={orbit.altitudeKm} initialInclinationDeg={orbit.i} initialEccentricity={orbit.e} />}
           {view === 'telemetry' && <TelemetryIntelligenceView />}
@@ -294,6 +335,7 @@ function MissionView({ mission, setMission, go }: { mission: Mission; setMission
           <Field label="MAX MASS" value={mission.maxMassKg} unit="kg" type="number" onChange={v => setMission(x => ({ ...x, maxMassKg: Number(v) }))} />
           <Field label="LAUNCH SITE" value={mission.launchSite} onChange={v => setMission(x => ({ ...x, launchSite: v }))} />
         </div>
+        {!targetCoordinates(mission.target) && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>Aryaksha does not know where “{mission.target}” is, so it cannot calculate revisit. Enter latitude, longitude, for example <b>-14.2, -51.9</b> for Brazil. Named targets: India, Bengaluru, Chennai, Mumbai, Delhi.</span></div>}
         <div className="callout"><Target size={15} /><span><b>Engineering rule:</b> mission requirements drive orbit selection. The software will show the assumptions behind every recommendation.</span></div>
       </Card>
       <Card title="Mission chain" icon={<Activity size={17} />}>
@@ -305,7 +347,7 @@ function MissionView({ mission, setMission, go }: { mission: Mission; setMission
   </div>;
 }
 
-function PayloadView({ payload, setPayload, go }: { payload: Payload; setPayload: React.Dispatch<React.SetStateAction<Payload>>; go: (v: View) => void }) {
+function PayloadView({ payload, setPayload, footprintRadiusKm, go }: { payload: Payload; footprintRadiusKm: number; setPayload: React.Dispatch<React.SetStateAction<Payload>>; go: (v: View) => void }) {
   const avgData = payload.dataRateMbps * payload.dutyCyclePct / 100;
   return <div className="page">
     <PageHeader eyebrow="02 · PAYLOAD" title="Turn the payload into spacecraft constraints." text="Mass, power, field of view, resolution and data generation propagate into the rest of the spacecraft design." />
@@ -325,7 +367,7 @@ function PayloadView({ payload, setPayload, go }: { payload: Payload; setPayload
       <Card title="Derived payload constraints" icon={<Layers3 size={17} />}>
         <Stat label="Average data generation" value={`${formatNumber(avgData,2)} Mbps`} />
         <Stat label="Data generated / day" value={`${formatNumber(avgData*86400/8/1e3,2)} GB`} />
-        <Stat label="Computed footprint" value="Calculated from FOV + altitude" />
+        <Stat label="Computed footprint" value={`${formatNumber(footprintRadiusKm,1)} km radius`} />
         <Stat label="Pointing relevance" value={`${payload.resolutionM} m resolution`} />
         <button className="primary wide" onClick={() => go('spacecraft')}>Configure spacecraft <ArrowRight size={15} /></button>
       </Card>
@@ -368,7 +410,6 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
           <Field label="PROPELLANT" value={spacecraft.propellantKg} unit="kg" type="number" onChange={v => update({ propellantKg: Number(v) })} />
           <Field label="POINTING ACCURACY" value={spacecraft.pointingAccuracyDeg} unit="deg" type="number" onChange={v => update({ pointingAccuracyDeg: Number(v) })} />
           <Field label="SETTLING TIME" value={spacecraft.settlingTimeS} unit="s" type="number" onChange={v => update({ settlingTimeS: Number(v) })} />
-          <Field label="INERTIA X / Y / Z" value={`${spacecraft.inertiaX} / ${spacecraft.inertiaY} / ${spacecraft.inertiaZ}`} onChange={() => {}} />
         </div>
         <div className="field-grid">
           <Field label="INERTIA X" value={spacecraft.inertiaX} unit="kg·m²" type="number" onChange={v => update({ inertiaX: Number(v) })} />
@@ -389,7 +430,7 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
   </div>;
 }
 
-function OrbitView({ orbit, updateOrbit, maneuverAltitude, setManeuverAltitude, maneuverInclination, setManeuverInclination, maneuver, applyPreset, selectedPreset }: { orbit: OrbitDesign; updateOrbit: (p: Partial<OrbitDesign>) => void; maneuverAltitude: number; setManeuverAltitude: (n: number) => void; maneuverInclination: number; setManeuverInclination: (n: number) => void; maneuver: ReturnType<typeof maneuverDeltaV>; applyPreset: (name: string, altitude: number, inclination: number) => void; selectedPreset: string }) {
+function OrbitView({ orbit, issue, updateOrbit, maneuverAltitude, setManeuverAltitude, maneuverInclination, setManeuverInclination, maneuver, applyPreset, selectedPreset }: { orbit: OrbitDesign; issue: string | null; updateOrbit: (p: Partial<OrbitDesign>) => void; maneuverAltitude: number; setManeuverAltitude: (n: number) => void; maneuverInclination: number; setManeuverInclination: (n: number) => void; maneuver: ReturnType<typeof maneuverDeltaV>; applyPreset: (name: string, altitude: number, inclination: number) => void; selectedPreset: string }) {
   const summary = orbitalSummary(orbit);
   const presets = [['LEO Technology Demo',400,51.6],['ISS-class',420,51.6],['Sun-Synchronous Reference',550,97.6],['SAR / SSO Reference',650,98],['Weather / Polar',820,98.7],['GNSS MEO',20200,55],['GEO Communications',35786,0]] as const;
   return <div className="page">
@@ -404,6 +445,7 @@ function OrbitView({ orbit, updateOrbit, maneuverAltitude, setManeuverAltitude, 
           <Field label="ARGUMENT OF PERIGEE" value={orbit.argp} unit="deg" type="number" onChange={v => updateOrbit({ argp: Number(v) })} />
           <Field label="TRUE ANOMALY" value={orbit.nu} unit="deg" type="number" onChange={v => updateOrbit({ nu: Number(v) })} />
         </div>
+        {issue && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>{issue}</span></div>}
         <div className="state-card">
           <div><small>PERIGEE</small><b>{formatNumber(summary.rp - EARTH_RADIUS,1)} km</b></div>
           <div><small>APOGEE</small><b>{formatNumber(summary.ra - EARTH_RADIUS,1)} km</b></div>
@@ -511,6 +553,7 @@ function GroundTrackMap({ model, current }: { model: any[]; current: any }) {
       <div className="ground-track-wrap">
         <svg className="ground-track-svg" viewBox="0 0 1000 500" role="img" aria-label="Equirectangular ground track with day and night shading and antimeridian-split trajectory segments">
           <rect width="1000" height="500" fill="#071019" />
+          <Suspense fallback={null}><LandLayer width={1000} height={500} className="ground-track-land" /></Suspense>
           <path d={dayNight.nightShadePath} fill="rgba(15, 23, 42, 0.68)" stroke="none" />
           <g stroke="#a8c0d1" strokeOpacity="0.16" strokeWidth="1">
             {Array.from({ length: 7 }, (_, i) => {
@@ -566,7 +609,7 @@ function GroundTrackMap({ model, current }: { model: any[]; current: any }) {
 
 function AnalysisView({ mission, orbit, geometry, power, thermal, comms, adcs, propulsion }: { mission: Mission; orbit: OrbitDesign; geometry: ReturnType<typeof missionGeometry>; power: ReturnType<typeof powerAnalysis>; thermal: ReturnType<typeof thermalAnalysis>; comms: ReturnType<typeof communicationsAnalysis>; adcs: ReturnType<typeof adcsAnalysis>; propulsion: ReturnType<typeof propulsionAnalysis> }) {
   const modules = [
-    { title: 'Mission geometry', icon: <Target size={17} />, status: geometry.passesWithinRequirement && geometry.revisitStatus === 'MEASURED', metrics: [['Footprint radius', `${formatNumber(geometry.footprintRadiusKm,1)} km`],['48 h revisit', `${formatNumber(geometry.revisitDays,2)} d`],['Access samples', String(geometry.accessCount)]], note: `Sampled access/revisit model. Revisit status: ${geometry.revisitStatus}.` },
+    { title: 'Mission geometry', icon: <Target size={17} />, status: geometry.passesWithinRequirement, metrics: [['Footprint radius', `${formatNumber(geometry.footprintRadiusKm,1)} km`],['48 h revisit', `${formatNumber(geometry.revisitDays,2)} d`],['Passes in 48 h', String(geometry.accessCount)]], note: REVISIT_NOTES[geometry.revisitStatus] },
     { title: 'ADCS', icon: <Activity size={17} />, status: adcs.pointingPass, metrics: [['Required torque', `${formatNumber(adcs.requiredTorqueNm,5)} Nm`],['Actuator margin', `${formatNumber(adcs.actuatorMarginNm,5)} Nm`],['Ground error', `${formatNumber(adcs.pointingGroundErrorM,1)} m`]], note: 'Pointing is evaluated consistently as ground error at the current orbit altitude.' },
     { title: 'Propulsion', icon: <Rocket size={17} />, status: propulsion.deltaVms > 0, metrics: [['Available ΔV', `${formatNumber(propulsion.deltaVms,1)} m/s`],['Burn time', `${formatNumber(propulsion.burnTimeS,1)} s`],['Wet mass', `${formatNumber(propulsion.wetMassKg,2)} kg`]], note: 'Tsiolkovsky rocket equation with constant Isp.' },
     { title: 'Power', icon: <Zap size={17} />, status: power.pass, metrics: [['Generation', `${formatNumber(power.generationW,1)} W`],['Average load', `${formatNumber(power.averageLoadW,1)} W`],['Battery reserve', `${formatNumber(power.batteryEndWh,1)} Wh`]], note: 'Preliminary energy model with battery efficiency, DoD and EOL solar degradation.' },
@@ -777,7 +820,6 @@ const coachLabelAliases: Record<string, string> = {
   'Propellant': 'Propellant',
   'Pointing Accuracy': 'Pointing Accuracy',
   'Settling Time': 'Settling Time',
-  'Inertia X / Y / Z': 'Moment of Inertia',
   'Inertia X': 'Moment of Inertia',
   'Inertia Y': 'Moment of Inertia',
   'Inertia Z': 'Moment of Inertia',
@@ -866,14 +908,14 @@ function contextEntry(label: string | null, view: View): GlossaryEntry {
   };
 }
 function ToolsView() {
-  return <div className="page"><PageHeader eyebrow="09 · TOOLS" title="Engineering tools without leaving the lab." text="Use the calculator to reproduce a number from the simulation. This is intentionally local and API-free." /><div className="tools-grid"><ScientificCalculator /><Card title="Reference model chain" icon={<Cpu size={17}/>}><Flow items={['Requirements','Inputs','Physics model','State vector','Derived quantities','Verification']} /><div className="reference-list"><p><b>Keplerian:</b> transparent two-body propagation.</p><p><b>SGP4:</b> available in the preserved tracking engine for TLE-based satellite analysis.</p><p><b>Coordinates:</b> ECI → ECEF → WGS84 latitude/longitude/altitude.</p><p><b>Traceability:</b> animation and result sheets should read from the same propagated state.</p></div></Card></div></div>;
+  return <div className="page"><PageHeader eyebrow="10 · TOOLS" title="Engineering tools without leaving the lab." text="Use the calculator to reproduce a number from the simulation. This is intentionally local and API-free." /><div className="tools-grid"><ScientificCalculator /><Card title="Reference model chain" icon={<Cpu size={17}/>}><Flow items={['Requirements','Inputs','Physics model','State vector','Derived quantities','Verification']} /><div className="reference-list"><p><b>Keplerian:</b> transparent two-body propagation.</p><p><b>SGP4:</b> available in the preserved tracking engine for TLE-based satellite analysis.</p><p><b>Coordinates:</b> ECI → ECEF → WGS84 latitude/longitude/altitude.</p><p><b>Traceability:</b> animation and result sheets should read from the same propagated state.</p></div></Card></div></div>;
 }
 
 function Card({ title, icon, children }: { title:string; icon:React.ReactNode; children:React.ReactNode }) { return <section data-context-label={title} className="card"><div className="card-head"><span>{icon}</span><b>{title}</b></div>{children}</section>; }
 function fieldControlId(label:string) { return `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`; }
 function Field({ label, value, unit, type='text', onChange }: { label:string; value:string|number; unit?:string; type?:string; onChange:(v:string)=>void }) {
   const id = fieldControlId(label);
-  return <div data-context-label={label} className="field"><span><label htmlFor={id}><span className="field-label">{label}</span></label><em>{unit || ''}</em><HelpTip label={label} /></span><input id={id} aria-label={label} type={type} value={value} onChange={e=>onChange(e.target.value)} /></div>;
+  return <div data-context-label={label} className="field"><span><label htmlFor={id}><span className="field-label">{label}</span></label><em>{unit || ''}</em><HelpTip label={label} /></span>{type === 'number' ? <NumberInput id={id} aria-label={label} value={Number(value)} onValue={onChange} /> : <input id={id} aria-label={label} type={type} value={value} onChange={e=>onChange(e.target.value)} />}</div>;
 }
 function SelectField({ label, value, options, onChange }: { label:string; value:string; options:string[]; onChange:(v:string)=>void }) {
   const id = fieldControlId(label);

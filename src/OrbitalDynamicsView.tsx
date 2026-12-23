@@ -11,7 +11,7 @@ const inputStyle: React.CSSProperties = { width:"100%", boxSizing:"border-box", 
 const buttonStyle: React.CSSProperties = { display:"inline-flex", alignItems:"center", gap:8, border:0, borderRadius:8, padding:"11px 15px", background:"#d9a74a", color:"#14183a", fontWeight:700, cursor:"pointer" };
 const field = (name:string, value:string, set:(v:string)=>void, hint?:string) => <div><label style={label}>{name.toUpperCase()}</label><input aria-label={name} style={inputStyle} value={value} onChange={e=>set(e.target.value)}/>{hint&&<small style={{color:"#aba8bd"}}>{hint}</small>}</div>;
 const parseVector = (value:string, name:string): [number,number,number] => {
-  const values=value.split(",").map(part=>Number(part.trim()));
+  const values=value.split(",").map(part=>part.trim()===""?NaN:Number(part));
   if(values.length!==3||!values.every(Number.isFinite)) throw new Error(name+" must contain three comma-separated finite numbers.");
   return values as [number,number,number];
 };
