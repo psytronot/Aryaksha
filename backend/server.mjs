@@ -2,6 +2,8 @@ import express from 'express';
 import path from 'node:path';
 import * as satellite from 'satellite.js';
 import { createRateLimiter, securityHeaders } from './security.mjs';
+import { createIssFeedHandler } from './issFeed.mjs';
+import { OrekitUnavailableError, requestOrbitAnalysis } from './orekitClient.mjs';
 import { createPlanetaryImageryHandler } from './planetaryImagery.mjs';
 
 const app = express();
@@ -51,42 +53,18 @@ app.post('/api/mission-analysis/orbit', apiRateLimit, async (req, res) => {
     return res.status(503).json({ error: 'Orekit service is not configured. Mission analysis is unavailable until OREKIT_SERVICE_URL is set.' });
   }
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 90000);
-    let upstream;
-    try {
-      upstream = await fetch(`${serviceUrl}/api/v1/orbit/analysis`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ altitudeKm, inclinationDeg, eccentricity, elapsedSeconds }),
-        signal: controller.signal
-      });
-    } finally { clearTimeout(timer); }
-    if (!upstream.ok) return res.status(502).json({ error: `Orekit service returned HTTP ${upstream.status}.` });
-    const payload = await upstream.json();
-    if (payload.valid !== true || payload.engine !== 'Orekit' || payload.comparison?.engineAdapter !== 'orekit-http' || !payload.orbit || !payload.state) {
+    const payload = await requestOrbitAnalysis(serviceUrl, { altitudeKm, inclinationDeg, eccentricity, elapsedSeconds });
+    if (payload?.valid !== true || payload.engine !== 'Orekit' || payload.comparison?.engineAdapter !== 'orekit-http' || !payload.orbit || !payload.state) {
       return res.status(502).json({ error: 'Orekit service returned an invalid analysis response.' });
     }
     return res.json({ ...payload, comparison: { engineAdapter: 'orekit-http', status: 'connected', note: 'Results returned by the independently hosted Orekit service.' } });
   } catch (err) {
-    return res.status(502).json({ error: err?.name === 'AbortError' ? 'Orekit service timed out after 90 seconds.' : 'Orekit service is configured but unavailable. Check its deployment and logs.' });
+    const message = err instanceof OrekitUnavailableError ? err.message : 'Orekit service is configured but unavailable. Check its deployment and logs.';
+    return res.status(502).json({ error: message });
   }
 });
 
-app.get('/api/live/iss', apiRateLimit, async (_req, res) => {
-  try {
-    const upstream = await fetch('https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE', { headers: { accept: 'text/plain' } });
-    if (!upstream.ok) return res.status(502).json({ error: `CelesTrak returned HTTP ${upstream.status}.` });
-    const lines = (await upstream.text()).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-    const line1 = lines.find(x => x.startsWith('1 '));
-    const line2 = lines.find(x => x.startsWith('2 '));
-    const name = lines.find(x => !x.startsWith('1 ') && !x.startsWith('2 ')) || 'ISS (LIVE)';
-    if (!line1 || !line2) return res.status(502).json({ error: 'CelesTrak returned an unexpected ISS TLE payload.' });
-    return res.json({ name, line1, line2, fetchedAt: Date.now(), cached: false, source: 'CelesTrak GP' });
-  } catch {
-    return res.status(502).json({ error: 'Live ISS feed is unavailable.' });
-  }
-});
+app.get('/api/live/iss', apiRateLimit, createIssFeedHandler());
 
 app.post('/api/simulation/propagate', apiRateLimit, (req, res) => {
   const seconds = Number(req.body?.seconds ?? 0);

@@ -9,7 +9,7 @@ Source revision: main at the time this inventory was prepared. Re-check when rou
 | GET | /api/_healthcheck | Legacy health response | Returns service marker. |
 | GET | /api/v1/health | Health check used by deploy smoke tests | Returns status ok and service aryaksha-api. |
 | POST | /api/mission-analysis/orbit | Validate orbit input and proxy to configured Orekit service | 120–100,000 km altitude, 0–180° inclination, 0 ≤ e < 1; rejects Earth-intersecting periapsis. Returns explicit Orekit engine metadata when upstream is configured; otherwise analytical baseline is returned with a different engine marker. |
-| GET | /api/live/iss | Fetch current ISS TLE from CelesTrak | Upstream/network failure returns a visible 502 error. |
+| GET | /api/live/iss | Current ISS TLE from CelesTrak, falling back to wheretheiss.at | Cached for two hours; a failing source is left alone for 15 minutes. `stale: true` marks older data. 502 when no data has been retrieved. |
 | POST | /api/simulation/propagate | Propagate a TLE with SGP4 or use supported state inputs | Input mode and TLE parsing determine response; invalid inputs return structured errors. |
 
 The Express host serves the built SPA from dist and falls back to dist/index.html for client-side routes. JSON request bodies are capped at 64 KiB.
