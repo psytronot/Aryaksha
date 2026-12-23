@@ -202,7 +202,7 @@ test('Orbital Lab telemetry workspace ingests CSV and surfaces subsystem anomali
     '2026-12-15T00:05:00Z,20.1,28,NOMINAL',
     '2026-12-15T00:06:00Z,35,28,NOMINAL',
     '2026-12-15T00:07:00Z,20.2,28,SAFE'
-  ].join('\\n');
+  ].join('\n');
   await page.getByLabel('Telemetry CSV file').setInputFiles({ name: 'telemetry.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await page.getByRole('button', { name: 'Analyze telemetry', exact: true }).click();
   await expect(page.getByText('Analysis completed')).toBeVisible();

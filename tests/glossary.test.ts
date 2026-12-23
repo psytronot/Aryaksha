@@ -15,7 +15,7 @@ describe('glossary lookup', () => {
   });
 
   it('keeps field-label aliases working', () => {
-    expect(getGlossaryEntry('FIELD OF VIEW')?.acronym).toBe('FOV');
+    expect(getGlossaryEntry('FIELD OF VIEW')?.term).toBe('FOV');
     expect(getGlossaryEntry('MIN ELEVATION')?.term).toBe('Minimum Elevation');
   });
 });

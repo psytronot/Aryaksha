@@ -100,5 +100,5 @@ function normalize(v:string){return v.toUpperCase().replace(/[^\p{L}\p{N}]+/gu,'
 const byTerm=new Map(entries.map(e=>[normalize(e.term),e]));
 for(const e of entries)if(e.acronym)byTerm.set(normalize(e.acronym),e);
 for(const [alias,term] of Object.entries(aliases)){const e=entries.find(x=>x.term===term);if(e)byTerm.set(normalize(alias),e)}
-export function getGlossaryEntry(label:string){const key=normalize(label);return key?byTerm.get(key):undefined}
+export function getGlossaryEntry(label:string){const key=normalize(label),alias=aliases[key];return byTerm.get(key)||(alias?byTerm.get(normalize(alias)):undefined)}
 export function getGlossaryEntries(){return entries}

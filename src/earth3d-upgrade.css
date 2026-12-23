@@ -329,7 +329,6 @@ html.earth3d-active pwa-install {
 .app-shell.simulation-active .simulation-page > .page-header { display: none; }
 .app-shell.simulation-active .engine-status { display: none; }
 .simulation-primary-nav { display: none; }
-.mobile-menu-button span { display: none; }
 
 @media (min-width: 1351px) {
   .app-shell.simulation-active .shell { grid-template-columns: minmax(0, 1fr); }

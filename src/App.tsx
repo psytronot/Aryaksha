@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Activity, ArrowRight, Battery, BookOpen, Calculator, Check, CircleHelp, Cpu, Download,
   Gauge, Globe2, Info, Layers3, Orbit, Play, Radio, RefreshCw, Rocket,
@@ -827,7 +827,7 @@ const coachLabelAliases: Record<string, string> = {
   'State Vector': 'State Vector'
 };
 
-function contextEntry(label: string | null, view: View): GlossaryEntry | null {
+function contextEntry(label: string | null, view: View): GlossaryEntry {
   if (label) {
     const direct = getGlossaryEntry(label);
     if (direct) return direct;
