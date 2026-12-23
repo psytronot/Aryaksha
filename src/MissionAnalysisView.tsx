@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, Cpu, Orbit, RefreshCw } from 'lucide-react';
+import { runOrbitAnalysis, wakeOrbitEngine } from './orbitEngine';
 
 type Result = {
   valid: boolean; engine: string; engineVersion: string; fidelity: string; assumptions: string[];
@@ -19,7 +20,11 @@ export default function MissionAnalysisView({ initialAltitudeKm = 550, initialIn
   const [elapsedSeconds, setElapsedSeconds] = useState('0');
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // Start the engine while the visitor is still choosing inputs.
+  useEffect(() => { void wakeOrbitEngine(); }, []);
 
   const runAnalysis = async () => {
     setErrorMessage(''); setResult(null);
@@ -29,17 +34,10 @@ export default function MissionAnalysisView({ initialAltitudeKm = 550, initialIn
     }
     setBusy(true);
     try {
-      const response = await fetch('/api/mission-analysis/orbit', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ altitudeKm: altitude, inclinationDeg: inclination, eccentricity: ecc, elapsedSeconds: elapsed })
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || payload.message || `Mission analysis failed (HTTP ${response.status}).`);
-      setResult(payload as Result);
+      setResult(await runOrbitAnalysis({ altitudeKm: altitude, inclinationDeg: inclination, eccentricity: ecc, elapsedSeconds: elapsed }, { onStarting: () => setStarting(true) }) as Result);
     } catch (cause) {
       setErrorMessage(cause instanceof Error ? cause.message : 'Mission analysis service is unavailable. Try again.');
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setStarting(false); }
   };
 
   return <div className="page" style={{ display: 'grid', gap: 18 }}>
@@ -51,7 +49,7 @@ export default function MissionAnalysisView({ initialAltitudeKm = 550, initialIn
       <div><label style={label}>PROPAGATION TIME FROM J2000 TAI (SECONDS)</label><input style={inputStyle} aria-label="Propagation time in seconds" type="number" min="0" max="604800" step="60" value={elapsedSeconds} onChange={e => setElapsedSeconds(e.target.value)} /></div>
       <div style={{ display: 'flex', alignItems: 'end' }}><button style={buttonStyle} type="button" onClick={runAnalysis} disabled={busy}>{busy ? <RefreshCw size={16} /> : <Activity size={16} />}{busy ? 'Running…' : 'Run analysis'}</button></div>
     </div>
-    {busy && <div role="status" style={{ ...panel, color: '#c8c4d2' }}>Contacting the orbit engine. If it has been idle, starting it can take up to 90 seconds.</div>}
+    {busy && <div role="status" style={{ ...panel, color: '#c8c4d2' }}>{starting ? 'The orbit engine was asleep and is starting up. This usually takes about a minute, and your analysis will run by itself.' : 'Contacting the orbit engine…'}</div>}
     {errorMessage && <div role="alert" style={{ ...panel, borderColor: '#b45353', color: '#fecaca', display: 'flex', gap: 10 }}><AlertTriangle size={18} /><span>{errorMessage}</span></div>}
     {result && <>
       <div style={{ ...panel, display: 'flex', gap: 12 }}><CheckCircle2 size={22} color="#34d399" /><div><strong>Analysis completed · {result.engine}</strong><p style={{ color: '#c8c4d2', marginBottom: 0 }}>{result.fidelity}. Only Newtonian central gravity is enabled; this is not a high-fidelity perturbed-orbit solution.</p></div></div>

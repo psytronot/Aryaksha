@@ -1,8 +1,13 @@
+import { orekitHealthUrl } from './orekitClient.mjs';
+
 const DEFAULT_WINDOW_MS = 60_000;
 const DEFAULT_MAX_REQUESTS = 60;
 const DEFAULT_MAX_CLIENTS = 10_000;
 
 export function securityHeaders(_req, res, next) {
+  // The browser wakes the sleeping orbit engine, so its origin must be allowed.
+  const engineHealthUrl = orekitHealthUrl(process.env.OREKIT_SERVICE_URL);
+  const engineOrigin = engineHealthUrl ? ` ${new URL(engineHealthUrl).origin}` : '';
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   // Browsers ignore this over plain HTTP, so local use is unaffected.
@@ -19,7 +24,7 @@ export function securityHeaders(_req, res, next) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' https://celestrak.org https://assets.science.nasa.gov",
+    `connect-src 'self' https://celestrak.org https://assets.science.nasa.gov${engineOrigin}`,
     "worker-src 'self' blob:"
   ].join('; '));
   next();

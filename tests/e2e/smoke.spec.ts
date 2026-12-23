@@ -102,6 +102,28 @@ test('mission analysis displays a structured service error and remains usable', 
   await expect(page.getByRole('heading', { name: 'Orbital Mission Analysis' })).toBeVisible();
 });
 
+test('mission analysis wakes a sleeping engine and retries by itself', async ({ page }) => {
+  let wakes = 0, attempts = 0;
+  // Same origin, so this also passes the enforced content security policy.
+  await page.route('**/api/mission-analysis/engine', route => route.fulfill({ json: { healthUrl: '/engine-health' } }));
+  await page.route('**/engine-health', route => { wakes += 1; return route.fulfill({ json: { status: 'ok' } }); });
+  await page.route('**/api/mission-analysis/orbit', route => {
+    attempts += 1;
+    return attempts === 1
+      ? route.fulfill({ status: 502, json: { error: 'Orekit service returned HTTP 429 after 3 attempt(s).', engineStarting: true } })
+      : route.fulfill({ status: 400, json: { error: 'Second attempt reached the engine.' } });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Mission Analysis', exact: true }).click();
+  await expect.poll(() => wakes).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Run analysis', exact: true }).click();
+
+  await expect(page.getByText('The orbit engine was asleep and is starting up.')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Second attempt reached the engine.', { timeout: 15_000 });
+  expect(attempts).toBe(2);
+});
+
 test('mobile mission analysis rejects an Earth-intersecting orbit without showing metrics', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
