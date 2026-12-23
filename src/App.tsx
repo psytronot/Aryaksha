@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowRight, Battery, BookOpen, Calculator, Check, CircleHelp, Cpu, Download,
-  Gauge, Globe2, Info, Layers3, Orbit, Play, Radio, RefreshCw, Rocket,
+  Gauge, Globe2, Info, Layers3, Library, Orbit, Play, Radio, RefreshCw, Rocket, Ruler,
   Satellite, Search, Settings2, Target, Thermometer, TriangleAlert, Wrench, Zap
 } from 'lucide-react';
 const Earth3DScene = lazy(() => import('./Earth3DScene'));
@@ -18,6 +18,8 @@ const LandLayer = lazy(() => import('./LandLayer'));
 const TelemetryIntelligenceView = lazy(() => import('./TelemetryIntelligenceView'));
 const FaultDiagnosisView = lazy(() => import('./FaultDiagnosisView'));
 const FleetConstellationView = lazy(() => import('./fleet/FleetConstellationView'));
+const ModelEvaluationView = lazy(() => import('./evaluation/ModelEvaluationView'));
+const EngineeringKnowledgeView = lazy(() => import('./knowledge/EngineeringKnowledgeView'));
 import { EARTH_RADIUS, orbitalSummary, propagateState, sampleOrbit, stateToLla } from './orbit';
 import { getGlossaryEntries, getGlossaryEntry, GlossaryEntry } from './glossary';
 import { generateContinuousGroundTrack, SubPoint } from './tracking';
@@ -45,7 +47,7 @@ const spacecraftDefaults: Spacecraft = {
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 
-type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'operations' | 'fleet' | 'faultDiagnosis';
+type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'evaluation' | 'knowledge' | 'operations' | 'fleet' | 'faultDiagnosis';
 const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] = [
   { id: 'mission', label: 'Mission', icon: <Target size={16} />, group: 'DESIGN' },
   { id: 'payload', label: 'Payload', icon: <Globe2 size={16} />, group: 'DESIGN' },
@@ -62,8 +64,10 @@ const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] =
   { id: 'orbitDetermination', label: 'Orbit Determination', icon: <Radio size={16} />, group: 'RUN' },
   { id: 'analysis', label: 'Engineering Analysis', icon: <Layers3 size={16} />, group: 'RUN' },
   { id: 'verification', label: 'Verification', icon: <Check size={16} />, group: 'RUN' },
+  { id: 'evaluation', label: 'Model Evaluation', icon: <Ruler size={16} />, group: 'RUN' },
   { id: 'report', label: 'Design Report', icon: <Download size={16} />, group: 'OUTPUT' },
   { id: 'instructions', label: 'Instructions & Glossary', icon: <BookOpen size={16} />, group: 'LEARN' },
+  { id: 'knowledge', label: 'Engineering Knowledge', icon: <Library size={16} />, group: 'LEARN' },
   { id: 'tools', label: 'Calculator & Reference', icon: <Calculator size={16} />, group: 'TOOLS' }
 ];
 
@@ -316,6 +320,8 @@ function App() {
           {view === 'orbitDetermination' && <OrbitDeterminationView initialAltitudeKm={orbit.altitudeKm} initialInclinationDeg={orbit.i} initialEccentricity={orbit.e} />}
           {view === 'analysis' && <AnalysisView mission={mission} orbit={orbit} geometry={geometry} power={power} thermal={thermal} comms={comms} adcs={adcs} propulsion={propulsion} />}
           {view === 'verification' && <VerificationView verification={verification} />}
+          {view === 'evaluation' && <ModelEvaluationView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} />}
+          {view === 'knowledge' && <EngineeringKnowledgeView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} go={setView} />}
           {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} summary={summary} geometry={geometry} verification={verification} onExport={exportReport} />}
           {view === 'instructions' && <InstructionsView />}
           {view === 'tools' && <ToolsView />}
@@ -915,7 +921,7 @@ function contextEntry(label: string | null, view: View): GlossaryEntry {
     'Instructions & Glossary': { term: 'On-board tutor & glossary', definition: 'Explains engineering terms, calculations, workflow and model limitations used throughout Aryaksha.', calculation: 'The Coach resolves the UI item under the cursor or keyboard focus to a canonical engineering definition.', why: 'The lab teaches the reasoning behind a result rather than only displaying a number.', fidelity: 'Educational guidance layer.' },
     'Calculator & Reference': { term: 'Engineering calculator & reference', definition: 'Provides local calculations and reference material for independently checking engineering quantities.', calculation: 'Calculator outputs are independent checks; the simulation state remains the source of truth for propagated spacecraft state.', why: 'Independent reproduction is a core engineering practice.', fidelity: 'Educational reference tool.' }
   };
-  return (page && pageMap[page.label]) || {
+  return (page && (pageMap[page.label] || getGlossaryEntry(page.label))) || {
     term: label || 'Aryaksha',
     definition: 'This item is part of the current mission-design workflow. Move over a labeled engineering field or result to see its canonical definition and calculation basis.',
     calculation: 'The Coach uses the same engineering glossary and shared model used by the application.',

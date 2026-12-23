@@ -20,7 +20,6 @@ export function footprintCentralAngleDeg(altitudeKm:number,fovDeg:number):number
   const r=EARTH_RADIUS+Math.max(0,altitudeKm);
   const halfFov=Math.min(Math.PI/2,Math.max(1e-7,fovDeg*Math.PI/360));
   const horizon=Math.acos(Math.min(1,EARTH_RADIUS/r));
-  if(halfFov>=horizon)return horizon*180/Math.PI;
   const disc=EARTH_RADIUS**2-r**2*Math.sin(halfFov)**2;
   if(disc<=0)return horizon*180/Math.PI;
   const t=r*Math.cos(halfFov)-Math.sqrt(disc);
