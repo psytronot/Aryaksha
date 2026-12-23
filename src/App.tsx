@@ -13,6 +13,7 @@ const SatelliteTrackingView = lazy(() => import('./SatelliteTrackingView'));
 const MissionAnalysisView = lazy(() => import('./MissionAnalysisView'));
 const OrbitalDynamicsView = lazy(() => import('./OrbitalDynamicsView'));
 const MissionOperationsView = lazy(() => import('./MissionOperationsView'));
+const OrbitDeterminationView = lazy(() => import('./OrbitDeterminationView'));
 const LandLayer = lazy(() => import('./LandLayer'));
 const TelemetryIntelligenceView = lazy(() => import('./TelemetryIntelligenceView'));
 const FaultDiagnosisView = lazy(() => import('./FaultDiagnosisView'));
@@ -44,7 +45,7 @@ const spacecraftDefaults: Spacecraft = {
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 
-type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'telemetry' | 'operations' | 'fleet' | 'faultDiagnosis';
+type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'operations' | 'fleet' | 'faultDiagnosis';
 const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] = [
   { id: 'mission', label: 'Mission', icon: <Target size={16} />, group: 'DESIGN' },
   { id: 'payload', label: 'Payload', icon: <Globe2 size={16} />, group: 'DESIGN' },
@@ -58,6 +59,7 @@ const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] =
   { id: 'faultDiagnosis', label: 'Fault Diagnosis', icon: <Wrench size={16} />, group: 'RUN' },
   { id: 'orbitalDynamics', label: 'Advanced Orbital Dynamics', icon: <Orbit size={16} />, group: 'RUN' },
   { id: 'fleet', label: 'Fleet & Constellation', icon: <Satellite size={16} />, group: 'RUN' },
+  { id: 'orbitDetermination', label: 'Orbit Determination', icon: <Radio size={16} />, group: 'RUN' },
   { id: 'analysis', label: 'Engineering Analysis', icon: <Layers3 size={16} />, group: 'RUN' },
   { id: 'verification', label: 'Verification', icon: <Check size={16} />, group: 'RUN' },
   { id: 'report', label: 'Design Report', icon: <Download size={16} />, group: 'OUTPUT' },
@@ -311,6 +313,7 @@ function App() {
           {view === 'faultDiagnosis' && <FaultDiagnosisView />}
           {view === 'orbitalDynamics' && <OrbitalDynamicsView />}
           {view === 'fleet' && <FleetConstellationView mission={mission} payload={payload} orbit={orbit} />}
+          {view === 'orbitDetermination' && <OrbitDeterminationView initialAltitudeKm={orbit.altitudeKm} initialInclinationDeg={orbit.i} initialEccentricity={orbit.e} />}
           {view === 'analysis' && <AnalysisView mission={mission} orbit={orbit} geometry={geometry} power={power} thermal={thermal} comms={comms} adcs={adcs} propulsion={propulsion} />}
           {view === 'verification' && <VerificationView verification={verification} />}
           {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} summary={summary} geometry={geometry} verification={verification} onExport={exportReport} />}
@@ -905,6 +908,7 @@ function contextEntry(label: string | null, view: View): GlossaryEntry {
     'Fault Diagnosis': { term: 'Fault detection and isolation', acronym: 'FDI', definition: 'Finds which part of a spacecraft has failed by checking relations between its telemetry channels.', calculation: 'Each relation is learned from a healthy period. Faults are matched to the set of relations that break afterwards.', why: 'One fault can disturb many readings. Isolation separates the cause from its side effects, and a failed part from a failed sensor.', fidelity: 'Educational fault library; not validated on flight data.' },
     'Advanced Orbital Dynamics': { term: 'Advanced orbital dynamics', definition: 'Propagates a state with selectable perturbation forces and compares it with a two-body reference.', calculation: 'A client-side RK4 step-doubling integrator applies the selected force models.', why: 'The difference shows how much each perturbation changes the orbit.', fidelity: 'Educational model; Sun and Moon vectors are illustrative fixed inputs.' },
     'Fleet & Constellation': { term: 'Fleet and constellation', definition: 'Several satellites arranged to serve places that one satellite cannot serve often enough.', calculation: 'A Walker pattern written T/P/F shares T satellites between P planes; F sets how far each plane is shifted from the last. Coverage counts the satellites in view of each place over time.', why: 'The number and arrangement of satellites set the longest wait for service, and how much one failure hurts.', units: 'satellites, hours', fidelity: 'Circular orbits with secular J2 drift; real fleets from public orbital elements.' },
+    'Orbit Determination': { term: 'Orbit determination', definition: 'Estimates a satellite’s position and velocity, with their uncertainty, from range, angle and range-rate tracking.', calculation: 'Three position fixes give a first orbit. Weighted least squares then fits every observation, and an extended Kalman filter repeats the work one observation at a time.', why: 'Every prediction, manoeuvre and pass plan depends on knowing where the satellite is and how sure you are.', fidelity: 'Central gravity, J2 and simple drag; no light-time, refraction or station-bias corrections.' },
     'Engineering Analysis': { term: 'Engineering analysis', definition: 'Evaluates mission geometry and coupled subsystem budgets from the current design inputs.', calculation: 'ADCS, power, thermal, communications, propulsion and payload checks consume shared model inputs.', why: 'A coupled model exposes design consequences instead of isolated calculator results.', fidelity: 'Mixed analytical and preliminary subsystem models.' },
     Verification: { term: 'Verification', acronym: 'V&V', definition: 'Compares calculated quantities against explicit requirements or engineering limits.', calculation: 'Each check applies a declared pass/fail inequality to a calculated value.', why: 'Verification makes the design decision traceable and exposes failures that need investigation.', fidelity: 'Preliminary requirement screening.' },
     'Design Report': { term: 'Design report', definition: 'Packages the current requirements, inputs, derived results, assumptions and verification status.', calculation: 'Report values are read from the same shared model used by simulation and analysis.', why: 'Traceability makes a design study reproducible and reviewable.', fidelity: 'Study/report output; not flight certification.' },
