@@ -1,7 +1,7 @@
 # Aryaksha — Intellectual Property and Acceptable Use
 
-**Claimed creator and proprietor:** Sai Ahil Malladi  
-**Copyright notice:** Copyright © 2026 Sai Ahil Malladi. All rights reserved.  
+**Claimed creator and proprietor:** Sai Akhil Malladi  
+**Copyright notice:** Copyright © 2026 Sai Akhil Malladi. All rights reserved.  
 **Project:** Aryaksha Space Exploration Lab / Orbital Lab
 
 > Ownership statement: The proprietor asserts ownership of the original software, source code, documentation, original graphics, interface designs, engineering workflows and other original materials created for Aryaksha, subject to verification of authorship, contributor agreements, third-party licences and applicable law. This statement does not claim ownership of third-party libraries, NASA or other public datasets, externally sourced imagery, fonts, maps, models, or other materials owned by others.

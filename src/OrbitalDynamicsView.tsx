@@ -5,11 +5,11 @@ import {
   type DynamicsConfig, type OrbitState
 } from "./orbitalLabDynamics";
 
-const panel: React.CSSProperties = { background:"rgba(12,24,42,.76)", border:"1px solid rgba(100,180,220,.2)", borderRadius:14, padding:20 };
-const label: React.CSSProperties = { display:"block", color:"#91a9c4", fontSize:11, letterSpacing:".08em", marginBottom:7 };
-const inputStyle: React.CSSProperties = { width:"100%", boxSizing:"border-box", background:"#081525", border:"1px solid #28435f", color:"#e6f1ff", borderRadius:8, padding:"11px 12px", fontSize:14 };
-const buttonStyle: React.CSSProperties = { display:"inline-flex", alignItems:"center", gap:8, border:0, borderRadius:8, padding:"11px 15px", background:"linear-gradient(135deg,#0e7490,#2563eb)", color:"white", fontWeight:700, cursor:"pointer" };
-const field = (name:string, value:string, set:(v:string)=>void, hint?:string) => <div><label style={label}>{name.toUpperCase()}</label><input aria-label={name} style={inputStyle} value={value} onChange={e=>set(e.target.value)}/>{hint&&<small style={{color:"#7893ae"}}>{hint}</small>}</div>;
+const panel: React.CSSProperties = { background:"rgba(25,31,68,.8)", border:"1px solid rgba(196,190,214,.18)", borderRadius:14, padding:20 };
+const label: React.CSSProperties = { display:"block", color:"#b5b1c6", fontSize:12, letterSpacing:".08em", marginBottom:7 };
+const inputStyle: React.CSSProperties = { width:"100%", boxSizing:"border-box", background:"#0f1433", border:"1px solid #3a4178", color:"#f5eedf", borderRadius:8, padding:"11px 12px", fontSize:14 };
+const buttonStyle: React.CSSProperties = { display:"inline-flex", alignItems:"center", gap:8, border:0, borderRadius:8, padding:"11px 15px", background:"#d9a74a", color:"#14183a", fontWeight:700, cursor:"pointer" };
+const field = (name:string, value:string, set:(v:string)=>void, hint?:string) => <div><label style={label}>{name.toUpperCase()}</label><input aria-label={name} style={inputStyle} value={value} onChange={e=>set(e.target.value)}/>{hint&&<small style={{color:"#aba8bd"}}>{hint}</small>}</div>;
 const parseVector = (value:string, name:string): [number,number,number] => {
   const values=value.split(",").map(part=>Number(part.trim()));
   if(values.length!==3||!values.every(Number.isFinite)) throw new Error(name+" must contain three comma-separated finite numbers.");
@@ -59,7 +59,7 @@ export default function OrbitalDynamicsView() {
   };
 
   return <div className="page" style={{display:"grid",gap:18}}>
-    <div className="page-header"><div><small>ORBITAL LAB · INTEGRATED ENGINEERING WORKSPACE</small><h1>Advanced Orbital Dynamics</h1><p>Numerical propagation with selectable perturbation forces, compared against a two-body reference.</p></div></div>
+    <div className="page-header"><div><small>ARYAKSHA · INTEGRATED ENGINEERING WORKSPACE</small><h1>Advanced Orbital Dynamics</h1><p>Numerical propagation with selectable perturbation forces, compared against a two-body reference.</p></div></div>
     <section style={{...panel,display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14}}>
       {field("Initial position (km)",position,setPosition,"ECI Cartesian: x, y, z")}
       {field("Initial velocity (km/s)",velocity,setVelocity,"ECI Cartesian: vx, vy, vz")}
@@ -76,7 +76,7 @@ export default function OrbitalDynamicsView() {
           ["Third-body Sun",thirdSun,setThirdSun],
           ["Third-body Moon",thirdMoon,setThirdMoon],
           ["Solar radiation pressure",srp,setSrp]
-        ].map(([name,checked,setter])=><label key={String(name)} style={{display:"flex",gap:9,alignItems:"center",color:"#d6e7f7"}}><input type="checkbox" checked={Boolean(checked)} onChange={e=>(setter as (v:boolean)=>void)(e.target.checked)}/>{String(name)}</label>)}
+        ].map(([name,checked,setter])=><label key={String(name)} style={{display:"flex",gap:9,alignItems:"center",color:"#ddd8e2"}}><input type="checkbox" checked={Boolean(checked)} onChange={e=>(setter as (v:boolean)=>void)(e.target.checked)}/>{String(name)}</label>)}
       </div>
       {(drag||srp)&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12}}>
         {field("Drag coefficient Cd",cd,setCd)}
@@ -88,7 +88,7 @@ export default function OrbitalDynamicsView() {
     </section>
     {error&&<div role="alert" style={{...panel,borderColor:"#b45353",color:"#fecaca",display:"flex",gap:10}}><AlertTriangle size={18}/><span>{error}</span></div>}
     {result&&<>
-      <div style={{...panel,display:"flex",gap:12}}><CheckCircle2 size={22} color="#34d399"/><div><strong>Propagation completed</strong><p style={{color:"#a8bdd4",marginBottom:0}}>Model: {result.perturbed.model.join(" + ")}</p></div></div>
+      <div style={{...panel,display:"flex",gap:12}}><CheckCircle2 size={22} color="#34d399"/><div><strong>Propagation completed</strong><p style={{color:"#c8c4d2",marginBottom:0}}>Model: {result.perturbed.model.join(" + ")}</p></div></div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12}}>
         {[
           ["Position difference",result.positionDifferenceKm.toFixed(6)+" km"],
@@ -99,8 +99,8 @@ export default function OrbitalDynamicsView() {
           ["Maximum step",result.perturbed.maxStepSeconds.toFixed(4)+" s"]
         ].map(([name,value])=><div key={name} style={{...panel,padding:16}}><span style={label}>{name.toUpperCase()}</span><strong style={{fontSize:19}}>{value}</strong></div>)}
       </div>
-      <section style={panel}><h3 style={{marginTop:0}}>Final propagated state</h3><b>Position (km)</b><p style={{color:"#a8bdd4",overflowWrap:"anywhere"}}>{result.perturbed.finalState.positionKm.map(v=>v.toFixed(6)).join(", ")}</p><b>Velocity (km/s)</b><p style={{color:"#a8bdd4",overflowWrap:"anywhere"}}>{result.perturbed.finalState.velocityKmS.map(v=>v.toFixed(9)).join(", ")}</p><pre style={{whiteSpace:"pre-wrap",color:"#91a9c4"}}>{JSON.stringify({elapsedSeconds:result.perturbed.elapsedSeconds,relativeTolerance:result.perturbed.relativeTolerance,forceModel:result.perturbed.model},null,2)}</pre></section>
+      <section style={panel}><h3 style={{marginTop:0}}>Final propagated state</h3><b>Position (km)</b><p style={{color:"#c8c4d2",overflowWrap:"anywhere"}}>{result.perturbed.finalState.positionKm.map(v=>v.toFixed(6)).join(", ")}</p><b>Velocity (km/s)</b><p style={{color:"#c8c4d2",overflowWrap:"anywhere"}}>{result.perturbed.finalState.velocityKmS.map(v=>v.toFixed(9)).join(", ")}</p><pre style={{whiteSpace:"pre-wrap",color:"#b5b1c6"}}>{JSON.stringify({elapsedSeconds:result.perturbed.elapsedSeconds,relativeTolerance:result.perturbed.relativeTolerance,forceModel:result.perturbed.model},null,2)}</pre></section>
     </>}
-    <div style={{...panel,display:"flex",gap:10}}><AlertTriangle size={17} color="#fbbf24"/><div><b>Model fidelity and release boundary</b><p style={{color:"#a8bdd4",margin:"5px 0 0"}}>This first Aryaksha integration slice uses a client-side RK4 step-doubling integrator, J2, an exponential-atmosphere drag approximation, point-mass third-body terms and cylindrical eclipse SRP. Sun/Moon vectors are illustrative fixed inputs. It does not yet include high-accuracy ephemerides, full EOP, a calibrated atmosphere, high-degree gravity, penumbra, attitude coupling or independent reference-ephemeris validation. Educational use only; not flight-certified.</p></div></div>
+    <div style={{...panel,display:"flex",gap:10}}><AlertTriangle size={17} color="#fbbf24"/><div><b>Model fidelity and release boundary</b><p style={{color:"#c8c4d2",margin:"5px 0 0"}}>This first Aryaksha integration slice uses a client-side RK4 step-doubling integrator, J2, an exponential-atmosphere drag approximation, point-mass third-body terms and cylindrical eclipse SRP. Sun/Moon vectors are illustrative fixed inputs. It does not yet include high-accuracy ephemerides, full EOP, a calibrated atmosphere, high-degree gravity, penumbra, attitude coupling or independent reference-ephemeris validation. Educational use only; not flight-certified.</p></div></div>
   </div>;
 }
