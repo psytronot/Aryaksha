@@ -5,10 +5,10 @@ import {
   RefreshCw, Satellite as SatelliteIcon, Search, Target, Waves
 } from 'lucide-react';
 import { generateContinuousGroundTrack, parseTle, SubPoint, Tracking } from './tracking';
+import { parseOmmCsv, toTracking, type OrbitElements } from './orbitElements';
 import './satellite-tracking.css';
 import { Globe2 } from 'lucide-react';
 
-type Tle = { name: string; line1: string; line2: string };
 type CatalogGroup = 'stations' | 'amateur' | 'active' | 'weather' | 'starlink' | 'geosync' | 'gps-ops';
 type Station = { lat: number; lon: number; heightM: number };
 type SkyPoint = { azimuth: number; elevation: number };
@@ -40,19 +40,27 @@ const GROUPS: { value: CatalogGroup; label: string }[] = [
   { value: 'gps-ops', label: 'GPS / navigation' }
 ];
 
-function parseCatalog(text: string): Tle[] {
+// CelesTrak publishes new data every two hours and asks clients to download each set once per update.
+const CATALOG_FRESH_MS = 2 * 60 * 60 * 1000;
+const catalogCache = new Map<CatalogGroup, { rows: OrbitElements[]; fetchedAt: number }>();
+
+function parseTleCatalog(text: string): OrbitElements[] {
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  const entries: Tle[] = [];
+  const entries: OrbitElements[] = [];
   for (let i = 0; i < lines.length - 1; i++) {
     if (!lines[i].startsWith('1 ') || !lines[i + 1].startsWith('2 ')) continue;
     const previous = lines[i - 1];
-    const name = previous && !/^[12]\s/.test(previous)
-      ? previous.replace(/^0\s+/, '')
-      : 'NORAD ' + lines[i + 1].slice(2, 7).trim();
-    entries.push({ name, line1: lines[i], line2: lines[i + 1] });
+    const id = lines[i + 1].slice(2, 7).trim();
+    const name = previous && !/^[12]\s/.test(previous) ? previous.replace(/^0\s+/, '') : 'NORAD ' + id;
+    entries.push({ name, id, line1: lines[i], line2: lines[i + 1] });
     i++;
   }
   return entries;
+}
+
+function parseCatalog(text: string): OrbitElements[] {
+  const rows = parseOmmCsv(text);
+  return rows.length ? rows : parseTleCatalog(text);
 }
 
 function lookAt(tracking: Tracking, date: Date, station: Station, frequencyMHz: number): Look | null {
@@ -213,7 +221,7 @@ function exportPassesCsv(passes: Pass[], satelliteName: string) {
 }
 
 export default function SatelliteTrackingView() {
-  const [catalog, setCatalog] = useState<Tle[]>([]);
+  const [catalog, setCatalog] = useState<OrbitElements[]>([]);
   const [selectedName, setSelectedName] = useState('');
   const [catalogGroup, setCatalogGroup] = useState<CatalogGroup>('stations');
   const [catalogStatus, setCatalogStatus] = useState('Loading current orbital elements…');
@@ -234,7 +242,7 @@ export default function SatelliteTrackingView() {
   const selected = catalog.find(item => item.name === selectedName) || catalog[0] || null;
   const tracking = useMemo(() => {
     if (!selected) return null;
-    try { return parseTle(selected.name, selected.line1, selected.line2); }
+    try { return toTracking(selected); }
     catch { return null; }
   }, [selected]);
   const station = useMemo<Station>(() => ({
@@ -282,21 +290,26 @@ export default function SatelliteTrackingView() {
   async function refreshCatalog(group = catalogGroup) {
     setLoading(true);
     setError('');
-    setCatalogStatus('Fetching fresh TLE records…');
+    setCatalogStatus('Fetching current orbital elements…');
     try {
-      const response = await fetch(
-        'https://celestrak.org/NORAD/elements/gp.php?GROUP=' + encodeURIComponent(group) + '&FORMAT=tle',
-        { cache: 'no-store' }
-      );
-      if (!response.ok) throw new Error('CelesTrak returned HTTP ' + response.status + '.');
-      const rows = parseCatalog(await response.text());
-      if (!rows.length) throw new Error('The source returned no valid two-line element records.');
+      let entry = catalogCache.get(group);
+      const reused = entry !== undefined && Date.now() - entry.fetchedAt < CATALOG_FRESH_MS;
+      if (!entry || !reused) {
+        const response = await fetch('https://celestrak.org/NORAD/elements/gp.php?GROUP=' + encodeURIComponent(group) + '&FORMAT=csv');
+        if (!response.ok) throw new Error('CelesTrak returned HTTP ' + response.status + '. Wait at least 15 minutes before trying again.');
+        const rows = parseCatalog(await response.text());
+        if (!rows.length) throw new Error('The source returned no valid orbital elements.');
+        entry = { rows, fetchedAt: Date.now() };
+        catalogCache.set(group, entry);
+      }
+      const { rows, fetchedAt } = entry;
       setCatalog(rows);
       const preferred = rows.find(item => /ISS\s*\(ZARYA\)|\bISS\b|ZARYA/i.test(item.name)) || rows[0];
       setSelectedName(preferred.name);
       setPasses([]);
       setSelectedPassIndex(0);
-      setCatalogStatus('Live data loaded · ' + rows.length.toLocaleString() + ' objects · ' + GROUPS.find(item => item.value === group)?.label);
+      setCatalogStatus('Live data loaded · ' + rows.length.toLocaleString() + ' objects · ' + GROUPS.find(item => item.value === group)?.label +
+        (reused ? ' · downloaded ' + formatIST(new Date(fetchedAt)) + ', updates every 2 hours' : ''));
     } catch (reason) {
       setCatalogStatus('Live data unavailable. Manual TLE import is still available.');
       setError(reason instanceof Error ? reason.message : 'Unable to fetch current orbital elements.');
@@ -316,7 +329,7 @@ export default function SatelliteTrackingView() {
       const line1 = named ? lines[1] || '' : lines[0] || '';
       const line2 = named ? lines[2] || '' : lines[1] || '';
       const parsed = parseTle(name, line1, line2);
-      const entry = { name: parsed.name, line1, line2 };
+      const entry: OrbitElements = { name: parsed.name, id: line2.slice(2, 7).trim(), line1, line2 };
       setCatalog(previous => [entry, ...previous.filter(item => item.name !== entry.name)]);
       setSelectedName(entry.name);
       setPasses([]);
@@ -413,14 +426,14 @@ export default function SatelliteTrackingView() {
                 setPasses([]);
                 setSelectedPassIndex(0);
               }}>
-                {catalogOptions.map(item => <option key={item.name + item.line1} value={item.name}>{item.name}</option>)}
+                {catalogOptions.map(item => <option key={item.name + item.id} value={item.name}>{item.name}</option>)}
               </select>
             </label>
           )}
           {tracking && (
             <div className="sat-track-stats">
               <div><small>OBJECT</small><b>{tracking.name}</b></div>
-              <div><small>TLE EPOCH</small><b>{formatIST(tracking.epoch)}</b></div>
+              <div><small>ELEMENT EPOCH</small><b>{formatIST(tracking.epoch)}</b></div>
               <div><small>ELEMENT AGE</small><b className={tleAgeHours! > 72 ? 'sat-track-warning' : ''}>{tleAgeHours! < 1 ? Math.round(tleAgeHours! * 60) + ' min' : tleAgeHours!.toFixed(1) + ' h'}</b></div>
               <div><small>PROPAGATOR</small><b>SGP4 / TEME</b></div>
             </div>
