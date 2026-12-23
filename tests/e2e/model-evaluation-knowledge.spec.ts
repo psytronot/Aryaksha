@@ -17,7 +17,8 @@ for (const width of [390, 1440]) {
     await open('Model Evaluation');
     await expect(page.getByRole('heading', { name: 'How far can you trust the numbers?' })).toBeVisible();
     await expect(page.getByTestId('MAN-HOHMANN')).toContainText('AGREES');
-    await expect(page.getByTestId('LNK-CONTACT')).toContainText('OUTSIDE');
+    await expect(page.getByTestId('LNK-CONTACT')).toContainText('AGREES');
+    await expect(page.getByTestId('ATM-800')).toContainText('OUTSIDE');
     await expect(page.getByRole('rowheader', { name: '4.5 (in use)' })).toBeVisible();
     await fits();
     const download = page.waitForEvent('download');

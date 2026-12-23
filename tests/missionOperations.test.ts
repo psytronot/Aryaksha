@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { EARTH_RADIUS, MU } from '../src/orbit';
 import { orbitFromAltitude, type Mission, type Payload, type Spacecraft } from '../src/engineering';
+import { elevationDeg, findWindows, siteOnEllipsoid } from '../src/access';
 import {
-  STATION_PRESETS, assessPlan, computeAccess, elevationDeg, findWindows, lifetimeBudget, offNadirDeg, opsInputError, planCsv, planOperations,
-  resourceAt, simulateResources, siteOnEllipsoid, subtractWindows, suggestRaan, type Access, type OpsSettings, type ResourceModel
+  STATION_PRESETS, assessPlan, computeAccess, lifetimeBudget, offNadirDeg, opsInputError, planCsv, planOperations,
+  resourceAt, simulateResources, subtractWindows, suggestRaan, type Access, type OpsSettings, type ResourceModel
 } from '../src/missionOperations';
 
 const mission: Mission = { name: 'AgriWatch-01', type: 'Earth Observation', target: 'India', revisitDays: 2, lifetimeYears: 2, minElevationDeg: 10, maxMassKg: 50, launchSite: 'Sriharikota, India' };

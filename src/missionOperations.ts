@@ -1,4 +1,6 @@
-import { EARTH_E2, EARTH_RADIUS, MU, SIMULATION_EPOCH, eciToEcef, propagateState } from './orbit';
+import { csvCell } from './files';
+import { EARTH_RADIUS, MU } from './orbit';
+import { elevationDeg, findWindows, opsDate, orbitTrack, REFERENCE_STATIONS, siteOnEllipsoid, stationMaskDeg, type Site, type Station, type TimeWindow } from './access';
 import { solarEciDirection, solarSubpoint } from './daynight';
 import { atmosphericDensityExponential } from './orbitalLabDynamics';
 import { orbitInputError, powerAnalysis, propulsionAnalysis, targetCoordinates, type Mission, type OrbitDesign, type Payload, type Spacecraft } from './engineering';
@@ -9,8 +11,6 @@ import { orbitInputError, powerAnalysis, propulsionAnalysis, targetCoordinates, 
  * All times are seconds from SIMULATION_EPOCH, the same epoch the Simulation workspace uses.
  */
 
-export type Station = { id: string; name: string; lat: number; lon: number };
-export type TimeWindow = { start: number; end: number };
 export type Priority = 'image' | 'downlink' | 'both';
 export type CaptureMode = 'target' | 'duty';
 
@@ -29,8 +29,7 @@ export type LifetimeSettings = { avoidanceMsPerYear: number; disposalPerigeeKm: 
 
 /** Approximate locations of well-known ground-station sites. Listing one does not mean it can be booked. */
 export const STATION_PRESETS: Station[] = [
-  { id: 'sriharikota', name: 'Sriharikota', lat: 13.72, lon: 80.23 },
-  { id: 'bengaluru', name: 'Bengaluru', lat: 12.97, lon: 77.59 },
+  ...REFERENCE_STATIONS,
   { id: 'svalbard', name: 'Svalbard', lat: 78.23, lon: 15.39 },
   { id: 'fairbanks', name: 'Fairbanks', lat: 64.86, lon: -147.85 },
   { id: 'hartebeesthoek', name: 'Hartebeesthoek', lat: -25.89, lon: 27.69 },
@@ -46,9 +45,6 @@ const STORAGE_RAISE_KM = 300;
 const LOW_ORBIT_CEILING_KM = 2000;
 const YEAR_S = 365.25 * 86400;
 const RAD = Math.PI / 180;
-const EPOCH_MS = Date.parse(SIMULATION_EPOCH);
-
-export const opsDate = (t: number) => new Date(EPOCH_MS + t * 1000);
 
 /** Explains why a plan cannot be made, or returns null when it can. */
 export function opsInputError(mission: Mission, payload: Payload, spacecraft: Spacecraft, orbit: OrbitDesign, settings: OpsSettings): string | null {
@@ -81,20 +77,6 @@ export function opsInputError(mission: Mission, payload: Payload, spacecraft: Sp
 
 // ---------------------------------------------------------------- geometry
 
-type Site = { position: number[]; up: number[] };
-
-export function siteOnEllipsoid(lat: number, lon: number): Site {
-  const sinLat = Math.sin(lat * RAD), cosLat = Math.cos(lat * RAD), cosLon = Math.cos(lon * RAD), sinLon = Math.sin(lon * RAD);
-  const n = EARTH_RADIUS / Math.sqrt(1 - EARTH_E2 * sinLat * sinLat);
-  return { position: [n * cosLat * cosLon, n * cosLat * sinLon, n * (1 - EARTH_E2) * sinLat], up: [cosLat * cosLon, cosLat * sinLon, sinLat] };
-}
-
-export function elevationDeg(site: Site, ecef: number[]): number {
-  const d = [ecef[0] - site.position[0], ecef[1] - site.position[1], ecef[2] - site.position[2]];
-  const range = Math.hypot(d[0], d[1], d[2]);
-  return Math.asin(Math.max(-1, Math.min(1, (d[0] * site.up[0] + d[1] * site.up[1] + d[2] * site.up[2]) / range))) / RAD;
-}
-
 /** Angle at the spacecraft between straight down (towards Earth's centre) and the site. */
 export function offNadirDeg(site: Site, ecef: number[]): number {
   const d = [site.position[0] - ecef[0], site.position[1] - ecef[1], site.position[2] - ecef[2]];
@@ -112,60 +94,9 @@ export function localSolarHours(lon: number, date: Date): number {
   return (((lon - solarSubpoint(date).lon) / 15 + 12) % 24 + 24) % 24;
 }
 
-/**
- * Every interval in [0, duration] where margin(t) >= 0. Edges are bisected to better than 0.1 s, and a
- * window that falls between two samples is found by searching around each local maximum.
- */
-export function findWindows(margin: (t: number) => number, duration: number, step: number): TimeWindow[] {
-  const count = Math.max(2, Math.ceil(duration / step));
-  const at = (i: number) => Math.min(duration, (i * duration) / count);
-  const values = Array.from({ length: count + 1 }, (_, i) => margin(at(i)));
-  const edge = (outside: number, inside: number) => {
-    while (Math.abs(inside - outside) > 0.05) {
-      const middle = (inside + outside) / 2;
-      if (margin(middle) >= 0) inside = middle; else outside = middle;
-    }
-    return inside;
-  };
-  const windows: TimeWindow[] = [];
-  let start = values[0] >= 0 ? 0 : null as number | null;
-  for (let i = 1; i <= count; i++) {
-    if (start === null && values[i] >= 0) start = edge(at(i - 1), at(i));
-    else if (start !== null && values[i] < 0) { windows.push({ start, end: edge(at(i), at(i - 1)) }); start = null; }
-    else if (start === null && i < count && values[i] > values[i - 1] && values[i] >= values[i + 1] && values[i + 1] < 0) {
-      let low = at(i - 1), high = at(i + 1);
-      while (high - low > 0.1) {
-        const a = low + (high - low) / 3, b = high - (high - low) / 3;
-        if (margin(a) < margin(b)) low = a; else high = b;
-      }
-      const peak = (low + high) / 2;
-      if (margin(peak) >= 0) windows.push({ start: edge(at(i - 1), peak), end: edge(at(i + 1), peak) });
-    }
-  }
-  if (start !== null) windows.push({ start, end: duration });
-  return windows;
-}
-
 export type Contact = TimeWindow & { station: string; maxElevationDeg: number };
 export type Opportunity = TimeWindow & { sunElevationDeg: number; localSolarHours: number };
 export type Access = { durationS: number; periodS: number; eclipses: TimeWindow[]; contacts: Contact[]; opportunities: Opportunity[]; targetKnown: boolean };
-
-type Track = (t: number) => { eci: number[]; ecef: number[] };
-
-/** Positions along the orbit. Every search visits the same sample times, so those are kept. */
-function orbitTrack(orbit: OrbitDesign): { position: Track; step: number } {
-  const cache = new Map<number, ReturnType<Track>>();
-  const position: Track = t => {
-    let entry = cache.get(t);
-    if (!entry) {
-      const eci = propagateState(orbit, t).r;
-      entry = { eci, ecef: eciToEcef(eci, opsDate(t)) };
-      cache.set(t, entry);
-    }
-    return entry;
-  };
-  return { position, step: 2 * Math.PI * Math.sqrt((orbit.a * (1 - orbit.e)) ** 3 / MU) / 240 };
-}
 
 /** Turning the orbit plane east by raanShift looks the same as moving the target west by that angle. */
 function targetPasses(track: ReturnType<typeof orbitTrack>, target: { lat: number; lon: number }, mission: Mission, settings: Pick<OpsSettings, 'days' | 'maxOffNadirDeg'>, raanShift = 0): Opportunity[] {
@@ -192,7 +123,7 @@ export function computeAccess(mission: Mission, orbit: OrbitDesign, settings: Pi
     return Math.min(EARTH_RADIUS - across, -along);
   }, durationS, step);
 
-  const stationMask = Math.max(5, mission.minElevationDeg);
+  const stationMask = stationMaskDeg(mission.minElevationDeg);
   const contacts = settings.stations.flatMap(station => {
     const site = siteOnEllipsoid(station.lat, station.lon);
     return findWindows(t => elevationDeg(site, position(t).ecef) - stationMask, durationS, step).map(window => {
@@ -496,5 +427,5 @@ export function planCsv(plan: OperationsPlan): string {
     ...plan.images.map(i => ({ start: i.start, cells: ['Image', iso(i.start), iso(i.end), (i.end - i.start).toFixed(0), i.status === 'planned' ? 'Planned' : 'Skipped', i.reason ? SKIP_REASONS[i.reason] : `${i.producedGb.toFixed(3)} GB; ${i.deliveredAt === null ? 'not on the ground by the end of the plan' : 'on the ground ' + iso(i.deliveredAt)}`] })),
     ...plan.eclipses.map(e => ({ start: e.start, cells: ['Eclipse', iso(e.start), iso(e.end), (e.end - e.start).toFixed(0), '', ''] }))
   ].sort((a, b) => a.start - b.start);
-  return [['Activity', 'Start (UTC)', 'End (UTC)', 'Duration (s)', 'Status', 'Details'], ...rows.map(row => row.cells)].map(cells => cells.map(cell => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  return [['Activity', 'Start (UTC)', 'End (UTC)', 'Duration (s)', 'Status', 'Details'], ...rows.map(row => row.cells)].map(cells => cells.map(csvCell).join(',')).join('\r\n');
 }

@@ -234,9 +234,9 @@ export const benchmarks: Benchmark[] = [
   {
     id: 'ACC-PASSES', model: 'access', quantity: 'Target passes found in 48 hours',
     setup: '550 km, 97.6°, 12° field of view, total over 56 targets spread around the world',
-    evidence: 'CROSS-CHECK', source: 'Same geometry sampled every 3 s instead of every 30 s', unit: 'passes',
+    evidence: 'CROSS-CHECK', source: 'A separate count, testing every target every 3 s', unit: 'passes',
     tolerance: { kind: 'relative', value: 0.05 },
-    ifOutside: 'The satellite covers about 210 km between 30 s samples, but this footprint is only 116 km wide. Short passes are stepped over, so a narrow camera’s revisit time can look longer than it is.',
+    ifOutside: 'Passes are being missed or counted twice, so revisit time would be wrong.',
     compute: () => {
       const orbit = referenceOrbit(), { fovDeg } = REFERENCE_PAYLOAD;
       const targets = [-60, -40, -20, 0, 20, 40, 60].flatMap(lat => [-160, -115, -70, -25, 20, 65, 110, 155].map(lon => ({ lat, lon })));
@@ -325,13 +325,13 @@ export const benchmarks: Benchmark[] = [
     id: 'LNK-CONTACT', model: 'link', quantity: 'Ground contact time per day',
     setup: '550 km, 97.6°, Sriharikota above 10°, averaged over 5 days', evidence: 'CROSS-CHECK',
     source: 'Orbit propagated and elevation tested every 10 s', unit: 'min/day', tolerance: { kind: 'relative', value: 0.2 },
-    ifOutside: 'The shortcut treats 35% of orbits as full overhead passes. Daily downlink capacity is contact time × data rate, so it is off by the same factor.',
+    ifOutside: 'Daily downlink capacity is contact time × data rate, so it would be off by the same factor.',
     compute: () => {
       const link = communicationsAnalysis(REFERENCE_MISSION, REFERENCE_PAYLOAD, REFERENCE_SPACECRAFT, referenceOrbit());
       const windows = contactWindows(referenceOrbit(), SRIHARIKOTA, 10, 5 * 86400, 10);
       return {
         reference: [windows.reduce((sum, w) => sum + w.end - w.start, 0) / 60 / 5],
-        model: [link.referenceContactMinutes * link.contactsPerDay]
+        model: [link.contactMinutesPerDay]
       };
     }
   }

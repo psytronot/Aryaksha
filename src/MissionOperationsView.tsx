@@ -2,10 +2,11 @@ import { useEffect, useId, useMemo, useRef, useState, type PointerEvent, type Re
 import { CalendarClock, Download, Fuel, ListChecks, Radio, ShieldAlert, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import NumberInput from './NumberInput';
 import { communicationsAnalysis, type Mission, type OrbitDesign, type Payload, type Spacecraft } from './engineering';
+import { opsDate, type TimeWindow } from './access';
 import {
   CONTINGENCIES, DRAG_COEFFICIENT, MIN_ACTIVITY_S, MIN_SUN_ELEVATION_DEG, SKIP_REASONS, STATION_PRESETS,
-  assessPlan, computeAccess, lifetimeBudget, lifetimeInputError, opsDate, opsInputError, planCsv, planOperations, resourceAt, suggestRaan,
-  type CaptureMode, type LifetimeSettings, type OperationsPlan, type OpsSettings, type Priority, type TimeWindow
+  assessPlan, computeAccess, lifetimeBudget, lifetimeInputError, opsInputError, planCsv, planOperations, resourceAt, suggestRaan,
+  type CaptureMode, type LifetimeSettings, type OperationsPlan, type OpsSettings, type Priority
 } from './missionOperations';
 import './mission-operations.css';
 

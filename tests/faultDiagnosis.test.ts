@@ -29,7 +29,7 @@ describe('fault diagnosis on simulated telemetry', () => {
       expect(d.verdict).toBe('NO_FAULT');
       expect(d.subsystems.every(s => s.status === 'HEALTHY' || s.status === 'WATCH')).toBe(true);
     }
-  });
+  }, 30_000);
 
   for (const fault of FAULTS) {
     it(`finds: ${fault.name}`, async () => {

@@ -146,18 +146,17 @@ export const modelCards: ModelCard[] = [
     id: 'access', name: 'Footprint and revisit', question: 'What can the camera see, and how often?',
     equation: 'λ = asin((R + h)/R · sin η) − η',
     symbols: 'λ half-angle at Earth’s centre, η half the field of view, h altitude, R Earth’s radius',
-    assumptions: ['The camera points straight down', 'The footprint is a circle on a round Earth', 'Passes are searched every 30 s for 48 hours'],
-    useFor: 'Swath width, and revisit for wide fields of view.',
-    doNotUseFor: 'Revisit with a narrow camera. The satellite travels about 210 km between samples, so short passes can be missed.',
+    assumptions: ['The camera points straight down', 'The footprint is a circle on a round Earth', 'Passes are searched for 48 hours from 1 January 2026, on a two-body orbit'],
+    useFor: 'Swath width, and a first estimate of revisit.',
+    doNotUseFor: 'Scheduling. The camera is not tilted towards the target, and 48 hours is too short to show the full repeat pattern of most orbits.',
     usedIn: [{ view: 'payload', label: 'Payload' }, { view: 'analysis', label: 'Engineering Analysis' }],
     sources: [`${SMAD}, space mission geometry`],
     worked: ({ mission, payload, orbit }) => {
-      const g = missionGeometry(mission, payload, orbit), step = speed(orbit.a) * EARTH_RADIUS_KM / orbit.a * 30;
+      const g = missionGeometry(mission, payload, orbit);
       return [
         { label: 'Half-angle λ', working: `h = ${orbit.altitudeKm} km, η = ${payload.fovDeg / 2}°`, result: `${f(g.footprintDeg, 3)}°` },
         { label: 'Footprint width', working: `2 × ${f(g.footprintRadiusKm, 1)} km`, result: `${f(2 * g.footprintRadiusKm, 0)} km` },
-        { label: 'Ground covered between samples', working: 'Ground speed × 30 s', result: `${f(step, 0)} km` },
-        { label: 'Can passes be missed?', working: 'Width compared with distance between samples', result: 2 * g.footprintRadiusKm < step ? 'Yes, footprint is narrower' : 'Only grazing passes' }
+        { label: 'Passes over the target', working: `${mission.target}, 48 hours`, result: `${g.accessCount}, ${f(g.accessSeconds, 0)} s in view` }
       ];
     }
   },
@@ -253,16 +252,17 @@ export const modelCards: ModelCard[] = [
     id: 'link', name: 'Radio link', question: 'Is the signal strong enough, and how much data gets down?',
     equation: 'margin = P + G(tx) + G(rx) − path loss − noise − 10 dB',
     symbols: 'All in decibels. Path loss = 20·log₁₀(4π·d·f/c)',
-    assumptions: ['Clear air, with no rain, pointing or polarisation loss', 'Receiver noise at room temperature', 'Range taken at the minimum elevation', '35% of orbits give a full overhead pass'],
+    assumptions: ['Clear air, with no rain, pointing or polarisation loss', 'Receiver noise at room temperature', 'Range taken at the minimum elevation', 'Contact time is averaged over 3 days with one station'],
     useFor: 'Comparing transmitters, antennas and frequencies.',
-    doNotUseFor: 'Daily data volume without checking contact time. Model Evaluation compares this shortcut with passes calculated for your orbit.',
+    doNotUseFor: 'Booking real contacts. Operations & Resources plans them one by one and takes set-up time into account.',
     usedIn: [{ view: 'spacecraft', label: 'Spacecraft' }, { view: 'analysis', label: 'Engineering Analysis' }],
     sources: ['ITU-R Recommendation P.525', `${SMAD}, communications`],
     worked: ({ mission, payload, spacecraft, orbit }) => {
       const c = communicationsAnalysis(mission, payload, spacecraft, orbit);
       return [
         { label: 'Path loss', working: `${f(c.rangeKm, 0)} km at ${spacecraft.frequencyMHz} MHz`, result: `${f(c.fsplDb, 1)} dB` },
-        { label: 'Link margin', working: `Received ${f(c.receivedDbm, 1)} dBm, noise ${f(c.noiseDbm, 1)} dBm, 10 dB required`, result: `${f(c.marginDb, 1)} dB` }
+        { label: 'Link margin', working: `Received ${f(c.receivedDbm, 1)} dBm, noise ${f(c.noiseDbm, 1)} dBm, 10 dB required`, result: `${f(c.marginDb, 1)} dB` },
+        { label: 'Daily capacity', working: `${f(c.contactMinutesPerDay, 1)} min of contact with ${c.groundStation} × ${spacecraft.downlinkMbps} Mbps`, result: `${f(c.capacityGb, 3)} GB` }
       ];
     }
   },
