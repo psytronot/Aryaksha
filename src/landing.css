@@ -1,0 +1,78 @@
+/* Aryaksha identity: Anek type, brass on night indigo, and the home page. */
+:root{
+  --night:#0d1128;
+  --ivory:#f5eedf;
+  --brass-pale:#f0cf8a;
+  --verdigris:#7fd6be;
+}
+body,button,input,select,textarea{font-variant-numeric:tabular-nums}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.brand{gap:9px;color:var(--ivory)}
+.brand-mark{width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:0;background:none}
+.brand strong{display:block;letter-spacing:0}
+.brand .wordmark{display:block;width:auto}
+.brand small{margin-top:4px;font:500 12px var(--font-ui);letter-spacing:.01em;color:var(--muted)}
+
+h1,h2,h3{font-stretch:112%;text-wrap:balance}
+.page-header h1{font-stretch:118%;font-weight:680;letter-spacing:-.015em}
+
+.welcome-hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);column-gap:24px;align-items:center;padding:20px clamp(18px,5.8vw,88px) 36px;border-bottom:1px solid var(--line);background:radial-gradient(circle at 76% 40%,#2c3478 0,#171c45 34%,var(--night) 66%);color:var(--ivory)}
+.welcome-copy{grid-column:1;grid-row:1;position:relative;z-index:1}
+.welcome-copy h1{margin:0 0 20px;font-size:clamp(38px,4.25vw,66px);font-stretch:122%;font-weight:720;line-height:1.02;letter-spacing:-.025em;text-wrap:initial}
+.welcome-description{max-width:33em;margin:0;font-size:clamp(17px,1.4vw,20px);line-height:1.5;color:#d9d4df}
+.welcome-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.welcome-primary,.welcome-secondary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 22px;border-radius:8px;font-size:17px;font-weight:650}
+.welcome-primary{border:1px solid var(--brass);background:var(--brass);color:var(--ink)}
+.welcome-primary:hover{border-color:var(--brass-pale);background:var(--brass-pale)}
+.welcome-secondary{border:1px solid rgba(245,238,223,.34);background:transparent;color:var(--ivory)}
+.welcome-secondary:hover{border-color:var(--brass);color:var(--brass-pale)}
+
+.hero-instrument{grid-column:2;grid-row:1;position:relative;width:min(120%,78vh);aspect-ratio:1;justify-self:center;margin:-32px -9% -32px 0}
+.hero-instrument img,.hero-instrument-canvas,.hero-instrument-canvas canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.hero-instrument img{transition:opacity .35s ease}
+.hero-instrument-canvas{opacity:0}
+.hero-instrument-canvas canvas{cursor:grab;touch-action:pan-y}
+.hero-instrument-canvas canvas:active{cursor:grabbing}
+.hero-instrument.is-live img{opacity:0}
+.hero-instrument.is-live .hero-instrument-canvas{opacity:1}
+
+.welcome-feature-grid{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:20px;border-top:1px solid rgba(217,167,74,.4)}
+.welcome-feature{display:flex;align-items:center;gap:12px;padding:16px 14px 4px 0;border:0;background:none;color:var(--ivory);text-align:left}
+.welcome-feature img{flex:none;width:92px;height:92px;transition:transform .25s ease}
+.welcome-feature:hover img{transform:rotate(-6deg) scale(1.06)}
+.welcome-feature:hover b{color:var(--brass-pale)}
+.welcome-feature span{display:grid;gap:4px;min-width:0}
+.welcome-feature b{font-size:18px;font-weight:650;line-height:1.2}
+.welcome-feature small{font-size:14px;line-height:1.4;color:#c8c4d2}
+
+.about-lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,5vw,72px);align-items:center;padding:clamp(40px,6vw,84px) clamp(18px,5.8vw,88px);border-bottom:1px solid var(--line);background:#11163a;color:var(--ivory);scroll-margin-top:64px}
+.about-satellite{display:block;width:112%;height:auto;margin-left:-10%}
+.about-copy h2{margin:0 0 18px;font-size:clamp(28px,3.1vw,44px);font-weight:700;line-height:1.08;letter-spacing:-.018em}
+.about-copy>p{max-width:62ch;margin:0 0 14px;font-size:17px;line-height:1.6;color:#d3cedb}
+.about-emblem{display:flex;align-items:center;gap:18px;max-width:62ch;margin:26px 0;padding:18px 0;border-block:1px solid rgba(217,167,74,.4)}
+.about-emblem svg{flex:none}
+.about-emblem p{margin:0;font-size:17px;line-height:1.5;color:var(--ivory)}
+.about-values{display:flex;flex-wrap:wrap;gap:10px 24px}
+.about-values span{display:flex;align-items:center;gap:8px;font-size:16px;color:var(--brass-pale)}
+.about-disclaimer{display:block;margin-top:20px;font-size:14px;line-height:1.5;color:#aba8bd}
+
+@media(max-width:1100px){.welcome-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){
+  .brand small{display:none}
+  .topbar-actions{margin-left:auto}
+  .welcome-hero{display:block;padding:0 18px 24px;background:radial-gradient(circle at 50% 190px,#2c3478 0,#171c45 210px,var(--night) 400px)}
+  .hero-instrument{width:min(100%,400px,45svh);margin:-6px auto -14px}
+  .welcome-copy h1{margin-bottom:12px;font-size:clamp(28px,9vw,54px);font-stretch:114%}
+  .welcome-description{font-size:17px;line-height:1.45}
+  .welcome-actions{margin-top:18px}
+  .welcome-actions>*{flex:1 1 150px;padding:0 12px;white-space:nowrap}
+  .welcome-feature-grid{margin-top:26px}
+  .about-lab{grid-template-columns:1fr}
+  .about-satellite{width:100%;margin:0}
+}
+@media(max-width:560px){
+  .welcome-feature-grid{grid-template-columns:1fr}
+  .welcome-feature{padding:12px 0;border-bottom:1px solid var(--line)}
+  .welcome-feature img{width:76px;height:76px}
+}
