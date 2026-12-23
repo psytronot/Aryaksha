@@ -48,7 +48,7 @@ const median=(values:number[]):number=>{
 const subsystemFor=(channel:string,registry:Record<string,string>):string=>registry[channel]||(/temp|thermal/i.test(channel)?'Thermal':/volt|current|battery|power/i.test(channel)?'Power':/gyro|wheel|adcs|attitude/i.test(channel)?'ADCS':'Unclassified');
 const severityFor=(score:number):'MEDIUM'|'HIGH'|'CRITICAL'=>score>=8?'CRITICAL':score>=6?'HIGH':'MEDIUM';
 
-async function sha256(text:string):Promise<string>{
+export async function sha256(text:string):Promise<string>{
   if(!globalThis.crypto?.subtle)throw new Error('SHA-256 provenance is unavailable in this runtime.');
   const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,'0')).join('');
@@ -83,11 +83,9 @@ export function segmentOperatingModes(rows:TelemetryRow[],modeColumn='operating_
   return segments;
 }
 
-export async function analyzeTelemetryCsv(csvText:string,sourceName='telemetry.csv',timestampColumn='timestamp',options:{maxMissingFraction?:number;anomalyThreshold?:number;subsystemRegistry?:Record<string,string>}={}):Promise<TelemetryAnalysis>{
+/** Reads telemetry rows in source order. Every workspace that accepts a telemetry CSV uses this, so they all apply the same rules. */
+export function parseTelemetryCsv(csvText:string,timestampColumn='timestamp'):{headers:string[];timeIndex:number;rows:TelemetryRow[];epochMs:number[]}{
   if(typeof csvText!=='string'||!csvText.trim())throw new Error('Upload a non-empty telemetry CSV file.');
-  const maxMissing=options.maxMissingFraction??0.05,threshold=options.anomalyThreshold??4.5;
-  if(!Number.isFinite(maxMissing)||maxMissing<0||maxMissing>1)throw new Error('Maximum missing fraction must be between zero and one.');
-  if(!Number.isFinite(threshold)||threshold<=0)throw new Error('Anomaly threshold must be positive and finite.');
   const matrix=parseCsv(csvText),headers=matrix[0].map(value=>value.trim());
   if(headers.some(value=>!value)||new Set(headers).size!==headers.length)throw new Error('CSV headers must be non-empty and unique.');
   const timeIndex=headers.indexOf(timestampColumn);
@@ -105,6 +103,15 @@ export async function analyzeTelemetryCsv(csvText:string,sourceName='telemetry.c
     });
     rows.push(record);
   }
+  return {headers,timeIndex,rows,epochMs};
+}
+
+export async function analyzeTelemetryCsv(csvText:string,sourceName='telemetry.csv',timestampColumn='timestamp',options:{maxMissingFraction?:number;anomalyThreshold?:number;subsystemRegistry?:Record<string,string>}={}):Promise<TelemetryAnalysis>{
+  if(typeof csvText!=='string'||!csvText.trim())throw new Error('Upload a non-empty telemetry CSV file.');
+  const maxMissing=options.maxMissingFraction??0.05,threshold=options.anomalyThreshold??4.5;
+  if(!Number.isFinite(maxMissing)||maxMissing<0||maxMissing>1)throw new Error('Maximum missing fraction must be between zero and one.');
+  if(!Number.isFinite(threshold)||threshold<=0)throw new Error('Anomaly threshold must be positive and finite.');
+  const {headers,timeIndex,rows,epochMs}=parseTelemetryCsv(csvText,timestampColumn);
   const sortedTimes=[...epochMs].sort((a,b)=>a-b),uniqueTimes=new Set(epochMs);
   let outOfOrder=0;for(let i=1;i<epochMs.length;i++)if(epochMs[i]<epochMs[i-1])outOfOrder++;
   const diffs:number[]=[];for(let i=1;i<sortedTimes.length;i++)if(sortedTimes[i]>sortedTimes[i-1])diffs.push((sortedTimes[i]-sortedTimes[i-1])/1000);
