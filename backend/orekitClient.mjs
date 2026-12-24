@@ -3,7 +3,22 @@
 const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
 const RETRY_DELAYS_MS = [2_000, 5_000];
 
-export class OrekitUnavailableError extends Error {}
+export class OrekitUnavailableError extends Error {
+  /** engineStarting: the host, not the engine, refused the call, so the engine may be asleep or starting. */
+  constructor(message, { engineStarting = false } = {}) {
+    super(message);
+    this.engineStarting = engineStarting;
+  }
+}
+
+/** Health address a visitor's browser may call to wake the engine, or null if it must stay private. */
+export function orekitHealthUrl(serviceUrl) {
+  if (!URL.canParse(serviceUrl?.trim() ?? '')) return null;
+  const url = new URL(serviceUrl.trim());
+  const isLocal = url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+  if ((url.protocol !== 'https:' && !isLocal) || url.username || url.password) return null;
+  return `${url.origin}${url.pathname.replace(/\/$/, '')}/api/v1/health`;
+}
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -47,7 +62,7 @@ export async function requestOrbitAnalysis(serviceUrl, input, {
       if (cause instanceof OrekitUnavailableError) throw cause;
       if (cause instanceof SyntaxError) throw new OrekitUnavailableError('Orekit service returned an invalid analysis response.');
       if (controller.signal.aborted) {
-        throw new OrekitUnavailableError(`Orekit service did not answer within ${Math.round(deadlineMs / 1000)} seconds. It may still be starting; try again in a minute.`);
+        throw new OrekitUnavailableError(`Orekit service did not answer within ${Math.round(deadlineMs / 1000)} seconds. It may still be starting; try again in a minute.`, { engineStarting: true });
       }
       lastFailure = 'could not be reached';
     } finally {
@@ -55,7 +70,7 @@ export async function requestOrbitAnalysis(serviceUrl, input, {
     }
 
     if (now() + delay >= deadline) {
-      throw new OrekitUnavailableError(`Orekit service ${lastFailure} after ${attempt + 1} attempt(s). Check its status and logs on the hosting dashboard.`);
+      throw new OrekitUnavailableError(`Orekit service ${lastFailure} after ${attempt + 1} attempt(s). Check its status and logs on the hosting dashboard.`, { engineStarting: true });
     }
     await sleep(delay);
   }

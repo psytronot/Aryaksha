@@ -3,7 +3,7 @@ import path from 'node:path';
 import * as satellite from 'satellite.js';
 import { createRateLimiter, securityHeaders } from './security.mjs';
 import { createIssFeedHandler } from './issFeed.mjs';
-import { OrekitUnavailableError, requestOrbitAnalysis } from './orekitClient.mjs';
+import { OrekitUnavailableError, orekitHealthUrl, requestOrbitAnalysis } from './orekitClient.mjs';
 import { createPlanetaryImageryHandler } from './planetaryImagery.mjs';
 
 const app = express();
@@ -22,6 +22,8 @@ const planetaryImageryHandler = createPlanetaryImageryHandler();
 app.get('/api/_healthcheck', (_req, res) => res.json({ message: 'Success', service: 'aryaksha-api' }));
 app.get('/api/v1/health', (_req, res) => res.json({ status: 'ok', service: 'aryaksha-api' }));
 app.get('/api/imagery/:assetId', apiRateLimit, planetaryImageryHandler);
+
+app.get('/api/mission-analysis/engine', apiRateLimit, (_req, res) => res.json({ healthUrl: orekitHealthUrl(process.env.OREKIT_SERVICE_URL) }));
 
 app.post('/api/mission-analysis/orbit', apiRateLimit, async (req, res) => {
   const body = req.body;
@@ -62,7 +64,7 @@ app.post('/api/mission-analysis/orbit', apiRateLimit, async (req, res) => {
     return res.json({ ...payload, comparison: { engineAdapter: 'orekit-http', status: 'connected', note: 'Results returned by the independently hosted Orekit service.' } });
   } catch (err) {
     const message = err instanceof OrekitUnavailableError ? err.message : 'Orekit service is configured but unavailable. Check its deployment and logs.';
-    return res.status(502).json({ error: message });
+    return res.status(502).json({ error: message, engineStarting: err instanceof OrekitUnavailableError && err.engineStarting });
   }
 });
 

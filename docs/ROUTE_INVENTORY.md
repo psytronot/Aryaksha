@@ -8,6 +8,7 @@ Source revision: main at the time this inventory was prepared. Re-check when rou
 |---|---|---|---|
 | GET | /api/_healthcheck | Legacy health response | Returns service marker. |
 | GET | /api/v1/health | Health check used by deploy smoke tests | Returns status ok and service aryaksha-api. |
+| GET | /api/mission-analysis/engine | Give the browser the Orekit health address so it can wake a sleeping engine | Returns `healthUrl`, or null when OREKIT_SERVICE_URL is unset, invalid or not public. |
 | POST | /api/mission-analysis/orbit | Validate orbit input and proxy to configured Orekit service | 120–100,000 km altitude, 0–180° inclination, 0 ≤ e < 1; rejects Earth-intersecting periapsis. Returns explicit Orekit engine metadata when upstream is configured; otherwise analytical baseline is returned with a different engine marker. |
 | GET | /api/live/iss | Current ISS TLE from CelesTrak, falling back to wheretheiss.at | Cached for two hours; a failing source is left alone for 15 minutes. `stale: true` marks older data. 502 when no data has been retrieved. |
 | POST | /api/simulation/propagate | Propagate a TLE with SGP4 | `mode` must be `tle`, each line 69 characters, `seconds` from 0 to 2,592,000 (30 days). Invalid inputs return 400 or 422 with a JSON error. |
