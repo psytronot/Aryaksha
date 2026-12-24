@@ -1,3 +1,4 @@
+import { readTextFile } from './files';
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from "lucide-react";
 import { analyzeTelemetryCsv, type TelemetryAnalysis } from "./orbitalLabTelemetry";
@@ -18,7 +19,7 @@ export default function TelemetryIntelligenceView(){
   const onFile=async(event:React.ChangeEvent<HTMLInputElement>)=>{
     const file=event.target.files?.[0];if(!file)return;
     setError("");setResult(null);setFileName(file.name);
-    try{setCsv(await file.text());}catch{setError("The selected CSV file could not be read.");}
+    try{setCsv(await readTextFile(file));}catch(cause){setCsv("");setError((cause as Error).message);}
   };
   const analyze=async()=>{
     setBusy(true);setError("");setResult(null);

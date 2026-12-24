@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowRight, Battery, BookOpen, Calculator, Check, CircleHelp, Cpu, Download,
-  Gauge, Globe2, Info, Layers3, Orbit, Play, Radio, RefreshCw, Rocket,
+  Gauge, Globe2, Info, Layers3, Library, Orbit, Play, Radio, RefreshCw, Rocket, Ruler,
   Satellite, Search, Settings2, Target, Thermometer, TriangleAlert, Wrench, Zap
 } from 'lucide-react';
 const Earth3DScene = lazy(() => import('./Earth3DScene'));
@@ -12,8 +12,14 @@ const ScientificCalculator = lazy(() => import('./ScientificCalculator'));
 const SatelliteTrackingView = lazy(() => import('./SatelliteTrackingView'));
 const MissionAnalysisView = lazy(() => import('./MissionAnalysisView'));
 const OrbitalDynamicsView = lazy(() => import('./OrbitalDynamicsView'));
+const MissionOperationsView = lazy(() => import('./MissionOperationsView'));
+const OrbitDeterminationView = lazy(() => import('./OrbitDeterminationView'));
 const LandLayer = lazy(() => import('./LandLayer'));
 const TelemetryIntelligenceView = lazy(() => import('./TelemetryIntelligenceView'));
+const FaultDiagnosisView = lazy(() => import('./FaultDiagnosisView'));
+const FleetConstellationView = lazy(() => import('./fleet/FleetConstellationView'));
+const ModelEvaluationView = lazy(() => import('./evaluation/ModelEvaluationView'));
+const EngineeringKnowledgeView = lazy(() => import('./knowledge/EngineeringKnowledgeView'));
 import { EARTH_RADIUS, orbitalSummary, propagateState, sampleOrbit, stateToLla } from './orbit';
 import { getGlossaryEntries, getGlossaryEntry, GlossaryEntry } from './glossary';
 import { generateContinuousGroundTrack, SubPoint } from './tracking';
@@ -41,7 +47,7 @@ const spacecraftDefaults: Spacecraft = {
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 
-type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'telemetry';
+type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'evaluation' | 'knowledge' | 'operations' | 'fleet' | 'faultDiagnosis';
 const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] = [
   { id: 'mission', label: 'Mission', icon: <Target size={16} />, group: 'DESIGN' },
   { id: 'payload', label: 'Payload', icon: <Globe2 size={16} />, group: 'DESIGN' },
@@ -50,12 +56,18 @@ const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] =
   { id: 'simulation', label: 'Simulation', icon: <Gauge size={16} />, group: 'RUN' },
   { id: 'tracking', label: 'Satellite Tracking', icon: <Radio size={16} />, group: 'RUN' },
   { id: 'missionAnalysis', label: 'Mission Analysis', icon: <Orbit size={16} />, group: 'RUN' },
+  { id: 'operations', label: 'Operations & Resources', icon: <Battery size={16} />, group: 'RUN' },
   { id: 'telemetry', label: 'Telemetry Intelligence', icon: <Activity size={16} />, group: 'RUN' },
+  { id: 'faultDiagnosis', label: 'Fault Diagnosis', icon: <Wrench size={16} />, group: 'RUN' },
   { id: 'orbitalDynamics', label: 'Advanced Orbital Dynamics', icon: <Orbit size={16} />, group: 'RUN' },
+  { id: 'fleet', label: 'Fleet & Constellation', icon: <Satellite size={16} />, group: 'RUN' },
+  { id: 'orbitDetermination', label: 'Orbit Determination', icon: <Radio size={16} />, group: 'RUN' },
   { id: 'analysis', label: 'Engineering Analysis', icon: <Layers3 size={16} />, group: 'RUN' },
   { id: 'verification', label: 'Verification', icon: <Check size={16} />, group: 'RUN' },
+  { id: 'evaluation', label: 'Model Evaluation', icon: <Ruler size={16} />, group: 'RUN' },
   { id: 'report', label: 'Design Report', icon: <Download size={16} />, group: 'OUTPUT' },
   { id: 'instructions', label: 'Instructions & Glossary', icon: <BookOpen size={16} />, group: 'LEARN' },
+  { id: 'knowledge', label: 'Engineering Knowledge', icon: <Library size={16} />, group: 'LEARN' },
   { id: 'tools', label: 'Calculator & Reference', icon: <Calculator size={16} />, group: 'TOOLS' }
 ];
 
@@ -240,7 +252,7 @@ function App() {
           </nav>
         )}
         <div className="engine-status"><span /> PHYSICS ENGINE <b>READY</b></div>
-        <div className="topbar-actions"><button className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}><Layers3 size={17} /><span>ALL WORKSPACES</span></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>COACH {coachEnabled ? "ON" : "OFF"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>HELP · DEFINITIONS</span></button></div>
+        <div className="topbar-actions"><button className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}><Layers3 size={17} /><span>ALL WORKSPACES</span></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-label={`Context Coach ${coachEnabled ? "on" : "off"}`} aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>COACH {coachEnabled ? "ON" : "OFF"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>HELP · DEFINITIONS</span></button></div>
       </header>
 
       {view === 'mission' && <>
@@ -300,10 +312,16 @@ function App() {
           {view === 'simulation' && <SimulationView model={model} current={currentState} seconds={seconds} duration={duration} running={running} setRunning={setPlaying} playback={playback} setPlayback={setPlayback} setSeconds={setSeconds} mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} footprintAngle={geometry.footprintDeg} applyPreset={applyPreset} selectedPreset={selectedPreset} updateOrbit={updateOrbit} go={setView} />}
           {view === 'tracking' && <SatelliteTrackingView />}
           {view === 'missionAnalysis' && <MissionAnalysisView initialAltitudeKm={orbit.altitudeKm} initialInclinationDeg={orbit.i} initialEccentricity={orbit.e} />}
+          {view === 'operations' && <MissionOperationsView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} onUseRaan={raan => { updateOrbit({ raan }); flash(`RAAN set to ${raan}°.`); }} onEditMission={() => setView('mission')} />}
           {view === 'telemetry' && <TelemetryIntelligenceView />}
+          {view === 'faultDiagnosis' && <FaultDiagnosisView />}
           {view === 'orbitalDynamics' && <OrbitalDynamicsView />}
+          {view === 'fleet' && <FleetConstellationView mission={mission} payload={payload} orbit={orbit} />}
+          {view === 'orbitDetermination' && <OrbitDeterminationView initialAltitudeKm={orbit.altitudeKm} initialInclinationDeg={orbit.i} initialEccentricity={orbit.e} />}
           {view === 'analysis' && <AnalysisView mission={mission} orbit={orbit} geometry={geometry} power={power} thermal={thermal} comms={comms} adcs={adcs} propulsion={propulsion} />}
           {view === 'verification' && <VerificationView verification={verification} />}
+          {view === 'evaluation' && <ModelEvaluationView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} />}
+          {view === 'knowledge' && <EngineeringKnowledgeView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} go={setView} />}
           {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} summary={summary} geometry={geometry} verification={verification} onExport={exportReport} />}
           {view === 'instructions' && <InstructionsView />}
           {view === 'tools' && <ToolsView />}
@@ -609,18 +627,18 @@ function GroundTrackMap({ model, current }: { model: any[]; current: any }) {
 
 function AnalysisView({ mission, orbit, geometry, power, thermal, comms, adcs, propulsion }: { mission: Mission; orbit: OrbitDesign; geometry: ReturnType<typeof missionGeometry>; power: ReturnType<typeof powerAnalysis>; thermal: ReturnType<typeof thermalAnalysis>; comms: ReturnType<typeof communicationsAnalysis>; adcs: ReturnType<typeof adcsAnalysis>; propulsion: ReturnType<typeof propulsionAnalysis> }) {
   const modules = [
-    { title: 'Mission geometry', icon: <Target size={17} />, status: geometry.passesWithinRequirement, metrics: [['Footprint radius', `${formatNumber(geometry.footprintRadiusKm,1)} km`],['48 h revisit', `${formatNumber(geometry.revisitDays,2)} d`],['Passes in 48 h', String(geometry.accessCount)]], note: REVISIT_NOTES[geometry.revisitStatus] },
+    { title: 'Mission geometry', icon: <Target size={17} />, status: geometry.passesWithinRequirement, metrics: [['Footprint radius', `${formatNumber(geometry.footprintRadiusKm,1)} km`],['48 h revisit', Number.isFinite(geometry.revisitDays) ? `${formatNumber(geometry.revisitDays,2)} d` : 'N/A'],['Passes in 48 h', String(geometry.accessCount)]], note: REVISIT_NOTES[geometry.revisitStatus] },
     { title: 'ADCS', icon: <Activity size={17} />, status: adcs.pointingPass, metrics: [['Required torque', `${formatNumber(adcs.requiredTorqueNm,5)} Nm`],['Actuator margin', `${formatNumber(adcs.actuatorMarginNm,5)} Nm`],['Ground error', `${formatNumber(adcs.pointingGroundErrorM,1)} m`]], note: 'Pointing is evaluated consistently as ground error at the current orbit altitude.' },
     { title: 'Propulsion', icon: <Rocket size={17} />, status: propulsion.deltaVms > 0, metrics: [['Available ΔV', `${formatNumber(propulsion.deltaVms,1)} m/s`],['Burn time', `${formatNumber(propulsion.burnTimeS,1)} s`],['Wet mass', `${formatNumber(propulsion.wetMassKg,2)} kg`]], note: 'Tsiolkovsky rocket equation with constant Isp.' },
     { title: 'Power', icon: <Zap size={17} />, status: power.pass, metrics: [['Generation', `${formatNumber(power.generationW,1)} W`],['Average load', `${formatNumber(power.averageLoadW,1)} W`],['Battery reserve', `${formatNumber(power.batteryEndWh,1)} Wh`]], note: 'Preliminary energy model with battery efficiency, DoD and EOL solar degradation.' },
     { title: 'Thermal', icon: <Thermometer size={17} />, status: thermal.pass, metrics: [['Nominal temp', `${formatNumber(thermal.temperatureC,1)} °C`],['Hot / cold', `${formatNumber(thermal.hotTemperatureC,1)} / ${formatNumber(thermal.coldTemperatureC,1)} °C`],['Hot margin', `${formatNumber(thermal.hotMarginC,1)} °C`]], note: 'Lumped-node radiative equilibrium with explicit hot/cold cases.' },
-    { title: 'Communications', icon: <Radio size={17} />, status: comms.pass, metrics: [['Link margin', `${formatNumber(comms.marginDb,1)} dB`],['Daily capacity', `${formatNumber(comms.capacityGb,2)} GB`],['Data margin', `${formatNumber(comms.dataMarginGbPerDay,2)} GB/day`]], note: `Altitude-dependent preliminary link budget tied to ${comms.groundStation}.` },
+    { title: 'Communications', icon: <Radio size={17} />, status: comms.pass, metrics: [['Link margin', `${formatNumber(comms.marginDb,1)} dB`],['Daily capacity', `${formatNumber(comms.capacityGb,2)} GB`],['Data margin', `${formatNumber(comms.dataMarginGbPerDay,2)} GB/day`]], note: `Preliminary link budget at the lowest usable elevation, with ${formatNumber(comms.contactMinutesPerDay,1)} min of contact a day with ${comms.groundStation}.` },
   ];
   return <div className="page">
     <PageHeader eyebrow="06 · ENGINEERING ANALYSIS" title="See where the spacecraft succeeds or fails." text="Every module consumes the mission, payload, spacecraft and orbit model. The models are labelled so students know what the numbers mean." />
-    <div className="analysis-banner"><div><b>CONNECTED ENGINEERING MODEL</b><span>Changing one design variable recalculates the dependent modules.</span></div><div><strong>{geometry.passesWithinRequirement ? 'MISSION GEOMETRY PASS' : 'MISSION GEOMETRY FAIL'}</strong><small>Target: {mission.target} · {orbit.altitudeKm} km</small></div></div>
+    <div className="analysis-banner"><div><b>CONNECTED ENGINEERING MODEL</b><span>Changing one design variable recalculates the dependent modules.</span></div><div><strong style={geometry.passesWithinRequirement ? undefined : { color: 'var(--red)' }}>{geometry.passesWithinRequirement ? 'MISSION GEOMETRY PASS' : 'MISSION GEOMETRY FAIL'}</strong><small>Target: {mission.target} · {orbit.altitudeKm} km</small></div></div>
     <div className="analysis-grid">{modules.map(module => <div className="analysis-card" key={module.title}><div className="analysis-card-head"><span>{module.icon}</span><b>{module.title}</b><em className={module.status ? 'status pass' : 'status fail'}>{module.status ? 'PASS' : 'FAIL'}</em></div>{module.metrics.map(([k,v]) => <div data-context-label={k} className="analysis-metric" key={k}><span className="result-label">{k}<HelpTip label={k} /></span><b>{v}</b></div>)}<p>{module.note}</p></div>)}</div>
-    <div className="coupling-card"><div className="panel-title"><RefreshCw size={16} /> DESIGN CHANGE → CONSEQUENCES</div><div className="coupling-flow"><span>Altitude {orbit.altitudeKm} km</span><ArrowRight size={15}/><span>Period {formatNumber(2*Math.PI*Math.sqrt(orbit.a**3/398600.4418)/60,2)} min</span><ArrowRight size={15}/><span>Footprint {formatNumber(geometry.footprintRadiusKm,1)} km</span><ArrowRight size={15}/><span>Revisit {formatNumber(geometry.revisitDays,2)} d</span></div></div>
+    <div className="coupling-card"><div className="panel-title"><RefreshCw size={16} /> DESIGN CHANGE → CONSEQUENCES</div><div className="coupling-flow" tabIndex={0} role="region" aria-label="How altitude affects the design"><span>Altitude {orbit.altitudeKm} km</span><ArrowRight size={15}/><span>Period {formatNumber(2*Math.PI*Math.sqrt(orbit.a**3/398600.4418)/60,2)} min</span><ArrowRight size={15}/><span>Footprint {formatNumber(geometry.footprintRadiusKm,1)} km</span><ArrowRight size={15}/><span>Revisit {formatNumber(geometry.revisitDays,2)} d</span></div></div>
   </div>;
 }
 
@@ -891,15 +909,19 @@ function contextEntry(label: string | null, view: View): GlossaryEntry {
     Simulation: { term: 'Simulation workspace', definition: 'Propagates the spacecraft state through time and exposes that same state to the globe and telemetry.', calculation: 'The propagator produces position and velocity, then converts the state to Earth-fixed geographic coordinates.', why: 'The visualization and telemetry should always represent the same mathematical state.', fidelity: 'Two-body Keplerian model; perturbations are not included.' },
     'Satellite Tracking': { term: 'Satellite tracking', definition: 'Tracks catalogue objects and predicts when they are visible from a ground station.', calculation: 'Two-line element sets are propagated with SGP4, then converted to azimuth, elevation and range.', why: 'Pass times and look angles determine when a station can observe or contact a satellite.', fidelity: 'Accuracy depends on the age and quality of the element set.' },
     'Mission Analysis': { term: 'Orbital mission analysis', definition: 'Computes orbital metrics and a timestamped state vector through the hosted Orekit service.', calculation: 'Orekit numerically propagates the orbit under Newtonian central gravity.', why: 'An independent engine gives a check on the in-browser orbit model.', fidelity: 'Two-body only; no J2, drag, solar radiation pressure or third-body forces.' },
+    'Operations & Resources': { term: 'Mission operations and resources', definition: 'Schedules images and ground contacts, and follows battery, recorder and propellant through the plan.', calculation: 'Passes, contacts and eclipses are found on the propagated orbit. Battery and recorder are then integrated between events.', why: 'A design can pass on daily averages and still run out of battery, storage or contact time on a given day.', fidelity: 'Two-body orbit, cylindrical shadow and constant loads; not flight planning software.' },
     'Telemetry Intelligence': { term: 'Telemetry intelligence', definition: 'Checks a telemetry CSV for timing problems, missing data and unusual values.', calculation: 'Timestamps, cadence and missing fractions are validated, then each channel is screened for anomalies.', why: 'Data quality must be understood before telemetry is used to judge spacecraft health.', fidelity: 'Local screening; not calibrated fault diagnosis.' },
+    'Fault Diagnosis': { term: 'Fault detection and isolation', acronym: 'FDI', definition: 'Finds which part of a spacecraft has failed by checking relations between its telemetry channels.', calculation: 'Each relation is learned from a healthy period. Faults are matched to the set of relations that break afterwards.', why: 'One fault can disturb many readings. Isolation separates the cause from its side effects, and a failed part from a failed sensor.', fidelity: 'Educational fault library; not validated on flight data.' },
     'Advanced Orbital Dynamics': { term: 'Advanced orbital dynamics', definition: 'Propagates a state with selectable perturbation forces and compares it with a two-body reference.', calculation: 'A client-side RK4 step-doubling integrator applies the selected force models.', why: 'The difference shows how much each perturbation changes the orbit.', fidelity: 'Educational model; Sun and Moon vectors are illustrative fixed inputs.' },
+    'Fleet & Constellation': { term: 'Fleet and constellation', definition: 'Several satellites arranged to serve places that one satellite cannot serve often enough.', calculation: 'A Walker pattern written T/P/F shares T satellites between P planes; F sets how far each plane is shifted from the last. Coverage counts the satellites in view of each place over time.', why: 'The number and arrangement of satellites set the longest wait for service, and how much one failure hurts.', units: 'satellites, hours', fidelity: 'Circular orbits with secular J2 drift; real fleets from public orbital elements.' },
+    'Orbit Determination': { term: 'Orbit determination', definition: 'Estimates a satellite’s position and velocity, with their uncertainty, from range, angle and range-rate tracking.', calculation: 'Three position fixes give a first orbit. Weighted least squares then fits every observation, and an extended Kalman filter repeats the work one observation at a time.', why: 'Every prediction, manoeuvre and pass plan depends on knowing where the satellite is and how sure you are.', fidelity: 'Central gravity, J2 and simple drag; no light-time, refraction or station-bias corrections.' },
     'Engineering Analysis': { term: 'Engineering analysis', definition: 'Evaluates mission geometry and coupled subsystem budgets from the current design inputs.', calculation: 'ADCS, power, thermal, communications, propulsion and payload checks consume shared model inputs.', why: 'A coupled model exposes design consequences instead of isolated calculator results.', fidelity: 'Mixed analytical and preliminary subsystem models.' },
     Verification: { term: 'Verification', acronym: 'V&V', definition: 'Compares calculated quantities against explicit requirements or engineering limits.', calculation: 'Each check applies a declared pass/fail inequality to a calculated value.', why: 'Verification makes the design decision traceable and exposes failures that need investigation.', fidelity: 'Preliminary requirement screening.' },
     'Design Report': { term: 'Design report', definition: 'Packages the current requirements, inputs, derived results, assumptions and verification status.', calculation: 'Report values are read from the same shared model used by simulation and analysis.', why: 'Traceability makes a design study reproducible and reviewable.', fidelity: 'Study/report output; not flight certification.' },
     'Instructions & Glossary': { term: 'On-board tutor & glossary', definition: 'Explains engineering terms, calculations, workflow and model limitations used throughout Aryaksha.', calculation: 'The Coach resolves the UI item under the cursor or keyboard focus to a canonical engineering definition.', why: 'The lab teaches the reasoning behind a result rather than only displaying a number.', fidelity: 'Educational guidance layer.' },
     'Calculator & Reference': { term: 'Engineering calculator & reference', definition: 'Provides local calculations and reference material for independently checking engineering quantities.', calculation: 'Calculator outputs are independent checks; the simulation state remains the source of truth for propagated spacecraft state.', why: 'Independent reproduction is a core engineering practice.', fidelity: 'Educational reference tool.' }
   };
-  return (page && pageMap[page.label]) || {
+  return (page && (pageMap[page.label] || getGlossaryEntry(page.label))) || {
     term: label || 'Aryaksha',
     definition: 'This item is part of the current mission-design workflow. Move over a labeled engineering field or result to see its canonical definition and calculation basis.',
     calculation: 'The Coach uses the same engineering glossary and shared model used by the application.',

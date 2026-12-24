@@ -1,3 +1,5 @@
+import { evaluationTerms } from './knowledge/terms';
+
 export type GlossaryEntry={term:string;acronym?:string;definition:string;calculation?:string;why?:string;units?:string;fidelity?:string};
 
 const entries:GlossaryEntry[]=[
@@ -71,7 +73,8 @@ const entries:GlossaryEntry[]=[
 {term:'SRP',acronym:'Solar Radiation Pressure',definition:'Force caused by momentum transfer from sunlight.',calculation:'Not included in the current baseline.',why:'Can accumulate into long-term orbit and attitude effects.',units:'N/accel.',fidelity:'Not currently modeled.'},
 {term:'OBDH',acronym:'On-Board Data Handling',definition:'Subsystem for processing, storing and routing mission data.',calculation:'Current build represents data generation and storage at budget level.',why:'Payload data must fit through storage and communications constraints.',units:'GB/Mbps',fidelity:'Preliminary budget.'},
 {term:'EPS',acronym:'Electrical Power System',definition:'Subsystem that generates, stores, conditions and distributes electrical power.',calculation:'Current model estimates generation, load and eclipse energy balance.',why:'EPS feasibility is a primary spacecraft constraint.',units:'W/Wh',fidelity:'Preliminary budget.'},
-{term:'Communications Link Budget',acronym:'Link Budget',definition:'Accounting of transmit power, antenna gains, propagation losses and receiver noise.',calculation:'Current model uses power, gains, frequency, bandwidth and assumed range.',why:'Connects spacecraft data generation to ground-reception feasibility.',units:'dB/dBm/Mbps',fidelity:'Preliminary free-space model.'}
+{term:'Communications Link Budget',acronym:'Link Budget',definition:'Accounting of transmit power, antenna gains, propagation losses and receiver noise.',calculation:'Current model uses power, gains, frequency, bandwidth and assumed range.',why:'Connects spacecraft data generation to ground-reception feasibility.',units:'dB/dBm/Mbps',fidelity:'Preliminary free-space model.'},
+...evaluationTerms
 ];
 
 const aliases:Record<string,string>={

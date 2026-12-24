@@ -165,6 +165,36 @@ describe('standalone orbit-analysis HTTP contract', () => {
     expect(payload.error).toBe('Both TLE lines are required.');
   });
 
+  it.each([
+    ['time too far ahead', { seconds: 1e30 }],
+    ['text that is not a TLE', { tle: { line1: '1 garbage', line2: '2 garbage' } }],
+    ['a TLE whose numbers are not numbers', { tle: { line1: `1 ${'x'.repeat(67)}`, line2: `2 ${'x'.repeat(67)}` } }]
+  ])('rejects TLE propagation with %s', async (_label, change) => {
+    const tle = { line1: '1 00005U 58002B   00179.78495062  .00000023  00000-0  28098-4 0  4753', line2: '2 00005  34.2682 348.7242 1859667 331.7664  19.3264 10.82419157413667' };
+    const send = body => fetch(`${baseUrl}/api/simulation/propagate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'tle', seconds: 60, tle, ...body }) });
+    const good = await (await send({})).json();
+    expect(good.valid).toBe(true);
+    expect(good.r.every(Number.isFinite)).toBe(true);
+
+    const response = await send(change);
+    expect([400, 422]).toContain(response.status);
+    expect((await response.json()).error).not.toMatch(/Invalid time value/);
+  });
+
+  it.each(['__proto__', 'constructor', 'toString'])('does not treat %s as an imagery asset', async name => {
+    expect((await fetch(`${baseUrl}/api/imagery/${name}`)).status).toBe(404);
+  });
+
+  it.each([['a bad page address', '/%E0%A4%A', {}], ['a bad API address', '/api/imagery/%E0', {}],
+    ['an unsupported encoding', '/api/simulation/propagate', { method: 'POST', headers: { 'content-type': 'application/json', 'content-encoding': 'nope' }, body: '{}' }]
+  ])('answers %s with a short JSON error that shows no server details', async (_label, address, options) => {
+    const response = await fetch(baseUrl + address, options), text = await response.text();
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(response.status).toBeLessThan(500);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect(text).not.toMatch(/node_modules|\.mjs|\n\s+at /);
+  });
+
   it('answers unknown API routes with a JSON 404 instead of the web page', async () => {
     const response = await fetch(`${baseUrl}/api/nope`);
 

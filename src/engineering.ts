@@ -1,4 +1,5 @@
-import { EARTH_RADIUS, MU, Elements, sampleOrbit } from './orbit';
+import { EARTH_RADIUS, MU, ecefToLla, type Elements } from './orbit';
+import { DAY_S, findWindows, orbitTrack, REFERENCE_STATIONS, stationContacts, stationMaskDeg, totalSeconds } from './access';
 
 export type Mission={name:string;type:string;target:string;revisitDays:number;lifetimeYears:number;minElevationDeg:number;maxMassKg:number;launchSite:string};
 export type Payload={name:string;massKg:number;powerW:number;dataRateMbps:number;fovDeg:number;resolutionM:number;dutyCyclePct:number;focalLengthMm:number;detectorPitchUm:number};
@@ -20,7 +21,6 @@ export function footprintCentralAngleDeg(altitudeKm:number,fovDeg:number):number
   const r=EARTH_RADIUS+Math.max(0,altitudeKm);
   const halfFov=Math.min(Math.PI/2,Math.max(1e-7,fovDeg*Math.PI/360));
   const horizon=Math.acos(Math.min(1,EARTH_RADIUS/r));
-  if(halfFov>=horizon)return horizon*180/Math.PI;
   const disc=EARTH_RADIUS**2-r**2*Math.sin(halfFov)**2;
   if(disc<=0)return horizon*180/Math.PI;
   const t=r*Math.cos(halfFov)-Math.sqrt(disc);
@@ -32,7 +32,6 @@ export function horizonCentralAngleDeg(altitudeKm:number,elevationDeg:number):nu
   return Math.max(0,(Math.acos(Math.min(1,EARTH_RADIUS/r*Math.cos(e)))-e)*180/Math.PI);
 }
 function haversineDeg(lat1:number,lon1:number,lat2:number,lon2:number){const p1=lat1*Math.PI/180,p2=lat2*Math.PI/180,dp=(lat2-lat1)*Math.PI/180,dl=(lon2-lon1)*Math.PI/180,a=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*Math.atan2(Math.sqrt(a),Math.sqrt(Math.max(0,1-a)))*180/Math.PI;}
-function elevationFromCentralAngle(centralAngleDeg:number,altitudeKm:number){const psi=centralAngleDeg*Math.PI/180,r=EARTH_RADIUS+altitudeKm;return Math.atan2(r*Math.cos(psi)-EARTH_RADIUS,r*Math.sin(psi))*180/Math.PI;}
 export function targetCoordinates(target:string){
   const pair=target.trim().match(/^([+-]?\d+(?:\.\d+)?)\s*°?\s*[,\s]\s*([+-]?\d+(?:\.\d+)?)\s*°?$/);
   if(pair){const lat=Number(pair[1]),lon=Number(pair[2]);return Math.abs(lat)<=90&&Math.abs(lon)<=180?{lat,lon}:null;}
@@ -43,19 +42,16 @@ export function missionGeometry(mission:Mission,payload:Payload,orbit:OrbitDesig
   const target=targetCoordinates(mission.target);
   const footprintDeg=footprintCentralAngleDeg(orbit.altitudeKm,payload.fovDeg), footprintRadiusKm=EARTH_RADIUS*footprintDeg*Math.PI/180, horizonDeg=horizonCentralAngleDeg(orbit.altitudeKm,mission.minElevationDeg);
   if(!target) return {target:null,footprintDeg,footprintRadiusKm,horizonDeg,accessCount:0,accessFraction:0,accessSeconds:0,revisitDays:Infinity,revisitStatus:'UNKNOWN_TARGET' as RevisitStatus,passesWithinRequirement:false,valid:false};
-  const duration=48*3600, step=30, samples=sampleOrbit(orbit,duration,step), starts:number[]=[];
-  let inAccess=false,accessStart=0,accessSeconds=0;
-  for(const sample of samples){
-    const angle=haversineDeg(sample.lla.lat,sample.lla.lon,target.lat,target.lon),elevation=elevationFromCentralAngle(angle,orbit.altitudeKm),visible=angle<=footprintDeg&&elevation>=mission.minElevationDeg;
-    if(visible&&!inAccess){starts.push(sample.t);accessStart=sample.t;inAccess=true;}
-    if(!visible&&inAccess){accessSeconds+=Math.max(0,sample.t-accessStart);inAccess=false;}
-  }
-  if(inAccess)accessSeconds+=Math.max(0,duration-accessStart);
+  // Inside the camera's footprint and above the minimum elevation, whichever is tighter.
+  const duration=2*DAY_S,limitDeg=Math.min(footprintDeg,horizonDeg),{position,step}=orbitTrack(orbit);
+  const windows=findWindows(t=>{const lla=ecefToLla(position(t).ecef);return limitDeg-haversineDeg(lla.lat,lla.lon,target.lat,target.lon);},duration,step);
+  const starts=windows.map(window=>window.start),accessSeconds=totalSeconds(windows);
   let maxGap=Infinity; let revisitStatus:RevisitStatus='NO_ACCESS';
-  if(starts.length>=2){const gaps:number[]=[];for(let i=1;i<starts.length;i++)gaps.push(starts[i]-starts[i-1]);gaps.push(duration-starts[starts.length-1]+starts[0]);maxGap=Math.max(...gaps);revisitStatus='MEASURED';}
+  if(accessSeconds>=duration){maxGap=0;revisitStatus='MEASURED';}
+  else if(starts.length>=2){const gaps:number[]=[];for(let i=1;i<starts.length;i++)gaps.push(starts[i]-starts[i-1]);gaps.push(duration-starts[starts.length-1]+starts[0]);maxGap=Math.max(...gaps);revisitStatus='MEASURED';}
   else if(starts.length===1){maxGap=duration;revisitStatus='HORIZON_BOUND';}
   const revisitDays=Number.isFinite(maxGap)?maxGap/86400:Infinity;
-  return{target,footprintDeg,footprintRadiusKm,horizonDeg,accessCount:starts.length,accessFraction:duration>0?accessSeconds/duration:0,accessSeconds,revisitDays,revisitStatus,passesWithinRequirement:revisitStatus==='MEASURED'&&revisitDays<=mission.revisitDays,valid:true};
+  return{target,footprintDeg,footprintRadiusKm,horizonDeg,accessCount:starts.length,accessFraction:accessSeconds/duration,accessSeconds,revisitDays,revisitStatus,passesWithinRequirement:revisitStatus==='MEASURED'&&revisitDays<=mission.revisitDays,valid:true};
 }
 
 export function propulsionAnalysis(spacecraft:Spacecraft,payloadMassKg:number){
@@ -110,10 +106,13 @@ export function thermalAnalysis(payload:Payload,spacecraft:Spacecraft){
   const lowerLimitC=-40,upperLimitC=70;
   return{absorbedW:nominal,temperatureC,hotTemperatureC,coldTemperatureC,lowerLimitC,upperLimitC,marginC:upperLimitC-hotTemperatureC,hotMarginC:upperLimitC-hotTemperatureC,coldMarginC:coldTemperatureC-lowerLimitC,pass:hotTemperatureC<=upperLimitC&&coldTemperatureC>=lowerLimitC,radiatingAreaM2:radiatingArea};
 }
-function groundStation(target:string){const v=target.toLowerCase();if(v.includes('sriharikota'))return{lat:13.72,lon:80.23,name:'Sriharikota'};if(v.includes('bengaluru')||v.includes('bangalore'))return{lat:12.97,lon:77.59,name:'Bengaluru'};if(v.includes('chennai'))return{lat:13.08,lon:80.27,name:'Chennai'};if(v.includes('mumbai'))return{lat:19.08,lon:72.88,name:'Mumbai'};return{lat:22.5,lon:78.96,name:'India reference station'};}
+/** The reference station whose name appears in the launch site. */
+export function groundStation(launchSite:string){const v=launchSite.toLowerCase().replace('bangalore','bengaluru');return REFERENCE_STATIONS.find(station=>v.includes(station.id))??REFERENCE_STATIONS[REFERENCE_STATIONS.length-1];}
+/** Contacts vary from day to day, so the daily figures are averaged over this many days. */
+export const CONTACT_DAYS=3;
 export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign){
-  const station=groundStation(mission.launchSite).name;
-  const elevation=Math.max(5,mission.minElevationDeg);
+  const station=groundStation(mission.launchSite);
+  const elevation=stationMaskDeg(mission.minElevationDeg);
   const r=EARTH_RADIUS+Math.max(1,orbit.altitudeKm),e=elevation*Math.PI/180;
   const rangeKm=-EARTH_RADIUS*Math.sin(e)+Math.sqrt(Math.max(0,r*r-EARTH_RADIUS*EARTH_RADIUS*Math.cos(e)**2));
   const frequencyHz=Math.max(1,spacecraft.frequencyMHz)*1e6,bandwidthHz=Math.max(1e3,spacecraft.bandwidthMHz*1e6);
@@ -121,13 +120,12 @@ export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraf
   const txDbm=10*Math.log10(Math.max(1e-9,spacecraft.txPowerW)*1000);
   const receivedDbm=txDbm+spacecraft.txGainDb+spacecraft.rxGainDb-fsplDb;
   const noiseDbm=BOLTZMANN_DBM_HZ+10*Math.log10(bandwidthHz),cnrDb=receivedDbm-noiseDbm,marginDb=cnrDb-10;
-  const periodMin=2*Math.PI*Math.sqrt(orbit.a**3/MU)/60,horizonDeg=horizonCentralAngleDeg(orbit.altitudeKm,elevation);
-  const contactMin=Math.max(0.1,Math.min(20,2*horizonDeg/(360/periodMin)));
-  const contactsPerDay=Math.max(1,Math.round(1440/periodMin*0.35));
-  const capacityGb=spacecraft.downlinkMbps*1e6*contactMin*60/8/1e9*contactsPerDay;
+  const contacts=stationContacts(orbit,station,elevation,CONTACT_DAYS*DAY_S);
+  const contactMinutesPerDay=totalSeconds(contacts)/60/CONTACT_DAYS,contactsPerDay=contacts.length/CONTACT_DAYS;
+  const capacityGb=spacecraft.downlinkMbps*1e6*contactMinutesPerDay*60/8/1e9;
   const generatedGbPerDay=payload.dataRateMbps*1e6*86400*Math.max(0,payload.dutyCyclePct)/100/8/1e9;
   const storageOverflowGb=Math.max(0,generatedGbPerDay-spacecraft.dataStorageGb),dataMarginGbPerDay=capacityGb-generatedGbPerDay;
-  return{groundStation:station,referenceElevationDeg:elevation,rangeKm,fsplDb,receivedDbm,noiseDbm,cnrDb,marginDb,referenceContactMinutes:contactMin,contactsPerDay,capacityGb,generatedGbPerDay,storageOverflowGb,dataMarginGbPerDay,pass:marginDb>=0&&storageOverflowGb<=0&&dataMarginGbPerDay>=0};
+  return{groundStation:station.name,referenceElevationDeg:elevation,rangeKm,fsplDb,receivedDbm,noiseDbm,cnrDb,marginDb,contactMinutesPerDay,contactsPerDay,capacityGb,generatedGbPerDay,storageOverflowGb,dataMarginGbPerDay,pass:marginDb>=0&&storageOverflowGb<=0&&dataMarginGbPerDay>=0};
 }
 export function systemVerification(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign,orbitError:string|null=orbitInputError(orbit)){
   const geometry=missionGeometry(mission,payload,orbit),propulsion=propulsionAnalysis(spacecraft,payload.massKg),power=powerAnalysis(mission,payload,spacecraft,orbit),thermal=thermalAnalysis(payload,spacecraft),comms=communicationsAnalysis(mission,payload,spacecraft,orbit),adcs=adcsAnalysis(spacecraft,payload,orbit),massKg=propulsion.wetMassKg;

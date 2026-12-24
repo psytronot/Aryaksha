@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 const workspaces = ['Mission', 'Payload', 'Spacecraft', 'Orbit & Maneuver', 'Simulation', 'Satellite Tracking',
-  'Mission Analysis', 'Telemetry Intelligence', 'Advanced Orbital Dynamics', 'Engineering Analysis', 'Verification',
-  'Design Report', 'Instructions & Glossary', 'Calculator & Reference'];
+  'Mission Analysis', 'Operations & Resources', 'Telemetry Intelligence', 'Fault Diagnosis', 'Advanced Orbital Dynamics', 'Orbit Determination', 'Fleet & Constellation', 'Engineering Analysis', 'Verification', 'Model Evaluation',
+  'Design Report', 'Instructions & Glossary', 'Engineering Knowledge', 'Calculator & Reference'];
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`Context Coach stays collapsed and clear of the first screen at ${viewport.width}px`, async ({ page }) => {

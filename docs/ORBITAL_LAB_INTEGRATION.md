@@ -22,15 +22,37 @@ Integrate the separately developed Orbital Lab engineering capabilities into the
 - Comparison against a two-body baseline and visible integrator diagnostics.
 - Unit and browser acceptance tests.
 
+### Subsystem fault diagnosis and isolation
+- Learned relations between channels, fault signatures and smallest-explanation isolation across seven subsystems.
+- Runs in the browser on a telemetry CSV or on built-in simulated faults. Contract, evidence and limits: [FAULT_DIAGNOSIS.md](FAULT_DIAGNOSIS.md).
+
+### Orbit determination and estimation
+- First orbit, batch least squares, extended Kalman filter and uncertainty prediction from ground tracking. See ORBIT_DETERMINATION.md.
+
+### Fleet and constellation intelligence
+- Constellation design and coverage, and reading real fleets from CelesTrak. See [FLEET_CONSTELLATION.md](FLEET_CONSTELLATION.md).
+
+### Mission operations and resource assessment
+- Event-by-event plan of images, contacts, eclipses, battery, recorder and propellant. See [MISSION_OPERATIONS.md](MISSION_OPERATIONS.md).
+
+### Model evaluation and engineering knowledge
+- Each model checked against a reference answer (`src/evaluation/`), and one page per model with its equation, assumptions, limits and a worked example (`src/knowledge/`).
+
+## How the workspaces stay consistent
+- `src/access.ts` finds target passes and ground contacts for Engineering Analysis, Verification and Operations & Resources, and holds the one list of reference stations.
+- `src/orbit.ts` holds the Earth constants, the epoch and the rotation to Earth-fixed coordinates.
+- `tests/crossModule.test.ts` fails if two workspaces give different answers to the same question. Add a case there when a new workspace repeats a calculation.
+- Known differences, on purpose: Fleet & Constellation adds the J2 drift of the orbit plane, Operations & Resources lets the spacecraft tilt towards its target while Verification assumes the camera points straight down, and the power budget assumes the longest possible eclipse.
+
 ## Explicit limitations
 - Sun and Moon vectors in the initial UI are fixed illustrative vectors, not time-tagged ephemerides.
 - Atmospheric density is exponential, not NRLMSISE-00 or JB2008.
 - Eclipse is cylindrical; penumbra transition modelling is not implemented.
-- No high-degree gravity, attitude-dependent area, covariance, manoeuvre estimation or independent authoritative ephemeris benchmark is included.
+- No high-degree gravity, attitude-dependent area, manoeuvre estimation or independent authoritative ephemeris benchmark is included.
 - Educational analysis only; not flight-certified or operational flight-dynamics software.
 
 ## Remaining integration work
-The standalone Orbital Lab package also contains telemetry ingestion, fault diagnosis, constellation analysis, mission operations, orbit determination and model-evaluation workstreams. These remain separate until each receives an explicit API/UI contract, test fixtures, dependency/security review and preview acceptance.
+- The exponential atmosphere is about 60% off at 200 km and 800 km. Model Evaluation shows this. Drag results are fair between about 300 and 600 km.
 
 ## Release boundary
 Changes are isolated on feature/orbital-lab-dynamics-2026. The existing main-branch production web and Orekit services are not modified by this branch. Merge and production deployment remain gated on CI, preview acceptance and serial-number verification.

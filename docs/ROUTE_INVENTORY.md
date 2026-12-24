@@ -10,9 +10,9 @@ Source revision: main at the time this inventory was prepared. Re-check when rou
 | GET | /api/v1/health | Health check used by deploy smoke tests | Returns status ok and service aryaksha-api. |
 | POST | /api/mission-analysis/orbit | Validate orbit input and proxy to configured Orekit service | 120–100,000 km altitude, 0–180° inclination, 0 ≤ e < 1; rejects Earth-intersecting periapsis. Returns explicit Orekit engine metadata when upstream is configured; otherwise analytical baseline is returned with a different engine marker. |
 | GET | /api/live/iss | Current ISS TLE from CelesTrak, falling back to wheretheiss.at | Cached for two hours; a failing source is left alone for 15 minutes. `stale: true` marks older data. 502 when no data has been retrieved. |
-| POST | /api/simulation/propagate | Propagate a TLE with SGP4 or use supported state inputs | Input mode and TLE parsing determine response; invalid inputs return structured errors. |
+| POST | /api/simulation/propagate | Propagate a TLE with SGP4 | `mode` must be `tle`, each line 69 characters, `seconds` from 0 to 2,592,000 (30 days). Invalid inputs return 400 or 422 with a JSON error. |
 
-The Express host serves the built SPA from dist and falls back to dist/index.html for client-side routes. JSON request bodies are capped at 64 KiB.
+The Express host serves the built SPA from dist and falls back to dist/index.html for client-side routes. JSON request bodies are capped at 64 KiB. Errors are always JSON and never include a stack trace or file path.
 
 ## Orekit service API
 
@@ -25,7 +25,7 @@ See API_CONTRACT.md and the JSON schemas under schemas/.
 
 ## Frontend workspaces
 
-The main React application exposes these navigation workspaces: Mission, Payload, Spacecraft, Orbit & Maneuver, Simulation, Satellite Tracking, Mission Analysis, Telemetry Intelligence, Advanced Orbital Dynamics, Regional Coverage, Engineering Analysis, Verification, Design Report, Instructions & Glossary, and Calculator & Reference. Advanced Orbital Dynamics currently runs a client-side RK4 step-doubling model with optional J2, exponential-atmosphere drag, point-mass Sun/Moon terms and cylindrical-eclipse SRP; Sun/Moon vectors are illustrative fixed inputs, not ephemerides.
+The main React application exposes these navigation workspaces: Mission, Payload, Spacecraft, Orbit & Maneuver, Simulation, Satellite Tracking, Mission Analysis, Operations & Resources, Telemetry Intelligence, Fault Diagnosis, Advanced Orbital Dynamics, Orbit Determination, Fleet & Constellation, Regional Coverage, Engineering Analysis, Verification, Model Evaluation, Engineering Knowledge, Design Report, Instructions & Glossary, and Calculator & Reference. Advanced Orbital Dynamics currently runs a client-side RK4 step-doubling model with optional J2, exponential-atmosphere drag, point-mass Sun/Moon terms and cylindrical-eclipse SRP; Sun/Moon vectors are illustrative fixed inputs, not ephemerides. Orbit Determination runs entirely in the browser, in a web worker, and sends no tracking data to a server.
 
 ## External dependencies and boundaries
 
@@ -40,5 +40,6 @@ The main React application exposes these navigation workspaces: Mission, Payload
 - Security headers and per-process in-memory rate limiting are applied by the Express host after the API-hardening change.
 - Rate limits are a best-effort abuse control, not a distributed quota: the in-memory budget resets on restart and is not shared across multiple instances.
 - The app has no authentication or account-based authorization in this version.
-- A `Content-Security-Policy-Report-Only` header is enabled. Source audit found local app assets plus the direct browser connection to `https://celestrak.org`; external tracking sites are links opened by the user, not fetch origins. The policy is report-only and does not collect reports server-side. Review browser console violations before considering enforcement.
+- A `Content-Security-Policy` header is enforced. Source audit found local app assets plus the direct browser connection to `https://celestrak.org`; external tracking sites are links opened by the user, not fetch origins. A new external origin must be added to `backend/security.mjs`, or the browser will block it.
+- Uploaded CSV files are read in the browser, are never sent to the server, and are refused above 20 MB (`src/files.ts`). Text in the pass and operations CSV exports is protected against spreadsheet formulas.
 - The nine original AppDeploy scenarios are acceptance definitions; only tests explicitly run in CI or recorded manual QA count as executed.
