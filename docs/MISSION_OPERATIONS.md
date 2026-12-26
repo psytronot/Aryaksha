@@ -21,7 +21,7 @@ The workspace covers pass and image scheduling, battery and recorder use over ti
 - **Conflicts:** image first, downlink first, or both together. The spacecraft settling time is kept clear on both sides.
 - **Battery and recorder:** rates are constant between events, so each interval is integrated exactly, including the moment a limit is reached. Battery efficiency applies to charging. An image is refused if it would take the battery below its depth-of-discharge limit or if the recorder is full.
 - **Delivery:** first in, first out.
-- **Propellant:** drag make-up from the exponential atmosphere in `src/orbitalLabDynamics.ts` at perigee, scaled to the 81-day average solar and magnetic activity (or to medium activity, when chosen or when the feed is unavailable), an avoidance allowance, one disposal burn (or a 300 km raise above 2,000 km) and a percentage reserve.
+- **Propellant:** drag make-up from the exponential atmosphere in `src/orbitalLabDynamics.ts` at perigee, at medium solar activity, or at the live 81-day average when that is higher. Either one can also be chosen. Without the feed it is medium activity, an avoidance allowance, one disposal burn (or a 300 km raise above 2,000 km) and a percentage reserve.
 
 ## Limits
 

@@ -4,16 +4,16 @@ const answer = (page: Page, status: number, body: unknown) => page.route('**/api
 const reading = { date: '2026-12-25', f107: 95.6, f107Average: 105.5, ap: 13, apAverage: 10, source: 'CelesTrak', stale: false };
 const open = async (page: Page, name: string) => { await page.goto('/'); await page.getByRole('button', { name, exact: true }).click(); };
 
-test('the propellant budget follows live space weather, and can be set to medium activity', async ({ page }) => {
+test('the propellant budget stays cautious under a quiet Sun, and can follow live space weather', async ({ page }) => {
   await answer(page, 200, reading);
   await open(page, 'Operations & Resources');
   const card = page.getByRole('region', { name: 'Propellant for the whole mission' });
   const drag = async () => Number.parseFloat(await card.locator('.stat-row').filter({ hasText: 'against drag' }).locator('b').innerText());
-  await expect(card.getByRole('status')).toContainText('81-day averages to 25 December 2026');
-  const live = await drag();
-  await card.getByLabel('AIR DENSITY').selectOption('medium');
-  await expect(card.getByRole('status')).toContainText('not today’s conditions');
-  expect(await drag()).toBeGreaterThan(live * 1.5);
+  await expect(card.getByRole('status')).toContainText(/^Using medium solar activity .*81-day averages to 25 December 2026/);
+  const cautious = await drag();
+  await card.getByLabel('AIR DENSITY').selectOption('live');
+  await expect(card.getByRole('status')).toContainText(/^Live space weather/);
+  expect(await drag()).toBeLessThan(cautious / 1.5);
 });
 
 test('the drag simulation says which conditions it used', async ({ page }) => {

@@ -55,6 +55,15 @@ describe('which conditions a page uses', () => {
     expect(chosenActivity(live, 'medium', 'day')).toBeUndefined();
   });
 
+  it('budgets for medium activity unless the Sun is more active than that', () => {
+    expect(chosenActivity(live, 'cautious', 'mission')).toBeUndefined();
+    expect(describeDensity(live, 'cautious', 'mission', 550)).toMatch(/^Using medium solar activity .*Air at 550 km is 0\.\d\d times/);
+    const active: SpaceWeatherState = { status: 'live', data: { ...reading, f107Average: 190 } };
+    expect(chosenActivity(active, 'cautious', 'mission')).toBeCloseTo(190, 9);
+    expect(describeDensity(active, 'cautious', 'mission', 550)).toMatch(/^Live space weather from CelesTrak, 81-day averages/);
+    expect(chosenActivity({ status: 'unavailable', data: null }, 'cautious', 'mission')).toBeUndefined();
+  });
+
   it('labels live, chosen, loading and missing conditions differently', () => {
     expect(describeDensity(live, 'live', 'day', 550)).toMatch(/^Live space weather from CelesTrak, .*F10\.7 96.*Ap 40, measured 25 December 2026\. Air at 550 km is 0\.\d\d times/);
     expect(describeDensity(live, 'live', 'mission', 550)).toContain('81-day averages to 25 December 2026: solar flux F10.7 106, magnetic index Ap 10');

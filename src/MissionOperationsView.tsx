@@ -127,7 +127,7 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
     days: 3, captureMode: 'target', maxOffNadirDeg: 30, daylightOnly: mission.type === 'Earth Observation', priority: 'image', contactSetupS: 60, maxContactGapH: 12
   });
   const [lifetime, setLifetime] = useState<LifetimeSettings>({ avoidanceMsPerYear: 2, disposalPerigeeKm: 200, reservePct: 10 });
-  const [density, setDensity] = useState<DensityChoice>('live');
+  const [density, setDensity] = useState<DensityChoice>('cautious');
   const weather = useSpaceWeather();
   const activity = chosenActivity(weather, density, 'mission');
   const perigeeKm = orbit.a * (1 - orbit.e) - EARTH_RADIUS;
@@ -247,7 +247,7 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
           <NumberField label="AVOIDANCE ALLOWANCE" unit="m/s per year" value={lifetime.avoidanceMsPerYear} onChange={avoidanceMsPerYear => setLifetime(l => ({ ...l, avoidanceMsPerYear }))} />
           {(!budget || budget.disposalKind === 'lower') && <NumberField label="DISPOSAL PERIGEE" unit="km" value={lifetime.disposalPerigeeKm} onChange={disposalPerigeeKm => setLifetime(l => ({ ...l, disposalPerigeeKm }))} />}
           <NumberField label="RESERVE" unit="%" value={lifetime.reservePct} onChange={reservePct => setLifetime(l => ({ ...l, reservePct }))} />
-          <Choice label="AIR DENSITY" value={density} options={[['live', 'Live space weather'], ['medium', 'Medium solar activity']]} onChange={setDensity} />
+          <Choice label="AIR DENSITY" value={density} options={[['cautious', 'Medium, or live if higher'], ['live', 'Live space weather'], ['medium', 'Medium solar activity']]} onChange={setDensity} />
         </div>
         {budget ? <div>
           {[
