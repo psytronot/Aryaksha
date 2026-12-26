@@ -1,7 +1,7 @@
 import express from 'express';
 import path from 'node:path';
 import * as satellite from 'satellite.js';
-import { createRateLimiter, securityHeaders } from './security.mjs';
+import { createCors, createRateLimiter, securityHeaders } from './security.mjs';
 import { createIssFeedHandler } from './issFeed.mjs';
 import { OrekitUnavailableError, orekitHealthUrl, requestOrbitAnalysis } from './orekitClient.mjs';
 import { createPlanetaryImageryHandler } from './planetaryImagery.mjs';
@@ -16,6 +16,8 @@ app.disable('x-powered-by');
 // Render terminates TLS and forwards requests through one trusted proxy hop.
 app.set('trust proxy', 1);
 app.use(securityHeaders);
+// Before the body parser, so that its errors are readable from the static site too.
+app.use('/api', createCors(process.env.WEB_ORIGINS));
 app.use(express.json({ limit: '64kb', strict: false }));
 const apiRateLimit = createRateLimiter({ windowMs: 60_000, maxRequests: 60 });
 const planetaryImageryHandler = createPlanetaryImageryHandler();
