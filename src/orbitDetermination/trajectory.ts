@@ -15,9 +15,9 @@ export const shifted = (s: OrbitState, index: number, amount: number) => toState
 
 export function propagate(state: OrbitState, seconds: number, forces: DynamicsConfig, tolerance = TOLERANCE): OrbitState {
   if (seconds >= 0) return seconds === 0 ? state : propagatePerturbed(state, seconds, forces, tolerance).finalState;
-  // Backwards by reversing the velocity. Exact for gravity; drag is left out, so use this for first guesses only.
+  // Backwards by reversing the velocity. Exact for gravity and a steady push; drag is left out, so use this for first guesses only.
   const reversed = (s: OrbitState): OrbitState => ({ positionKm: s.positionKm, velocityKmS: s.velocityKmS.map(v => -v) as Vec3 });
-  return reversed(propagatePerturbed(reversed(state), -seconds, { j2: forces.j2 }, tolerance).finalState);
+  return reversed(propagatePerturbed(reversed(state), -seconds, { j2: forces.j2, constantAccelerationMS2: forces.constantAccelerationMS2 }, tolerance).finalState);
 }
 
 /** States at each of the given times, which must not decrease. */
@@ -30,12 +30,23 @@ export function trajectory(start: OrbitState, times: number[], forces: DynamicsC
   });
 }
 
-/** Moves the state forward and returns the matrix that maps small changes at the start to the end. */
-export function propagateWithTransition(state: OrbitState, seconds: number, forces: DynamicsConfig): { state: OrbitState; transition: Matrix } {
+/** A force value that can be estimated with the orbit. `apply` changes the forces by an amount in the parameter's own unit. */
+export type ForceParameter = { offset: number; apply: (forces: DynamicsConfig, amount: number) => DynamicsConfig };
+
+/**
+ * Moves the state forward and returns the matrix that maps small changes at the start to the end.
+ * Force parameters add rows and columns after the six state values; they do not change with time.
+ */
+export function propagateWithTransition(state: OrbitState, seconds: number, forces: DynamicsConfig, parameters: ForceParameter[] = []): { state: OrbitState; transition: Matrix } {
   const columns = OFFSETS.map((offset, i) => {
     const plus = toVector(propagate(shifted(state, i, offset), seconds, forces, DERIVATIVE_TOLERANCE));
     const minus = toVector(propagate(shifted(state, i, -offset), seconds, forces, DERIVATIVE_TOLERANCE));
     return plus.map((value, k) => (value - minus[k]) / (2 * offset));
+  });
+  parameters.forEach(({ offset, apply }, i) => {
+    const plus = toVector(propagate(state, seconds, apply(forces, offset), DERIVATIVE_TOLERANCE)), minus = toVector(propagate(state, seconds, apply(forces, -offset), DERIVATIVE_TOLERANCE));
+    columns.push(plus.map((value, k) => (value - minus[k]) / (2 * offset)));
+    columns.forEach((column, j) => column.push(j === 6 + i ? 1 : 0));
   });
   return { state: propagate(state, seconds, forces), transition: columns[0].map((_, row) => columns.map(column => column[row])) };
 }

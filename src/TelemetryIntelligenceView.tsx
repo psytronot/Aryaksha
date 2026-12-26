@@ -2,6 +2,10 @@ import { readTextFile } from './files';
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from "lucide-react";
 import { analyzeTelemetryCsv, type TelemetryAnalysis } from "./orbitalLabTelemetry";
+import type { AnomalyKind } from "./telemetryDetector";
+
+const KINDS:Record<AnomalyKind,string>={OUTLIER:"Unusual readings",SHIFT:"Lasting shift or drift",FROZEN:"Frozen value"};
+const SHOWN_EVENTS=20;
 
 const panel:React.CSSProperties={background:"rgba(25,31,68,.8)",border:"1px solid rgba(196,190,214,.18)",borderRadius:14,padding:20};
 const label:React.CSSProperties={display:"block",color:"#b5b1c6",fontSize:12,letterSpacing:".08em",marginBottom:7};
@@ -54,15 +58,16 @@ export default function TelemetryIntelligenceView(){
           ["Median jitter",result.jitterSeconds===null?"N/A":result.jitterSeconds+" s"],
           ["Duplicate epochs",String(result.duplicateTimestamps)],
           ["Out-of-order rows",String(result.outOfOrderTimestamps)],
-          ["Anomaly events",String(result.anomalies.length)]
+          ["Anomaly events",String(result.events.length)]
         ].map(([name,value])=><div key={name} style={{...panel,padding:15}}><span style={label}>{name.toUpperCase()}</span><strong style={{fontSize:20}}>{value}</strong></div>)}
       </div>
       <section style={panel}><h3 style={{marginTop:0}}>Channel quality</h3><div style={{display:"grid",gap:8}}>{result.channelReports.map(channel=><div key={channel.channel} style={{display:"grid",gridTemplateColumns:"minmax(120px,1fr) 2fr auto",gap:12,alignItems:"center",borderBottom:"1px solid rgba(100,180,220,.12)",padding:"8px 0"}}><b>{channel.channel}</b><span style={{color:"#b5b1c6"}}>{channel.validCount} valid · {channel.missingCount} missing</span><strong>{(channel.missingFraction*100).toFixed(1)}%</strong></div>)}</div></section>
-      <section style={panel}><h3 style={{marginTop:0}}>Subsystem anomaly ranking</h3>{result.subsystemRanking.length?result.subsystemRanking.map(item=><div key={item.subsystem} style={{display:"flex",justifyContent:"space-between",gap:12,padding:"8px 0",borderBottom:"1px solid rgba(100,180,220,.12)"}}><b>{item.subsystem}</b><span>{item.severity} · score {item.score.toFixed(2)} · {item.eventCount} event(s)</span></div>):<p style={{color:"#b5b1c6"}}>No channel crossed the configured anomaly threshold.</p>}</section>
+      <section style={panel}><h3 style={{marginTop:0}}>Subsystem anomaly ranking</h3>{result.subsystemRanking.length?result.subsystemRanking.map(item=><div key={item.subsystem} style={{display:"flex",justifyContent:"space-between",gap:12,padding:"8px 0",borderBottom:"1px solid rgba(100,180,220,.12)"}}><b>{item.subsystem}</b><span>{item.severity} · score {item.score.toFixed(2)} · {item.eventCount} {item.eventCount===1?"reading":"readings"}</span></div>):<p style={{color:"#b5b1c6"}}>No channel crossed the configured anomaly threshold.</p>}</section>
+      <section style={panel}><h3 style={{marginTop:0}}>What was unusual</h3>{result.events.length?<>{[...result.events].sort((a,b)=>b.peakScore-a.peakScore).slice(0,SHOWN_EVENTS).map(event=><div key={event.channel+event.start} style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:12,padding:"8px 0",borderBottom:"1px solid rgba(100,180,220,.12)"}}><span><b>{event.channel}</b> · {KINDS[event.kind]}</span><span style={{color:"#b5b1c6"}}>{event.start}{event.end!==event.start&&" to "+event.end} · {event.readings} {event.readings===1?"reading":"readings"} · {event.severity}</span></div>)}{result.events.length>SHOWN_EVENTS&&<p style={{color:"#b5b1c6"}}>Showing the {SHOWN_EVENTS} strongest of {result.events.length}. The JSON export has all of them.</p>}</>:<p style={{color:"#b5b1c6"}}>No channel crossed the configured anomaly threshold.</p>}</section>
       <section style={panel}><h3 style={{marginTop:0}}>Operating-mode segments</h3>{result.operatingSegments.length?result.operatingSegments.map((segment,index)=><p key={index} style={{color:"#c8c4d2"}}>{segment.mode} · {segment.rowCount} rows · {segment.start} to {segment.end}</p>):<p style={{color:"#b5b1c6"}}>No operating-mode column was detected.</p>}</section>
       {result.warnings.length>0&&<section role="status" style={{...panel,borderColor:"#946c2d"}}><h3 style={{marginTop:0,color:"#fbbf24"}}>Data-quality warnings</h3>{result.warnings.map((warning,index)=><p key={index} style={{margin:"6px 0"}}>{warning}</p>)}</section>}
       <section style={panel}><h3 style={{marginTop:0}}>Evidence provenance</h3><code style={{overflowWrap:"anywhere",color:"#b5b1c6"}}>{result.provenance.sha256}</code></section>
     </>}
-    <div style={{...panel,display:"flex",gap:10}}><AlertTriangle size={17} color="#fbbf24"/><p style={{margin:0,color:"#c8c4d2"}}>This first integrated telemetry slice performs local CSV quality checks and robust per-channel anomaly screening. It does not yet provide calibrated spacecraft fault diagnosis, validated sensor-unit conversion, or flight operations decisions.</p></div>
+    <div style={{...panel,display:"flex",gap:10}}><AlertTriangle size={17} color="#fbbf24"/><p style={{margin:0,color:"#c8c4d2"}}>This first integrated telemetry slice performs local CSV quality checks and robust per-channel anomaly screening for unusual readings, lasting shifts, slow drift and frozen values. A planned change, such as a thruster burn lowering tank pressure, is flagged too. It has been tested on made-up data, not on real flight telemetry. It does not yet provide calibrated spacecraft fault diagnosis, validated sensor-unit conversion, or flight operations decisions.</p></div>
   </div>;
 }

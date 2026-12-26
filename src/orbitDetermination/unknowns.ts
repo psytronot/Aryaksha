@@ -1,0 +1,66 @@
+import type { DynamicsConfig, OrbitState, Vec3 } from '../orbitalLabDynamics';
+import { MEASUREMENT_KINDS, type MeasurementKind, type Observation } from './observations';
+import { toState, type ForceParameter } from './trajectory';
+
+/** What to estimate besides the six orbit values. */
+export type SolveFor = { stationBias?: boolean; drag?: boolean; push?: boolean };
+/** A constant error in what one station reports: km, degrees or km/s, measured minus true. */
+export type StationBias = Partial<Record<MeasurementKind, number>>;
+export type Biases = Record<string, StationBias>;
+
+/**
+ * One value estimated with the orbit. All start at zero with a wide starting uncertainty, so a value the
+ * data say nothing about stays near zero with a large uncertainty instead of breaking the fit.
+ */
+export type Unknown = { startSigma: number } & (
+  | { type: 'bias'; station: string; kind: MeasurementKind }
+  | { type: 'drag' | 'push'; axis: number; force: ForceParameter }
+);
+export type ForceUnknown = Extract<Unknown, { force: ForceParameter }>;
+
+/** Drag is estimated as the logarithm of its strength, which keeps it positive. This allows about 10 times either way at 2 sigma. */
+const DRAG_START_SIGMA = Math.log(10) / 2;
+/** m/s². Far above any leak or steady thrust that would still leave a recognisable orbit. */
+const PUSH_START_SIGMA = 1e-4;
+const BIAS_START_SIGMA: Record<MeasurementKind, number> = { range: 100, azimuth: 5, elevation: 5, rangeRate: 1 };
+
+const scaleDrag = (forces: DynamicsConfig, amount: number): DynamicsConfig => ({ ...forces, drag: forces.drag && { ...forces.drag, cd: forces.drag.cd * Math.exp(amount) } });
+const addPush = (axis: number) => (forces: DynamicsConfig, amount: number): DynamicsConfig => ({
+  ...forces, constantAccelerationMS2: (forces.constantAccelerationMS2 ?? [0, 0, 0]).map((v, i) => (i === axis ? v + amount : v)) as Vec3
+});
+
+export function listUnknowns(solveFor: SolveFor, forces: DynamicsConfig, observations: Observation[]): Unknown[] {
+  const list: Unknown[] = [];
+  if (solveFor.drag) {
+    if (!forces.drag || !(forces.drag.cd > 0)) throw new Error('To estimate drag, turn on air drag in the estimator and enter a drag coefficient above zero.');
+    list.push({ type: 'drag', axis: 0, startSigma: DRAG_START_SIGMA, force: { offset: 0.1, apply: scaleDrag } });
+  }
+  if (solveFor.push) for (const axis of [0, 1, 2]) list.push({ type: 'push', axis, startSigma: PUSH_START_SIGMA, force: { offset: 1e-7, apply: addPush(axis) } });
+  if (solveFor.stationBias) {
+    for (const station of [...new Set(observations.map(o => o.station))].sort()) for (const kind of MEASUREMENT_KINDS) {
+      if (observations.some(o => o.station === station && o[kind] !== undefined)) list.push({ type: 'bias', station, kind, startSigma: BIAS_START_SIGMA[kind] });
+    }
+  }
+  return list;
+}
+
+/** Splits a solution vector into the orbit, the forces it moves under and the station biases. */
+export function unpack(vector: number[], unknowns: Unknown[], forces: DynamicsConfig) {
+  const biases: Biases = {};
+  let applied = forces;
+  unknowns.forEach((unknown, i) => {
+    const value = vector[6 + i];
+    if (unknown.type === 'bias') (biases[unknown.station] ??= {})[unknown.kind] = value;
+    else applied = unknown.force.apply(applied, value);
+  });
+  return { state: toState(vector) as OrbitState, forces: applied, biases };
+}
+
+/** The observations as the stations would have reported them without their biases. */
+export const removeBiases = (observations: Observation[], biases: Biases): Observation[] => observations.map(o => {
+  const bias = biases[o.station];
+  if (!bias) return o;
+  const out = { ...o };
+  for (const kind of MEASUREMENT_KINDS) if (o[kind] !== undefined && bias[kind] !== undefined) out[kind] = kind === 'azimuth' ? ((o[kind]! - bias[kind]!) % 360 + 360) % 360 : o[kind]! - bias[kind]!;
+  return out;
+});

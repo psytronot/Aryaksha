@@ -36,13 +36,11 @@ describe('benchmark runner', () => {
 });
 
 describe('Aryaksha models', () => {
-  // These are known limits, shown to the user on the page. If you improve one of these models, remove it
-  // from this list and update its card in src/knowledge/modelCards.ts.
-  it('agree with every reference except the known limits', async () => {
+  // If a model gains a known limit that the page should show, list its id here and explain it in src/knowledge/modelCards.ts.
+  it('agree with every reference', async () => {
     const results = await runBenchmarks();
     expect(results.filter(item => item.verdict === 'ERROR')).toEqual([]);
-    expect(results.filter(item => item.verdict === 'OUTSIDE').map(item => item.id).sort())
-      .toEqual(['ATM-200', 'ATM-800']);
+    expect(results.filter(item => item.verdict === 'OUTSIDE').map(item => item.id).sort()).toEqual([]);
     // The pass count means nothing unless the detailed search finds passes to compare with.
     const passes = results.find(item => item.id === 'ACC-PASSES')!;
     expect(passes.reference[0]).toBeGreaterThanOrEqual(10);

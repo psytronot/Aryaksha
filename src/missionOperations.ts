@@ -2,7 +2,7 @@ import { csvCell } from './files';
 import { EARTH_RADIUS, MU } from './orbit';
 import { elevationDeg, findWindows, opsDate, orbitTrack, REFERENCE_STATIONS, siteOnEllipsoid, stationMaskDeg, type Site, type Station, type TimeWindow } from './access';
 import { solarEciDirection, solarSubpoint } from './daynight';
-import { atmosphericDensityExponential } from './orbitalLabDynamics';
+import { atmosphericDensity } from './orbitalLabDynamics';
 import { orbitInputError, powerAnalysis, propulsionAnalysis, targetCoordinates, type Mission, type OrbitDesign, type Payload, type Spacecraft } from './engineering';
 
 /**
@@ -39,7 +39,7 @@ export const STATION_PRESETS: Station[] = [
 export const MIN_SUN_ELEVATION_DEG = 10;
 export const MIN_ACTIVITY_S = 5;
 export const DRAG_COEFFICIENT = 2.2;
-/** The exponential atmosphere is anchored at 400 km; drag above this altitude is negligible for a budget. */
+/** Drag above this altitude is negligible for a budget. */
 export const DRAG_CEILING_KM = 1000;
 const STORAGE_RAISE_KM = 300;
 const LOW_ORBIT_CEILING_KM = 2000;
@@ -363,7 +363,7 @@ export function lifetimeBudget(mission: Mission, payload: Payload, spacecraft: S
   const speedMs = Math.sqrt(MU / (perigeeKm + EARTH_RADIUS)) * 1000;
   // Perigee density for the whole orbit and the lighter end-of-life mass both overestimate drag.
   const dragMsPerYear = perigeeKm > DRAG_CEILING_KM || propulsion.dryPlusPayloadKg <= 0 ? 0
-    : 0.5 * atmosphericDensityExponential(perigeeKm) * speedMs ** 2 * DRAG_COEFFICIENT * dragAreaM2 / propulsion.dryPlusPayloadKg * YEAR_S;
+    : 0.5 * atmosphericDensity(perigeeKm) * speedMs ** 2 * DRAG_COEFFICIENT * dragAreaM2 / propulsion.dryPlusPayloadKg * YEAR_S;
   const speed = (radius: number, a: number) => Math.sqrt(MU * (2 / radius - 1 / a)) * 1000;
   const disposalKind = perigeeKm <= LOW_ORBIT_CEILING_KM ? 'lower' : 'raise';
   let disposalMs: number;

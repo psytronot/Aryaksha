@@ -120,7 +120,7 @@ export default function ModelEvaluationView({ mission, payload, spacecraft, orbi
             <td>{score.precision === null ? 'No alerts' : formatPercent(score.precision)}</td><td>{score.falseAlarmsPer1000.toFixed(1)}</td>
           </tr>)}</tbody>
         </table></div>
-        <p className="eval-text">A lower threshold finds more shifts and drift but raises more false alarms. No threshold finds a frozen sensor, because a frozen reading looks normal. Real telemetry will give different figures.</p>
+        <p className="eval-text">A lower threshold finds drift sooner but raises more false alarms. The drift that is missed is its first few minutes, while it is still smaller than the noise. Real telemetry will give different figures.</p>
       </>}
     </Card>
   </div>;

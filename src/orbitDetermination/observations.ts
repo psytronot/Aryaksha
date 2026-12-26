@@ -12,6 +12,7 @@ export const MAX_OBSERVATIONS = 2000;
 export const MAX_ARC_HOURS = 72;
 
 const EARTH_ROTATION_RAD_S = 7.2921150e-5;
+const LIGHT_KM_S = 299792.458, MU_KM3_S2 = 398600.4418;
 const WGS84_A_KM = 6378.137, WGS84_E2 = 0.00669437999014;
 const RAD = Math.PI / 180;
 
@@ -21,6 +22,17 @@ export const norm = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
 export const subtract = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const combine = (a: Vec3, ka: number, b: Vec3, kb: number): Vec3 => [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb];
 
+/** How much the air bends a signal upwards, in degrees, for a true elevation (Sæmundsson, standard sea-level air). */
+export const refractionDeg = (elevationDeg: number) => {
+  const el = Math.max(0, elevationDeg);
+  return 1.02 / 60 / Math.tan((el + 10.3 / (el + 5.11)) * RAD);
+};
+/** Extra path through the lower air: 2.4 m overhead, more near the horizon (Chao). The ionosphere is left out. */
+export const airDelayKm = (elevationDeg: number) => {
+  const el = Math.max(0, elevationDeg) * RAD;
+  return 0.0024 / (Math.sin(el) + 0.00143 / (Math.tan(el) + 0.0445));
+};
+
 /**
  * Turns station-relative measurements into inertial geometry. The inertial frame is the true equator
  * and mean equinox of date (TEME), reached by Earth rotation alone: no polar motion or UT1 correction.
@@ -29,7 +41,8 @@ export class Tracker {
   private readonly startAngle: number;
   private readonly stations = new Map<string, { ecef: Vec3; lat: number; lon: number }>();
 
-  constructor(readonly epochMs: number, private readonly list: Station[]) {
+  /** With signal effects on, measurements include travel time and the bending and delay in the air. */
+  constructor(readonly epochMs: number, private readonly list: Station[], readonly signalEffects = false) {
     this.startAngle = gstime(new Date(epochMs));
     for (const s of list) {
       const lat = s.latDeg * RAD, lon = s.lonDeg * RAD, alt = s.altM / 1000;
@@ -41,7 +54,7 @@ export class Tracker {
     }
   }
 
-  startingAt(epochMs: number) { return new Tracker(epochMs, this.list); }
+  startingAt(epochMs: number) { return new Tracker(epochMs, this.list, this.signalEffects); }
 
   /** Station position and its local east, north and up directions in the inertial frame. */
   private site(name: string, t: number) {
@@ -59,8 +72,29 @@ export class Tracker {
     };
   }
 
-  /** Geometric measurement at t seconds after the epoch. No light-time or refraction correction. */
+  /** Measurement received at t seconds after the epoch, for the state at that moment. */
   measure(state: OrbitState, station: string, t: number): Record<MeasurementKind, number> {
+    return this.signalEffects ? this.measureSignal(state, station, t) : this.measureGeometry(state, station, t);
+  }
+
+  /** Two-way tracking: the signal goes up from the station, turns round at the satellite and is timed on return. */
+  private measureSignal(state: OrbitState, station: string, t: number): Record<MeasurementKind, number> {
+    const { positionKm: r, velocityKmS: v } = state, pull = -MU_KM3_S2 / norm(r) ** 3;
+    const at = (dt: number) => {
+      const position = combine(r, 1 + pull * dt * dt / 2, v, dt), velocity = combine(v, 1, r, pull * dt);
+      const down = this.site(station, t + dt).position;
+      let delay = norm(subtract(position, down)) / LIGHT_KM_S, there = position;
+      for (let i = 0; i < 2; i++) { there = combine(position, 1, velocity, -delay); delay = norm(subtract(there, down)) / LIGHT_KM_S; }
+      const up = norm(subtract(there, this.site(station, t + dt - 2 * delay).position));
+      const seen = this.measureGeometry({ positionKm: there, velocityKmS: velocity }, station, t + dt);
+      return { ...seen, range: (seen.range + up) / 2 + airDelayKm(seen.elevation) };
+    };
+    const now = at(0), step = 0.01;
+    return { ...now, elevation: Math.min(90, now.elevation + refractionDeg(now.elevation)), rangeRate: (at(step).range - at(-step).range) / (2 * step) };
+  }
+
+  /** Straight-line geometry, as if the signal arrived at once and there were no air. */
+  private measureGeometry(state: OrbitState, station: string, t: number): Record<MeasurementKind, number> {
     const site = this.site(station, t);
     const line = subtract(state.positionKm, site.position), range = norm(line);
     const e = dot(line, site.east), n = dot(line, site.north), u = dot(line, site.up);

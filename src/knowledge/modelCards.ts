@@ -5,7 +5,7 @@ import {
 } from '../engineering';
 import { solarSubpoint } from '../daynight';
 import { MU, orbitalSummary, propagateState, SIMULATION_EPOCH, stateToLla } from '../orbit';
-import { atmosphericDensityExponential, EARTH_J2, EARTH_RADIUS_KM, j2Acceleration } from '../orbitalLabDynamics';
+import { atmosphericDensity, EARTH_J2, EARTH_RADIUS_KM, j2Acceleration } from '../orbitalLabDynamics';
 import type { ModelId } from '../evaluation/types';
 
 export type Design = { mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign };
@@ -90,19 +90,19 @@ export const modelCards: ModelCard[] = [
   },
   {
     id: 'atmosphere', name: 'Upper-air density and drag', question: 'How much does thin air slow the satellite?',
-    equation: 'ρ = ρ₀·exp(−(h − 400)/58.5)     a = ½·ρ·v²·Cd·A/m',
-    symbols: 'ρ density, h altitude in km, v speed through the air, Cd drag coefficient, A area, m mass',
-    assumptions: ['One curve fits every altitude, anchored at 400 km', 'Density does not change with the Sun, season or time of day', 'The air turns with Earth'],
-    useFor: 'Comparing designs between about 300 and 600 km.',
-    doNotUseFor: 'Lifetime prediction, or altitudes outside that band. At 800 km this curve gives about a third of the tabulated density.',
+    equation: 'ρ = ρ₀·exp(−(h − h₀)/H)     a = ½·ρ·v²·Cd·A/m',
+    symbols: 'ρ density, h altitude, h₀ and ρ₀ the nearest table altitude below and its density, H scale height for that layer, v speed through the air, Cd drag coefficient, A area, m mass',
+    assumptions: ['Average density for moderate solar activity, from a table of 28 altitudes', 'Density does not change with the Sun, season or time of day', 'The air turns with Earth'],
+    useFor: 'Comparing designs at any altitude, and first drag estimates.',
+    doNotUseFor: 'Lifetime prediction. At 500 km the real density is about 8 times lower when the Sun is quiet and 4 times higher when it is very active.',
     usedIn: [{ view: 'orbitalDynamics', label: 'Advanced Orbital Dynamics' }],
-    sources: [`${VALLADO}, section 8.6 and Table 8-4`],
+    sources: [`${VALLADO}, section 8.6 and Table 8-4`, 'NRLMSISE-00, for the comparison'],
     worked: ({ orbit, spacecraft, payload }) => {
-      const rho = atmosphericDensityExponential(orbit.altitudeKm), v = speed(orbit.a) * 1000;
+      const rho = atmosphericDensity(orbit.altitudeKm), v = speed(orbit.a) * 1000;
       const area = spacecraft.busWidthM * spacecraft.busHeightM + spacecraft.panelAreaM2;
       const mass = propulsionAnalysis(spacecraft, payload.massKg).wetMassKg;
       return [
-        { label: 'Density', working: `ρ₀·exp(−(${orbit.altitudeKm} − 400) ÷ 58.5)`, result: `${rho.toExponential(2)} kg/m³` },
+        { label: 'Density', working: `Standard table at ${orbit.altitudeKm} km`, result: `${rho.toExponential(2)} kg/m³` },
         { label: 'Drag', working: `½ · ρ · ${f(v, 0)}² · 2.2 · ${f(area)} ÷ ${f(mass, 1)}`, result: `${(0.5 * rho * v * v * 2.2 * area / mass).toExponential(2)} m/s²` },
         { label: 'What was assumed', working: 'Panels and one bus face flat to the airflow, Cd 2.2, still air', result: 'Upper estimate of area' }
       ];
@@ -270,9 +270,9 @@ export const modelCards: ModelCard[] = [
     id: 'telemetry', name: 'Telemetry anomaly screening', question: 'Which readings are unusual for this channel?',
     equation: 'score = |x − median| ÷ (1.4826 × median |x − median|)',
     symbols: 'x one reading. A score of 4.5 or more is flagged',
-    assumptions: ['Each channel is judged on its own', 'Most readings in the file are healthy', 'The order of the readings does not matter'],
-    useFor: 'Finding spikes and bad samples.',
-    doNotUseFor: 'Slow drifts, frozen sensors or finding the cause of a fault. This is a fixed statistical rule, not a trained machine-learning model.',
+    assumptions: ['Each channel is judged on its own', 'Most readings in the file are healthy', 'A repeating cycle, such as an orbit, is found and removed first', 'A level the channel returns to at least three times is normal', 'Lasting shifts are looked for in a running median, and frozen values by how long one exact value repeats'],
+    useFor: 'Finding spikes, sudden shifts, slow drift and frozen sensors.',
+    doNotUseFor: 'A drift that runs through the whole file, telling a planned change from a fault, or finding the cause of a fault. This is a fixed statistical rule, not a trained machine-learning model.',
     usedIn: [{ view: 'telemetry', label: 'Telemetry Intelligence' }],
     sources: ['Iglewicz and Hoaglin, How to Detect and Handle Outliers'],
     worked: () => [

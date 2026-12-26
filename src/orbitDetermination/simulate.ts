@@ -2,13 +2,18 @@ import { EARTH_RADIUS_KM, type DynamicsConfig, type OrbitState, type Vec3 } from
 import { elementsToState } from '../orbit';
 import { MAX_OBSERVATIONS, Tracker, type Noise, type Observation, type Station } from './observations';
 import { propagate } from './trajectory';
+import type { Biases } from './unknowns';
 
 export type Scenario = {
   altitudeKm: number; inclinationDeg: number; eccentricity: number; raanDeg: number;
   epochMs: number; arcHours: number; intervalS: number; minElevationDeg: number;
   badMeasurements: number; seed: number;
+  /** Largest constant error given to each station. Zero or absent means none. */
+  biasRangeM?: number; biasAngleDeg?: number;
+  /** Include signal travel time and the effect of the air. */
+  signalEffects?: boolean;
 };
-export type SimulatedTracking = { observations: Observation[]; truthAtEpoch: OrbitState };
+export type SimulatedTracking = { observations: Observation[]; truthAtEpoch: OrbitState; biases: Biases };
 
 /** Repeatable random numbers with a normal distribution (mulberry32 and Box-Muller). */
 export function normalRandom(seed: number) {
@@ -30,8 +35,12 @@ export function truthState(s: Scenario): OrbitState {
 /** Tracks a known orbit from the ground and adds noise, so the estimate can be compared with the truth. */
 export function simulateTracking(scenario: Scenario, stations: Station[], forces: DynamicsConfig, noise: Noise): SimulatedTracking {
   const { uniform, normal } = normalRandom(scenario.seed);
-  const tracker = new Tracker(scenario.epochMs, stations), observations: Observation[] = [];
+  const tracker = new Tracker(scenario.epochMs, stations, scenario.signalEffects), observations: Observation[] = [];
   const truthAtEpoch = truthState(scenario);
+  // Drawn separately, so adding biases leaves the noise of a given sample unchanged.
+  const draw = normalRandom(scenario.seed + 7919).uniform, between = (limit = 0) => (2 * draw() - 1) * limit;
+  const biases: Biases = scenario.biasRangeM || scenario.biasAngleDeg
+    ? Object.fromEntries(stations.map(s => [s.name, { range: between(scenario.biasRangeM) / 1000, azimuth: between(scenario.biasAngleDeg), elevation: between(scenario.biasAngleDeg) }])) : {};
   let state = truthAtEpoch, last = 0;
   for (let t = 0; t <= scenario.arcHours * 3600 + 1e-9; t += scenario.intervalS) {
     state = propagate(state, t - last, forces);
@@ -40,11 +49,12 @@ export function simulateTracking(scenario: Scenario, stations: Station[], forces
       const truth = tracker.measure(state, station.name, t);
       if (truth.elevation < scenario.minElevationDeg) continue;
       if (observations.length >= MAX_OBSERVATIONS) throw new Error(`This setup produces more than ${MAX_OBSERVATIONS} observations. Use a longer interval or a shorter arc.`);
+      const bias = biases[station.name] ?? {};
       observations.push({
         timeMs: scenario.epochMs + t * 1000, station: station.name,
-        range: truth.range + normal() * noise.rangeM / 1000,
-        azimuth: ((truth.azimuth + normal() * noise.angleDeg / Math.max(0.02, Math.cos(truth.elevation * Math.PI / 180))) % 360 + 360) % 360,
-        elevation: Math.min(90, truth.elevation + normal() * noise.angleDeg),
+        range: truth.range + (bias.range ?? 0) + normal() * noise.rangeM / 1000,
+        azimuth: ((truth.azimuth + (bias.azimuth ?? 0) + normal() * noise.angleDeg / Math.max(0.02, Math.cos(truth.elevation * Math.PI / 180))) % 360 + 360) % 360,
+        elevation: Math.min(90, truth.elevation + (bias.elevation ?? 0) + normal() * noise.angleDeg),
         rangeRate: truth.rangeRate + normal() * noise.rangeRateMS / 1000
       });
     }
@@ -53,5 +63,5 @@ export function simulateTracking(scenario: Scenario, stations: Station[], forces
   const spoiled = new Set<number>();
   while (spoiled.size < Math.min(scenario.badMeasurements, Math.floor(observations.length / 4))) spoiled.add(Math.floor(uniform() * observations.length));
   for (const index of spoiled) observations[index].range! += (uniform() < 0.5 ? -1 : 1) * noise.rangeM / 1000 * (50 + 150 * uniform());
-  return { observations: observations.filter(o => o.range! > 0), truthAtEpoch };
+  return { observations: observations.filter(o => o.range! > 0), truthAtEpoch, biases };
 }
