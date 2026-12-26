@@ -5,7 +5,6 @@ import { createCors, createRateLimiter, securityHeaders } from './security.mjs';
 import { createIssFeedHandler } from './issFeed.mjs';
 import { OrekitUnavailableError, orekitHealthUrl, requestOrbitAnalysis } from './orekitClient.mjs';
 import { createPlanetaryImageryHandler } from './planetaryImagery.mjs';
-import { createSpaceWeatherHandler } from './spaceWeatherFeed.mjs';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -72,7 +71,6 @@ app.post('/api/mission-analysis/orbit', apiRateLimit, async (req, res) => {
 });
 
 app.get('/api/live/iss', apiRateLimit, createIssFeedHandler());
-app.get('/api/live/space-weather', apiRateLimit, createSpaceWeatherHandler());
 
 app.post('/api/simulation/propagate', apiRateLimit, (req, res) => {
   const seconds = Number(req.body?.seconds ?? 0);
