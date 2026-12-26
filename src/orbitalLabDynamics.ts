@@ -3,7 +3,8 @@ export type OrbitState = { positionKm: Vec3; velocityKmS: Vec3 };
 export type ThirdBody = { positionKm: Vec3; muKm3S2: number };
 export type DynamicsConfig = {
   j2?: boolean;
-  drag?: { cd: number; areaM2: number; massKg: number };
+  /** `activity` is an activity index from activityIndex(). Left out, density is for medium solar activity. */
+  drag?: { cd: number; areaM2: number; massKg: number; activity?: number };
   /** A steady push in one inertial direction, such as a leak. */
   constantAccelerationMS2?: Vec3;
   thirdBodySun?: ThirdBody;
@@ -54,12 +55,64 @@ const DENSITY_TABLE: [number, number][] = [
 ];
 const TOP_SCALE_HEIGHT_KM = 268;
 
+/** Solar flux F10.7 (daily and 81-day average, in solar flux units) and the daily magnetic index Ap. */
+export type SolarActivity = { f107: number; f107Average: number; ap: number };
+/** Medium solar activity, which DENSITY_TABLE describes. */
+export const MEDIUM_ACTIVITY = 140;
+
 /**
- * Average air density in kg/m³. Between table altitudes the logarithm is interpolated, so there are no jumps
- * for the integrator to trip on. Real density moves several-fold around this with solar activity.
+ * How strongly the Sun is heating the upper air, as one number: the steady F10.7 at Ap 10 that gives the same
+ * density. Fitted to NRLMSISE-00 by tools/atmosphere/activity.py.
  */
-export function atmosphericDensity(altitudeKm: number): number {
+export function activityIndex({ f107, f107Average, ap }: SolarActivity): number {
+  if (![f107,f107Average,ap].every(Number.isFinite) || f107 <= 0 || f107Average <= 0 || ap < 0) throw new Error("Solar activity needs a positive F10.7 and an Ap of zero or more.");
+  const magnetic = (value: number) => 14.214*(1-Math.exp(-value/6.858))+0.281*value;
+  return f107Average+0.385*(f107-f107Average)+magnetic(ap)-magnetic(10);
+}
+
+const ACTIVITY_ALTITUDES_KM = [120, 150, 200, 300, 400, 500, 600, 700, 800, 900, 1000];
+/** Activity index, then ln(density / density at medium activity) at each altitude above. Same source as activityIndex. */
+const ACTIVITY_TABLE: [number, number[]][] = [
+  [60, [-0.035, -0.11, -0.46, -1.173, -1.761, -2.243, -2.418, -2.147, -1.7, -1.361, -1.186]],
+  [80, [-0.026, -0.083, -0.317, -0.785, -1.172, -1.506, -1.701, -1.62, -1.319, -1.035, -0.877]],
+  [100, [-0.017, -0.055, -0.198, -0.476, -0.704, -0.906, -1.049, -1.055, -0.901, -0.706, -0.579]],
+  [120, [-0.009, -0.028, -0.094, -0.219, -0.321, -0.413, -0.484, -0.504, -0.453, -0.362, -0.291]],
+  [MEDIUM_ACTIVITY, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+  [170, [0.013, 0.041, 0.126, 0.277, 0.398, 0.507, 0.599, 0.652, 0.637, 0.552, 0.448]],
+  [200, [0.025, 0.081, 0.24, 0.51, 0.722, 0.913, 1.078, 1.187, 1.19, 1.073, 0.896]],
+  [250, [0.045, 0.146, 0.408, 0.824, 1.144, 1.429, 1.682, 1.866, 1.917, 1.802, 1.575]],
+  [300, [0.063, 0.21, 0.556, 1.07, 1.456, 1.798, 2.106, 2.34, 2.433, 2.341, 2.109]]
+];
+
+/** Where x falls in an ascending list: the entry below it and the fraction of the way to the next. Held at the ends. */
+function bracket(list: number[], x: number): [number, number] {
+  let i = list.length-2;
+  while (i > 0 && list[i] > x) i--;
+  return [i, Math.min(1,Math.max(0,(x-list[i])/(list[i+1]-list[i])))];
+}
+const ACTIVITY_LEVELS = ACTIVITY_TABLE.map(([level]) => level);
+
+function activityFactor(altitudeKm: number, activity: number): number {
+  if (!Number.isFinite(activity)) throw new Error("The activity index must be a finite number.");
+  if (activity === MEDIUM_ACTIVITY) return 1;
+  const [row,up] = bracket(ACTIVITY_LEVELS,activity), [column,along] = bracket(ACTIVITY_ALTITUDES_KM,altitudeKm);
+  const at = (values: number[]) => values[column]+along*(values[column+1]-values[column]);
+  // Below 120 km solar activity makes little difference, so the effect fades out by 100 km.
+  const fade = Math.min(1,Math.max(0,(altitudeKm-100)/20));
+  return Math.exp(fade*((1-up)*at(ACTIVITY_TABLE[row][1])+up*at(ACTIVITY_TABLE[row+1][1])));
+}
+
+/**
+ * Average air density in kg/m³ for an activity index, or for medium solar activity when none is given. Between
+ * table altitudes the logarithm is interpolated, so there are no jumps for the integrator to trip on. This is an
+ * average over the globe: density also changes between day and night, with season and with latitude.
+ */
+export function atmosphericDensity(altitudeKm: number, activity = MEDIUM_ACTIVITY): number {
   if (!Number.isFinite(altitudeKm) || altitudeKm < 0) throw new Error("Atmospheric density needs a finite altitude of zero or more.");
+  return standardDensity(altitudeKm)*activityFactor(altitudeKm,activity);
+}
+
+function standardDensity(altitudeKm: number): number {
   const last = DENSITY_TABLE.length - 1;
   if (altitudeKm >= DENSITY_TABLE[last][0]) return DENSITY_TABLE[last][1]*Math.exp(-(altitudeKm-DENSITY_TABLE[last][0])/TOP_SCALE_HEIGHT_KM);
   let i = last-1;
@@ -80,7 +133,7 @@ function dragAcceleration(position: Vec3, velocity: Vec3, cfg: NonNullable<Dynam
   if (altitude < 0) throw new Error("Drag model cannot evaluate a state inside Earth.");
   const atmosphereVelocity = cross([0,0,EARTH_ROTATION_RAD_S],position);
   const relativeMS = scale(sub(velocity,atmosphereVelocity),1000), speedMS = norm(relativeMS);
-  const rho = atmosphericDensity(altitude);
+  const rho = atmosphericDensity(altitude,cfg.activity);
   return scale(relativeMS,-0.5*rho*cfg.cd*cfg.areaM2*speedMS/cfg.massKg*0.001);
 }
 
@@ -146,7 +199,7 @@ function integrate(initial: OrbitState, durationSeconds: number, config: Dynamic
   if (!Number.isFinite(relativeTolerance)||relativeTolerance<1e-12||relativeTolerance>1e-3) throw new Error("Relative tolerance must be between 1e-12 and 1e-3.");
   if (!Number.isFinite(initialStepSeconds)||initialStepSeconds<=0) throw new Error("Initial integration step must be finite and positive.");
   const y0:State6=[...r,...v], model=["Earth central gravity"];
-  if(config.j2) model.push("Earth J2"); if(config.drag) model.push("Exponential-atmosphere drag");
+  if(config.j2) model.push("Earth J2"); if(config.drag) model.push(`Exponential-atmosphere drag (${config.drag.activity===undefined?"medium solar activity":`activity index ${config.drag.activity.toFixed(0)}`})`);
   if(config.constantAccelerationMS2){vec(config.constantAccelerationMS2,"Constant acceleration");model.push("Constant acceleration");}
   if(config.thirdBodySun) model.push("Third-body Sun"); if(config.thirdBodyMoon) model.push("Third-body Moon"); if(config.srp) model.push("Solar radiation pressure");
   if(durationSeconds===0) return {finalState:{positionKm:r,velocityKmS:v},elapsedSeconds:0,acceptedSteps:0,rejectedSteps:0,minStepSeconds:0,maxStepSeconds:0,relativeTolerance,model};

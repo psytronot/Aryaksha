@@ -1,4 +1,5 @@
-import { MU_EARTH_KM3_S2, type DynamicsConfig, type OrbitState, type Vec3 } from '../orbitalLabDynamics';
+import type { Motion } from './burns';
+import { MU_EARTH_KM3_S2, type OrbitState, type Vec3 } from '../orbitalLabDynamics';
 import { combine, cross, dot, MEASUREMENT_KINDS, norm, normalisedDifference, type Noise, type Observation, type Tracker } from './observations';
 import { propagate, trajectory } from './trajectory';
 
@@ -51,7 +52,7 @@ export type InitialOrbit = { state: OrbitState; timeS: number; method: 'Gibbs' |
  * First orbit from three position fixes in one pass. Several triples are tried and the one that best
  * matches the whole pass is kept, so a single bad measurement cannot spoil the start.
  */
-export function initialOrbit(observations: Observation[], tracker: Tracker, forces: DynamicsConfig, noise: Noise): InitialOrbit {
+export function initialOrbit(observations: Observation[], tracker: Tracker, forces: Motion, noise: Noise): InitialOrbit {
   // Half an hour is plenty for a first guess, even when a high satellite never sets.
   const passes = findPasses(observations).map(pass => ({ ...pass, observations: pass.observations.filter(o => o.timeMs - pass.observations[0].timeMs <= 1_800_000) }))
     .filter(pass => pass.observations.length >= 3);
@@ -75,9 +76,9 @@ export function initialOrbit(observations: Observation[], tracker: Tracker, forc
         const wide = Math.min(angleBetween(f1.r, f2.r), angleBetween(f2.r, f3.r)) > 3 * Math.PI / 180;
         const velocity = wide ? gibbs(f1.r, f2.r, f3.r) : herrickGibbs(f1.r, f2.r, f3.r, f1.t, f2.t, f3.t);
         const startT = (pass.observations[0].timeMs - tracker.epochMs) / 1000;
-        const start = propagate({ positionKm: f2.r, velocityKmS: velocity }, startT - f2.t, forces);
+        const start = propagate({ positionKm: f2.r, velocityKmS: velocity }, startT - f2.t, forces, tracker.epochMs + f2.t * 1000);
         const times = pass.observations.map(o => (o.timeMs - tracker.epochMs) / 1000);
-        const misses = trajectory(start, times.map(t => t - startT), forces).flatMap((state, i) => {
+        const misses = trajectory(start, times.map(t => t - startT), forces, tracker.epochMs + startT * 1000).flatMap((state, i) => {
           const o = pass.observations[i], predicted = tracker.measure(state, o.station, times[i]);
           return MEASUREMENT_KINDS.filter(kind => o[kind] !== undefined).map(kind => Math.abs(normalisedDifference(kind, o[kind]!, predicted[kind], predicted.elevation, noise)));
         }).sort((x, y) => x - y);

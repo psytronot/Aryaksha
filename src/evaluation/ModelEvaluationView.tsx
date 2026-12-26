@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, Download, Orbit, Ruler, TriangleAlert } from 'lucide-react';
+import { Activity, Download, Orbit, Ruler, Satellite, TriangleAlert } from 'lucide-react';
 import type { Mission, OrbitDesign, Payload, Spacecraft } from '../engineering';
 import { modelCards } from '../knowledge/modelCards';
 import { benchmarks, runBenchmarks } from './benchmarks';
 import { DEFAULT_THRESHOLD, evaluateDetector, FAULTS, type DetectorEvaluation, type Fault } from './detectorEvaluation';
 import { missionChecks } from './missionChecks';
+import type { Count, RealTelemetryResults } from './realTelemetry';
+import realTelemetry from './realTelemetryResults.json';
 import type { BenchmarkResult, Evidence } from './types';
 import { Card, EVIDENCE, formatPercent, formatValue, withUnit } from './ui';
 import './evaluation.css';
 
 const FAULT_LABELS: Record<Fault, string> = { spike: 'Spikes', step: 'Sudden shift', drift: 'Slow drift', stuck: 'Frozen sensor' };
+const REAL: RealTelemetryResults = realTelemetry;
+const REAL_USED = REAL.scores.find(score => score.threshold === DEFAULT_THRESHOLD)!;
+const alertsReal = ({ found, falseAlarms }: Count) => found + falseAlarms ? formatPercent(found / (found + falseAlarms)) : 'No alerts';
 const VERDICTS = { AGREES: 'AGREES', OUTSIDE: 'OUTSIDE', ERROR: 'DID NOT RUN' } as const;
 const modelName = (id: string) => modelCards.find(card => card.id === id)?.name ?? id;
 
@@ -52,7 +57,7 @@ export default function ModelEvaluationView({ mission, payload, spacecraft, orbi
   const used = detector?.scores.find(score => score.threshold === DEFAULT_THRESHOLD);
 
   const exportResults = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ benchmarks: results, detector }, null, 2)], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ benchmarks: results, detector, realTelemetry: REAL }, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'aryaksha-model-evaluation.json';
@@ -120,8 +125,22 @@ export default function ModelEvaluationView({ mission, payload, spacecraft, orbi
             <td>{score.precision === null ? 'No alerts' : formatPercent(score.precision)}</td><td>{score.falseAlarmsPer1000.toFixed(1)}</td>
           </tr>)}</tbody>
         </table></div>
-        <p className="eval-text">A lower threshold finds drift sooner but raises more false alarms. The drift that is missed is its first few minutes, while it is still smaller than the noise. Real telemetry will give different figures.</p>
+        <p className="eval-text">A lower threshold finds drift sooner but raises more false alarms. The drift that is missed is its first few minutes, while it is still smaller than the noise. Real telemetry is harder, as the next section shows.</p>
       </>}
+    </Card>
+
+    <Card title={`${modelName('telemetry')}: how does it do on a real satellite?`} icon={<Satellite size={17} />}>
+      <p className="eval-text">ESA engineers marked {REAL.stretches.toLocaleString('en-US')} stretches of telemetry from the OPS-SAT satellite as healthy or faulty. The detector’s settings were chosen on part of them. These results are for the {REAL_USED.faulty + REAL_USED.healthy} stretches kept aside. At its usual threshold, {DEFAULT_THRESHOLD}, it raised an alert in {REAL_USED.found} of the {REAL_USED.faulty} faulty stretches, and wrongly in {REAL_USED.falseAlarms} of the {REAL_USED.healthy} healthy ones.</p>
+      <div className="eval-scroll" tabIndex={0} role="region" aria-label="Detector results on real telemetry by threshold"><table className="eval-table">
+        <thead><tr><th scope="col">Threshold</th><th scope="col">Faulty stretches found</th><th scope="col">Healthy stretches with a false alarm</th><th scope="col">Stretches with an alert that were faulty</th></tr></thead>
+        <tbody>{REAL.scores.map(score => <tr key={score.threshold} className={score.threshold === DEFAULT_THRESHOLD ? 'is-default' : undefined}>
+          <th scope="row">{score.threshold}{score.threshold === DEFAULT_THRESHOLD && ' (in use)'}</th>
+          <td>{formatPercent(score.found / score.faulty)}</td><td>{formatPercent(score.falseAlarms / score.healthy)}</td><td>{alertsReal(score)}</td>
+        </tr>)}</tbody>
+      </table></div>
+      <p className="eval-text">It does well on the magnetic field sensors, with {REAL.byGroup.magnetometers.found} of {REAL.byGroup.magnetometers.faulty} faulty stretches found and {REAL.byGroup.magnetometers.falseAlarms} false alarms in {REAL.byGroup.magnetometers.healthy}. It is weak on the light sensors: {REAL.byGroup.photodiodes.found} of {REAL.byGroup.photodiodes.faulty} found, and {REAL.byGroup.photodiodes.falseAlarms} false alarms in {REAL.byGroup.photodiodes.healthy}. Check any alert on a sensor like that by eye.</p>
+      <p className="eval-text">This test also led to a fix. Before it, the detector found only 10 of the {REAL_USED.faulty}, because it missed sudden breaks that stay inside a sensor’s normal range. This is one small satellite and two kinds of sensor, so another spacecraft will give different figures. Fault Diagnosis could not be tested on this data, because it needs power, temperature or other channels that the data does not have.</p>
+      <p className="eval-text">Data: Ruszczak and others, <a href="https://zenodo.org/records/15108715" target="_blank" rel="noreferrer">OPSSAT-AD</a>, version 2, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. The test runs whenever the app’s code is checked, not in your browser.</p>
     </Card>
   </div>;
 }

@@ -1,4 +1,5 @@
-import type { DynamicsConfig, OrbitState } from '../orbitalLabDynamics';
+import type { OrbitState } from '../orbitalLabDynamics';
+import type { Motion } from './burns';
 import { applyMatrix, invertSpd, type Matrix } from './linalg';
 import { MEASUREMENT_KINDS, normalisedDifference, type MeasurementKind, type Noise, type Observation, type Tracker } from './observations';
 import { DERIVATIVE_TOLERANCE, OFFSETS, shifted, toVector, trajectory } from './trajectory';
@@ -9,14 +10,14 @@ export type Residual = { timeMs: number; station: string; kind: MeasurementKind;
 export type BatchFit = {
   state: OrbitState; covariance: Matrix; residuals: Residual[];
   /** Forces and station biases with the estimated values in place. */
-  forces: DynamicsConfig; biases: Biases;
+  forces: Motion; biases: Biases;
   /** Values estimated besides the orbit. The full covariance covers the six orbit values, then these. */
   unknowns: Unknown[]; values: number[]; fullCovariance: Matrix;
   iterations: number; converged: boolean; usedCount: number; rejectedCount: number;
   /** Sum of squared normalised residuals over degrees of freedom. Near 1 when model and noise are right. */
   reducedChiSquare: number; degreesOfFreedom: number;
 };
-export type EstimationSetup = { observations: Observation[]; tracker: Tracker; forces: DynamicsConfig; noise: Noise; rejectSigma: number; solveFor?: SolveFor;
+export type EstimationSetup = { observations: Observation[]; tracker: Tracker; forces: Motion; noise: Noise; rejectSigma: number; solveFor?: SolveFor;
   /** For a short stretch: keeps the extra values close to zero unless the data insist, so the orbit cannot run away. */
   cautious?: boolean };
 
@@ -31,7 +32,7 @@ type Problem = EstimationSetup & { unknowns: Unknown[] };
 function evaluate(vector: number[], { observations, tracker, noise, unknowns, forces: entered }: Problem): Residual[] {
   const { state, forces, biases } = unpack(vector, unknowns, entered);
   const times = observations.map(o => (o.timeMs - tracker.epochMs) / 1000);
-  return trajectory(state, times, forces).flatMap((at, i) => {
+  return trajectory(state, times, forces, tracker.epochMs).flatMap((at, i) => {
     const o = observations[i], predicted = tracker.measure(at, o.station, times[i]);
     return MEASUREMENT_KINDS.filter(kind => o[kind] !== undefined).map(kind => ({
       timeMs: o.timeMs, station: o.station, kind, used: true,
@@ -50,14 +51,14 @@ function sensitivity(vector: number[], { observations, tracker, noise, unknowns,
       return MEASUREMENT_KINDS.filter(kind => o[kind] !== undefined).map(kind => normalisedDifference(kind, high[kind], low[kind], (high.elevation + low.elevation) / 2, noise) / (2 * offset));
     });
   const columns = OFFSETS.map((offset, k) => compare(
-    trajectory(shifted(state, k, offset), times, forces, DERIVATIVE_TOLERANCE), trajectory(shifted(state, k, -offset), times, forces, DERIVATIVE_TOLERANCE), offset));
-  const elevations = unknowns.some(u => u.type === 'bias') ? trajectory(state, times, forces, DERIVATIVE_TOLERANCE).map((at, i) => tracker.measure(at, observations[i].station, times[i]).elevation) : [];
+    trajectory(shifted(state, k, offset), times, forces, tracker.epochMs, DERIVATIVE_TOLERANCE), trajectory(shifted(state, k, -offset), times, forces, tracker.epochMs, DERIVATIVE_TOLERANCE), offset));
+  const elevations = unknowns.some(u => u.type === 'bias') ? trajectory(state, times, forces, tracker.epochMs, DERIVATIVE_TOLERANCE).map((at, i) => tracker.measure(at, observations[i].station, times[i]).elevation) : [];
   for (const unknown of unknowns) {
     if (unknown.type === 'bias') columns.push(observations.flatMap((o, i) => MEASUREMENT_KINDS.filter(kind => o[kind] !== undefined).map(kind =>
       (o.station === unknown.station && kind === unknown.kind ? normalisedDifference(kind, 1, 0, elevations[i], noise) : 0))));
     else {
       const { offset, apply } = forceParameter(unknown);
-      columns.push(compare(trajectory(state, times, apply(forces, offset), DERIVATIVE_TOLERANCE), trajectory(state, times, apply(forces, -offset), DERIVATIVE_TOLERANCE), offset));
+      columns.push(compare(trajectory(state, times, apply(forces, offset), tracker.epochMs, DERIVATIVE_TOLERANCE), trajectory(state, times, apply(forces, -offset), tracker.epochMs, DERIVATIVE_TOLERANCE), offset));
     }
   }
   return columns[0].map((_, row) => columns.map(column => column[row]));

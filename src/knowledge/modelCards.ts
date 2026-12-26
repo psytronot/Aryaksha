@@ -9,7 +9,7 @@ import { atmosphericDensity, EARTH_J2, EARTH_RADIUS_KM, j2Acceleration } from '.
 import type { ModelId } from '../evaluation/types';
 
 export type Design = { mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign };
-export type WorkspaceId = 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'telemetry' | 'orbitalDynamics' | 'analysis';
+export type WorkspaceId = 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'telemetry' | 'orbitalDynamics' | 'operations' | 'analysis';
 export type WorkedStep = { label: string; working: string; result: string };
 
 export type ModelCard = {
@@ -90,19 +90,19 @@ export const modelCards: ModelCard[] = [
   },
   {
     id: 'atmosphere', name: 'Upper-air density and drag', question: 'How much does thin air slow the satellite?',
-    equation: 'ρ = ρ₀·exp(−(h − h₀)/H)     a = ½·ρ·v²·Cd·A/m',
-    symbols: 'ρ density, h altitude, h₀ and ρ₀ the nearest table altitude below and its density, H scale height for that layer, v speed through the air, Cd drag coefficient, A area, m mass',
-    assumptions: ['Average density for moderate solar activity, from a table of 28 altitudes', 'Density does not change with the Sun, season or time of day', 'The air turns with Earth'],
+    equation: 'ρ = ρ₀·exp(−(h − h₀)/H)·S     a = ½·ρ·v²·Cd·A/m',
+    symbols: 'ρ density, h altitude, h₀ and ρ₀ the nearest table altitude below and its density, H scale height for that layer, S change with solar activity (1 at medium activity), v speed through the air, Cd drag coefficient, A area, m mass',
+    assumptions: ['Average density for medium solar activity, from a table of 28 altitudes', 'S comes from the measured solar flux F10.7 and magnetic index Ap, through a table fitted to NRLMSISE-00', 'Density does not change with season, place or time of day', 'The air turns with Earth'],
     useFor: 'Comparing designs at any altitude, and first drag estimates.',
-    doNotUseFor: 'Lifetime prediction. At 500 km the real density is about 8 times lower when the Sun is quiet and 4 times higher when it is very active.',
-    usedIn: [{ view: 'orbitalDynamics', label: 'Advanced Orbital Dynamics' }],
-    sources: [`${VALLADO}, section 8.6 and Table 8-4`, 'NRLMSISE-00, for the comparison'],
+    doNotUseFor: 'Predicting when a satellite comes down. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.',
+    usedIn: [{ view: 'orbitalDynamics', label: 'Advanced Orbital Dynamics' }, { view: 'operations', label: 'Operations & Resources' }],
+    sources: [`${VALLADO}, section 8.6 and Table 8-4`, 'NRLMSISE-00, for the change with solar activity and the comparison', 'CelesTrak space weather data, for the live readings'],
     worked: ({ orbit, spacecraft, payload }) => {
       const rho = atmosphericDensity(orbit.altitudeKm), v = speed(orbit.a) * 1000;
       const area = spacecraft.busWidthM * spacecraft.busHeightM + spacecraft.panelAreaM2;
       const mass = propulsionAnalysis(spacecraft, payload.massKg).wetMassKg;
       return [
-        { label: 'Density', working: `Standard table at ${orbit.altitudeKm} km`, result: `${rho.toExponential(2)} kg/m³` },
+        { label: 'Density', working: `Standard table at ${orbit.altitudeKm} km, medium solar activity`, result: `${rho.toExponential(2)} kg/m³` },
         { label: 'Drag', working: `½ · ρ · ${f(v, 0)}² · 2.2 · ${f(area)} ÷ ${f(mass, 1)}`, result: `${(0.5 * rho * v * v * 2.2 * area / mass).toExponential(2)} m/s²` },
         { label: 'What was assumed', working: 'Panels and one bus face flat to the airflow, Cd 2.2, still air', result: 'Upper estimate of area' }
       ];
@@ -270,9 +270,9 @@ export const modelCards: ModelCard[] = [
     id: 'telemetry', name: 'Telemetry anomaly screening', question: 'Which readings are unusual for this channel?',
     equation: 'score = |x − median| ÷ (1.4826 × median |x − median|)',
     symbols: 'x one reading. A score of 4.5 or more is flagged',
-    assumptions: ['Each channel is judged on its own', 'Most readings in the file are healthy', 'A repeating cycle, such as an orbit, is found and removed first', 'A level the channel returns to at least three times is normal', 'Lasting shifts are looked for in a running median, and frozen values by how long one exact value repeats'],
-    useFor: 'Finding spikes, sudden shifts, slow drift and frozen sensors.',
-    doNotUseFor: 'A drift that runs through the whole file, telling a planned change from a fault, or finding the cause of a fault. This is a fixed statistical rule, not a trained machine-learning model.',
+    assumptions: ['Each channel is judged on its own', 'Most readings in the file are healthy', 'A repeating cycle, such as an orbit, is found and removed first', 'A level the channel returns to at least three times is normal', 'A sudden jump is judged against the steps around it, and switching between two levels the channel often holds is normal', 'Lasting shifts are looked for in a running median, and frozen values by how long one exact value repeats'],
+    useFor: 'Finding spikes, sudden jumps and shifts, slow drift and frozen sensors.',
+    doNotUseFor: 'Relying on it alone: on real satellite telemetry it missed about a quarter of the faults. Also a drift that runs through the whole file, telling a planned change from a fault, or finding the cause of a fault. This is a fixed statistical rule, not a trained machine-learning model.',
     usedIn: [{ view: 'telemetry', label: 'Telemetry Intelligence' }],
     sources: ['Iglewicz and Hoaglin, How to Detect and Handle Outliers'],
     worked: () => [

@@ -10,12 +10,13 @@ Integrate the separately developed Orbital Lab engineering capabilities into the
 - Duplicate and out-of-order timestamp diagnostics, median cadence and jitter.
 - Per-channel missingness and configurable quality threshold warnings.
 - Bounded linear interpolation utility with no edge extrapolation.
-- Robust anomaly screening for unusual readings, lasting shifts, slow drift and frozen values, and subsystem ranking (`src/telemetryDetector.ts`). Repeating cycles and levels a channel keeps returning to count as normal. Tested on made-up data only.
+- Robust anomaly screening for unusual readings, sudden jumps, lasting shifts, slow drift and frozen values, and subsystem ranking (`src/telemetryDetector.ts`). Repeating cycles and levels a channel keeps returning to count as normal. Tested on made-up data and on real OPS-SAT telemetry: [TELEMETRY_DETECTOR.md](TELEMETRY_DETECTOR.md).
 - Operating-mode segmentation and SHA-256 source provenance.
 
 ### Advanced orbital dynamics
 - Earth central gravity baseline and J2 acceleration.
 - Density from the standard published table (Vallado Table 8-4), checked against NRLMSISE-00 averages with `tools/atmosphere/reference.py`, and co-rotating-atmosphere drag.
+- Density scaled to live space weather (`src/spaceWeather.ts`, `backend/spaceWeatherFeed.mjs`). Solar flux F10.7 and magnetic index Ap become one activity index, and a table fitted to NRLMSISE-00 gives the change at each altitude (`tools/atmosphere/activity.py`). On activity levels left out of the fit, the scaling was typically within 4% of NRLMSISE-00 and within 20% in 95 of 100 cases. Short runs use the latest measured day; mission budgets use medium activity unless the live 81-day average is higher, because a quiet Sun now does not last. Without the feed, pages use medium activity and say so. Orbit Determination always uses medium activity, because its tracking can be from any date and its drag estimate absorbs the difference.
 - Differential point-mass third-body acceleration for Sun and Moon.
 - Cylindrical eclipse screening and solar radiation pressure.
 - Adaptive RK4 step-doubling with a bounded step budget and configurable relative tolerance.
@@ -46,7 +47,7 @@ Integrate the separately developed Orbital Lab engineering capabilities into the
 
 ## Explicit limitations
 - Sun and Moon vectors in the initial UI are fixed illustrative vectors, not time-tagged ephemerides.
-- Atmospheric density is one average for medium solar activity, not NRLMSISE-00 or JB2008. At 500 km the real density can be about 8 times lower in a quiet Sun and 4 times higher in a very active one.
+- Atmospheric density is a global average that follows solar and magnetic activity, not a full NRLMSISE-00 or JB2008. It leaves out day and night, season and latitude.
 - Eclipse is cylindrical; penumbra transition modelling is not implemented.
 - No high-degree gravity, attitude-dependent area, manoeuvre estimation or independent authoritative ephemeris benchmark is included.
 - Educational analysis only; not flight-certified or operational flight-dynamics software.

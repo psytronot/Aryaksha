@@ -5,7 +5,11 @@ Needs astropy and scipy. The orbit file is replaced every few days, so a new run
 https://nasa-public-data.s3.amazonaws.com/iss-coords/current/ISS_OEM/ISS.OEM_J2K_EPH.txt
 
 Usage: python iss_tracking.py ISS.OEM_J2K_EPH.txt 120 48 observations.csv reference.json
-(start and length in hours; pick a stretch without a reboost)
+(start and length in hours). NASA lists reboosts at the top of the file and prints the orbit every 2 s during one.
+No tracking is made there, because the interpolation needs evenly spaced points.
+
+Files with a reboost are in dated folders, such as iss-coords/2024-06-11/ISS_OEM/ (reboost 15 June 2024):
+python iss_tracking.py ISS.OEM_J2K_EPH.txt 88 48 iss-reboost-tracking.csv iss-reboost-reference.json
 """
 import json, sys, warnings
 import numpy as np, astropy.units as u
@@ -22,12 +26,15 @@ def at(t):
     nodes = np.repeat((sec[k] - base) / 240, 2); vals = np.empty((12, 3)); vals[0::2] = X[k, :3]; vals[1::2] = X[k, 3:] * 240
     f = KroghInterpolator(nodes, vals); s = (t - base) / 240
     return np.concatenate([f(s), f.derivative(s) / 240])
+def steady(t):
+    i = min(max(np.searchsorted(sec, t) - 3, 0), len(sec) - 6)
+    return np.all(np.abs(np.diff(sec[i:i + 6]) - 240) < 1)
 def frame(ts, target):
     y = np.array([at(t) for t in ts]).T; time = T[0] + np.array(ts) * u.s
     g = GCRS(R(y[:3] * u.km, differentials=D(y[3:] * u.km / u.s)), obstime=time).transform_to(target(obstime=time))
     return np.vstack([g.cartesian.xyz.to_value(u.km), g.velocity.d_xyz.to_value(u.km / u.s)]).T, time
 ST = {'Houston': (29.56, -95.09, 0), 'Goldstone': (35.34, -116.87, 1000), 'Madrid': (40.43, -4.25, 830), 'Canberra': (-35.40, 148.98, 690), 'Santiago': (-33.15, -70.67, 730), 'Bengaluru': (13.034, 77.512, 840)}
-ts = np.arange(start, start + hours * 3600 + 1, 180.); ecef, time = frame(ts, ITRS); rng = np.random.default_rng(1); out = []
+ts = np.arange(start, start + hours * 3600 + 1, 180.); ts = np.array([t for t in ts if steady(t)]); ecef, time = frame(ts, ITRS); rng = np.random.default_rng(1); out = []
 for n, (la, lo, h) in ST.items():
     p = EarthLocation.from_geodetic(lo, la, h); s = np.array([p.x.to_value(u.km), p.y.to_value(u.km), p.z.to_value(u.km)]); a, b = np.radians([la, lo])
     e, no, up = np.array([[-np.sin(b), np.cos(b), 0], [-np.sin(a) * np.cos(b), -np.sin(a) * np.sin(b), np.cos(a)], [np.cos(a) * np.cos(b), np.cos(a) * np.sin(b), np.sin(a)]])

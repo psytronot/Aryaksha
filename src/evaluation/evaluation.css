@@ -1,6 +1,7 @@
 /* Model Evaluation and Engineering Knowledge. Shared pieces (card, page-header, verification-*) come from index.css. */
 .eval-card,.know-card{margin-bottom:12px}
 .eval-text{margin:0 0 14px;max-width:900px;font-size:14px;line-height:1.65;color:var(--muted-readable)}
+.eval-text a{color:var(--cyan,#7fd6be)}
 .eval-outside{color:var(--amber)}
 .verification-summary.eval-summary{grid-template-columns:110px 110px 130px 1fr}
 .eval-summary .verification-note{font-size:14px}

@@ -18,7 +18,7 @@
 .ops-readout{display:flex;flex-wrap:wrap;gap:4px 16px;min-height:42px;margin:0 0 8px;color:var(--muted);font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums}
 .ops-readout b{color:#fff}
 .ops-lane{fill:#f5eedf;font:600 12px var(--font-ui)}
-.ops-axis{fill:#b5b1c6;font:400 11px var(--font-data);font-variant-numeric:tabular-nums}
+.ops-axis{fill:#b5b1c6;font:400 12px var(--font-data);font-variant-numeric:tabular-nums}
 .ops-grid{stroke:rgba(255,255,255,.09)}
 .ops-track{fill:rgba(255,255,255,.04)}
 .ops-eclipse{fill:#6470b8}

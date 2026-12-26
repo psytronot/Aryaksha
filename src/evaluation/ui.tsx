@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Evidence } from './types';
 
 export function Card({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
-  return <section data-context-label={title} className="card eval-card"><div className="card-head"><span>{icon}</span><b>{title}</b></div>{children}</section>;
+  return <section data-context-label={title} className="card eval-card"><div className="card-head"><span>{icon}</span><b role="heading" aria-level={2}>{title}</b></div>{children}</section>;
 }
 
 export const EVIDENCE: Record<Evidence, { label: string; meaning: string }> = {

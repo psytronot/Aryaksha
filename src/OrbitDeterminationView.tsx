@@ -1,8 +1,9 @@
 import { readTextFile } from './files';
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Download, RefreshCw, Satellite } from 'lucide-react';
-import type { DynamicsConfig, Vec3 } from './orbitalLabDynamics';
+import type { Vec3 } from './orbitalLabDynamics';
 import { SIMULATION_EPOCH } from './orbit';
+import { parseBurns, type Motion } from './orbitDetermination/burns';
 import type { SolvedValue } from './orbitDetermination/estimate';
 import { MEASUREMENT_KINDS, observationsToCsv, parseObservationsCsv, parseStations } from './orbitDetermination/observations';
 import { FilterPlot, formatMetres, KIND_LABELS, ResidualPlot } from './orbitDetermination/plots';
@@ -22,6 +23,8 @@ const number = (text: string, name: string, low: number, high: number, whole = f
   if (!Number.isFinite(value) || value < low || value > high || (whole && !Number.isInteger(value))) throw new Error(`${name} must be a ${whole ? 'whole ' : ''}number from ${low.toLocaleString('en')} to ${high.toLocaleString('en')}.`);
   return value;
 };
+const utc = (timeMs: number) => new Date(timeMs).toISOString().replace('T', ' ').replace(/(\.000)?Z$/, ' UTC');
+const BURN_EXAMPLE = '2026-01-01T06:00:00Z, 0, 1.5, 0';
 const save = (content: string, type: string, name: string) => {
   const url = URL.createObjectURL(new Blob([content], { type })), anchor = document.createElement('a');
   anchor.href = url; anchor.download = name; anchor.click(); URL.revokeObjectURL(url);
@@ -35,11 +38,11 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
     altitude: String(initialAltitudeKm), inclination: String(initialInclinationDeg), eccentricity: String(initialEccentricity), raan: '40',
     hours: '12', interval: '60', minElevation: '10', bad: '3', seed: '1', biasRange: '0', biasAngle: '0', stations: DEFAULT_STATIONS,
     range: '20', angle: '0.02', rangeRate: '50', reject: '5', process: '0.1',
-    cd: '2.2', satelliteCd: '2.2', area: '2', mass: '500', position: '', velocity: ''
+    cd: '2.2', satelliteCd: '2.2', area: '2', mass: '500', position: '', velocity: '', satelliteBurns: '', burns: ''
   });
   const [satellite, setSatellite] = useState({ j2: true, drag: false });
   const [model, setModel] = useState({ j2: true, drag: false });
-  const [solveFor, setSolveFor] = useState({ stationBias: false, drag: false, push: false });
+  const [solveFor, setSolveFor] = useState({ stationBias: false, drag: false, push: false, burns: true });
   const [signalEffects, setSignalEffects] = useState(true);
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const [result, setResult] = useState<SolveResult | null>(null);
@@ -55,13 +58,16 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
     <label><input type="checkbox" checked={value.j2} onChange={event => set({ ...value, j2: event.target.checked })} />Earth’s oblateness (J2)</label>
     <label><input type="checkbox" checked={value.drag} onChange={event => set({ ...value, drag: event.target.checked })} />Air drag</label>
   </fieldset>;
+  const burnField = (key: 'satelliteBurns' | 'burns', label: string, hint: string) => <div className="od-fields"><label className="od-field">{label}
+    <textarea rows={2} spellCheck={false} placeholder={BURN_EXAMPLE} value={form[key]} onChange={event => setForm(current => ({ ...current, [key]: event.target.value }))} /><small>{hint}</small>
+  </label></div>;
   const usesDrag = model.drag || (source === 'simulated' && satellite.drag);
 
   const buildRequest = (): SolveRequest => {
     const drag = usesDrag ? { areaM2: number(form.area, 'Area', 0, 10000), massKg: number(form.mass, 'Mass', 0.01, 1e6) } : undefined;
-    const forces = (choice: typeof model, cd: number): DynamicsConfig => ({ j2: choice.j2, ...(choice.drag && drag && { drag: { ...drag, cd } }) });
+    const forces = (choice: typeof model, cd: number, burns: string): Motion => ({ j2: choice.j2, burns: parseBurns(burns), ...(choice.drag && drag && { drag: { ...drag, cd } }) });
     const common = {
-      stations: parseStations(form.stations), forces: forces(model, model.drag ? number(form.cd, 'Drag coefficient in the estimator', 0, 10) : 0), signalEffects,
+      stations: parseStations(form.stations), forces: forces(model, model.drag ? number(form.cd, 'Drag coefficient in the estimator', 0, 10) : 0, form.burns), signalEffects,
       solveFor: { ...solveFor, drag: solveFor.drag && model.drag },
       noise: { rangeM: number(form.range, 'Range noise', 0.01, 1e5), angleDeg: number(form.angle, 'Angle noise', 0.00001, 10), rangeRateMS: number(form.rangeRate, 'Range-rate noise', 0.01, 1e5) / 1000 },
       rejectSigma: number(form.reject, 'Set-aside limit', 3, 100), processNoiseUmS2: number(form.process, 'Unmodelled acceleration', 0, 1000)
@@ -74,7 +80,7 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
     const altitudeKm = number(form.altitude, 'Altitude', 200, 100000), eccentricity = number(form.eccentricity, 'Eccentricity', 0, 0.9);
     if ((6378.137 + altitudeKm) * (1 - eccentricity) < 6378.137 + 150) throw new Error('The lowest point of this orbit is under 150 km. Raise the altitude or lower the eccentricity.');
     return {
-      ...common, source, satelliteForces: forces(satellite, satellite.drag ? number(form.satelliteCd, 'Satellite’s drag coefficient', 0, 10) : 0),
+      ...common, source, satelliteForces: forces(satellite, satellite.drag ? number(form.satelliteCd, 'Satellite’s drag coefficient', 0, 10) : 0, form.satelliteBurns),
       scenario: {
         altitudeKm, eccentricity, inclinationDeg: number(form.inclination, 'Inclination', 0, 180), raanDeg: number(form.raan, 'Ascending node', 0, 360),
         epochMs: Date.parse(SIMULATION_EPOCH), arcHours: number(form.hours, 'Tracking time', 0.1, 72), intervalS: number(form.interval, 'Time between observations', 5, 3600),
@@ -133,6 +139,7 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
           {field('seed', 'Noise sample', 'Change it for a new set of random errors')}
         </div>
         {forceChoice('The satellite feels', satellite, setSatellite)}
+        {burnField('satelliteBurns', 'Manoeuvres the satellite makes, optional', `One per line: UTC time, then speed change in m/s away from Earth, along the motion and across the orbit. Tracking starts at ${SIMULATION_EPOCH.replace('.000', '')}`)}
       </> : <>
         <p>Use a CSV with the columns timestamp (UTC) and station, plus any of range_km, azimuth_deg, elevation_deg and range_rate_km_s. The file stays in your browser.</p>
         <div className="od-fields">
@@ -150,10 +157,12 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
         {field('reject', 'Set aside beyond (σ)', 'Measurements further from the orbit than this')}{field('process', 'Unmodelled acceleration (µm/s²)', 'Lets the filter allow for forces it does not know')}
       </div>
       {forceChoice('The estimator models', model, setModel)}
+      {burnField('burns', 'Manoeuvres the estimator knows about, optional', 'Same format. The time alone is enough when the size is estimated')}
       <fieldset className="od-checks"><legend>Also estimate</legend>
         <label><input type="checkbox" checked={solveFor.stationBias} onChange={event => setSolveFor({ ...solveFor, stationBias: event.target.checked })} />Station biases</label>
         <label><input type="checkbox" disabled={!model.drag} checked={solveFor.drag && model.drag} onChange={event => setSolveFor({ ...solveFor, drag: event.target.checked })} />Drag coefficient{!model.drag && ' (needs air drag above)'}</label>
         <label><input type="checkbox" checked={solveFor.push} onChange={event => setSolveFor({ ...solveFor, push: event.target.checked })} />Steady push, such as a leak</label>
+        <label><input type="checkbox" disabled={!form.burns.trim()} checked={solveFor.burns && !!form.burns.trim()} onChange={event => setSolveFor({ ...solveFor, burns: event.target.checked })} />Manoeuvre size{!form.burns.trim() && ' (needs a manoeuvre above)'}</label>
       </fieldset>
       <fieldset className="od-checks"><legend>Signals</legend>
         <label><input type="checkbox" checked={signalEffects} onChange={event => setSignalEffects(event.target.checked)} />Include travel time and the effect of the air</label>
@@ -169,7 +178,7 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
     {error && <div role="alert" className="od-panel od-status is-error"><AlertTriangle size={20} /><span>{error}</span></div>}
     {result && <Results {...result} />}
 
-    <div className="od-panel od-status"><AlertTriangle size={18} color="#fbbf24" /><div><b>What this model leaves out</b><p>Positions use Earth’s rotation only (the TEME frame), taking UTC as UT1 and leaving out polar motion. The ionosphere is left out, and the air is standard sea-level air. Forces are limited to central gravity, J2, drag in average air and a steady push. The pull of the Sun and Moon, sunlight pressure and finer detail in Earth’s gravity are left out, which can shift a low orbit by a kilometre. Educational use only; not for operational flight decisions.</p></div></div>
+    <div className="od-panel od-status"><AlertTriangle size={18} color="#fbbf24" /><div><b>What this model leaves out</b><p>Positions use Earth’s rotation only (the TEME frame), taking UTC as UT1 and leaving out polar motion. The ionosphere is left out, and the air is standard sea-level air. Forces are limited to central gravity, J2, drag in average air, a steady push and manoeuvres. A manoeuvre is treated as an instant change of speed, so enter the middle of a long burn. The pull of the Sun and Moon, sunlight pressure and finer detail in Earth’s gravity are left out, which can shift a low orbit by a kilometre. Educational use only; not for operational flight decisions.</p></div></div>
   </div>;
 }
 
@@ -179,7 +188,7 @@ function Results({ estimate, observations, simulated }: SolveResult) {
   const state = [...batch.state.positionKm, ...batch.state.velocityKmS];
   const headline = !batch.converged ? 'The fit did not settle' : consistency === 'larger' ? 'The orbit does not explain the data' : consistency === 'smaller' ? 'The fit is closer than the noise you entered' : `Position known to ${formatMetres(total)}`;
   const explanation = !batch.converged ? 'Treat these numbers with caution. More tracking or a better starting state may help.'
-    : consistency === 'larger' ? `Measurements miss the orbit by about ${Math.sqrt(batch.reducedChiSquare).toLocaleString('en', { maximumFractionDigits: 1 })} times the expected noise. A force or station bias may be missing from the estimator, or the noise may be set too low. The uncertainties below are too small to trust.`
+    : consistency === 'larger' ? `Measurements miss the orbit by about ${Math.sqrt(batch.reducedChiSquare).toLocaleString('en', { maximumFractionDigits: 1 })} times the expected noise. A force, manoeuvre or station bias may be missing from the estimator, or the noise may be set too low. The uncertainties below are too small to trust.`
     : consistency === 'smaller' ? 'Your noise settings are probably too high, so the uncertainties below are larger than they need to be.'
     : 'This is the 1σ uncertainty at the first observation. The leftover errors match the noise you entered.';
 
@@ -199,7 +208,7 @@ function Results({ estimate, observations, simulated }: SolveResult) {
     <section className="od-panel"><h2>How well the orbit fits</h2>
       <p>Each mark is one measurement minus the fitted orbit, divided by its expected noise. A good fit scatters evenly around zero. A curve or drift means the model is missing something.</p>
       <ResidualPlot estimate={estimate} />
-      <div className="od-scroll"><table><thead><tr><th>Measurement</th><th>Used</th><th>Set aside</th><th>Typical miss (σ)</th></tr></thead><tbody>
+      <div className="od-scroll" tabIndex={0} role="region" aria-label="Fit by measurement type"><table><thead><tr><th>Measurement</th><th>Used</th><th>Set aside</th><th>Typical miss (σ)</th></tr></thead><tbody>
         {MEASUREMENT_KINDS.map(kind => {
           const all = batch.residuals.filter(r => r.kind === kind), used = all.filter(r => r.used);
           return all.length > 0 && <tr key={kind}><th scope="row">{KIND_LABELS[kind]}</th><td>{used.length}</td><td>{all.length - used.length}</td><td>{used.length ? Math.sqrt(used.reduce((sum, r) => sum + r.value ** 2, 0) / used.length).toFixed(2) : 'None used'}</td></tr>;
@@ -209,12 +218,12 @@ function Results({ estimate, observations, simulated }: SolveResult) {
 
     <div className="od-tables">
       <section className="od-panel"><h2>Estimated state</h2><p>{new Date(estimate.epochMs).toISOString().replace('T', ' ').replace('Z', ' UTC')}, TEME frame</p>
-        <div className="od-scroll"><table><thead><tr><th>Component</th><th>Estimate</th><th>1σ</th></tr></thead><tbody>
+        <div className="od-scroll" tabIndex={0} role="region" aria-label="Estimated state"><table><thead><tr><th>Component</th><th>Estimate</th><th>1σ</th></tr></thead><tbody>
           {state.map((value, i) => <tr key={STATE_NAMES[i]}><th scope="row">{STATE_NAMES[i]}</th><td>{i < 3 ? value.toFixed(4) + ' km' : value.toFixed(7) + ' km/s'}</td><td>{i < 3 ? (Math.sqrt(batch.covariance[i][i]) * 1000).toFixed(2) + ' m' : (Math.sqrt(batch.covariance[i][i]) * 1e6).toFixed(2) + ' mm/s'}</td></tr>)}
         </tbody></table></div>
       </section>
       <section className="od-panel"><h2>Orbit shape</h2><p>Osculating values at the first observation.</p>
-        <div className="od-scroll"><table><thead><tr><th>Element</th><th>Value</th></tr></thead><tbody>
+        <div className="od-scroll" tabIndex={0} role="region" aria-label="Orbit shape"><table><thead><tr><th>Element</th><th>Value</th></tr></thead><tbody>
           {[['Semi-major axis', estimate.elements.semiMajorAxisKm.toFixed(3) + ' km'], ['Eccentricity', estimate.elements.eccentricity.toFixed(6)], ['Inclination', estimate.elements.inclinationDeg.toFixed(4) + '°'],
             ['Ascending node', estimate.elements.raanDeg.toFixed(4) + '°'], ['Lowest altitude', estimate.elements.periapsisAltitudeKm.toFixed(2) + ' km'], ['Highest altitude', estimate.elements.apoapsisAltitudeKm.toFixed(2) + ' km'], ['Period', estimate.elements.periodMin.toFixed(3) + ' min']]
             .map(([name, value]) => <tr key={name}><th scope="row">{name}</th><td>{value}</td></tr>)}
@@ -223,10 +232,11 @@ function Results({ estimate, observations, simulated }: SolveResult) {
     </div>
 
     {estimate.solved.length > 0 && <Solved values={estimate.solved} />}
+    {estimate.unseenBurnsMs.length > 0 && <div className="od-panel od-status is-warning"><AlertTriangle size={20} color="#fbbf24" /><p>No size was estimated for {estimate.unseenBurnsMs.length === 1 ? 'the manoeuvre' : 'the manoeuvres'} at {estimate.unseenBurnsMs.map(utc).join(' and ')}, because there is no tracking on both sides. {estimate.unseenBurnsMs.length === 1 ? 'The size' : 'The sizes'} you entered {estimate.unseenBurnsMs.length === 1 ? 'was' : 'were'} used.</p></div>}
 
     <section className="od-panel"><h2>Looking ahead</h2>
       <p>How the uncertainty grows after tracking stops. It grows fastest along the track, because a small speed error becomes a timing error. Forces missing from the estimator add error that is not counted here, and so do changes in the air’s density.</p>
-      <div className="od-scroll"><table><thead><tr><th>After the last observation</th><th>Radial (1σ)</th><th>Along track (1σ)</th><th>Cross track (1σ)</th>{simulated && <th>Actual error</th>}</tr></thead><tbody>
+      <div className="od-scroll" tabIndex={0} role="region" aria-label="Predicted uncertainty"><table><thead><tr><th>After the last observation</th><th>Radial (1σ)</th><th>Along track (1σ)</th><th>Cross track (1σ)</th>{simulated && <th>Actual error</th>}</tr></thead><tbody>
         {estimate.predictions.map(p => <tr key={p.hoursAfterLast}><th scope="row">{p.hoursAfterLast === 0 ? 'At the last observation' : p.hoursAfterLast + ' hours'}</th>{p.sigmasM.map((s, i) => <td key={i}>{formatMetres(s)}</td>)}{p.errorM && <td>{formatMetres(Math.hypot(...p.errorM))}</td>}</tr>)}
       </tbody></table></div>
     </section>
@@ -244,11 +254,12 @@ function Results({ estimate, observations, simulated }: SolveResult) {
   </>;
 }
 
-const AXES = ['X', 'Y', 'Z'];
+const AXES = ['X', 'Y', 'Z'], BURN_AXES = ['away from Earth', 'along the motion', 'across the orbit'];
 /** Shows a solved value in the unit people use for it. */
 function describe(item: SolvedValue): { name: string; scale: number; unit: string; digits: number } {
   if (item.type === 'drag') return { name: 'Drag coefficient', scale: 1, unit: '', digits: 3 };
   if (item.type === 'push') return { name: `Steady push, ${AXES[item.axis]}`, scale: 1e6, unit: ' µm/s²', digits: 3 };
+  if (item.type === 'burn') return { name: `Manoeuvre at ${utc(item.timeMs)}, ${BURN_AXES[item.axis]}`, scale: 1, unit: ' m/s', digits: 4 };
   const name = `${item.station}, ${KIND_LABELS[item.kind].toLowerCase()}`;
   if (item.kind === 'range') return { name, scale: 1000, unit: ' m', digits: 1 };
   if (item.kind === 'rangeRate') return { name, scale: 1e6, unit: ' mm/s', digits: 2 };
@@ -258,8 +269,8 @@ function describe(item: SolvedValue): { name: string; scale: number; unit: strin
 function Solved({ values }: { values: SolvedValue[] }) {
   const compare = values[0].truth !== undefined, vague = values.some(item => !item.determined);
   return <section className="od-panel"><h2>Also estimated</h2>
-    <p>A station bias is a constant error in what one station reports.{values.some(item => item.type === 'push') && ' The steady push keeps one direction in space.'}{vague && ' “Not determined” means this tracking cannot show the value. Longer tracking or a lower orbit may help.'}</p>
-    <div className="od-scroll"><table><thead><tr><th>Value</th><th>Estimate</th><th>1σ</th>{compare && <th>True value</th>}</tr></thead><tbody>
+    <p>{values.some(item => item.type === 'bias') && 'A station bias is a constant error in what one station reports. '}{values.some(item => item.type === 'burn') && 'A manoeuvre is given as the speed it added in each direction. '}{values.some(item => item.type === 'push') && 'The steady push keeps one direction in space. '}{vague && '“Not determined” means this tracking cannot show the value. Longer tracking or a lower orbit may help.'}</p>
+    <div className="od-scroll" tabIndex={0} role="region" aria-label="Also estimated"><table><thead><tr><th>Value</th><th>Estimate</th><th>1σ</th>{compare && <th>True value</th>}</tr></thead><tbody>
       {values.map(item => {
         const { name, scale, unit, digits } = describe(item), show = (value: number) => (value * scale).toFixed(digits) + unit;
         return <tr key={name}><th scope="row">{name}</th><td>{item.determined ? show(item.value) : 'Not determined'}</td><td>{item.determined ? show(item.sigma) : '–'}</td>{compare && <td>{show(item.truth!)}</td>}</tr>;

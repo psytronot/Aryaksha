@@ -3,11 +3,13 @@ import { CalendarClock, Download, Fuel, ListChecks, Radio, ShieldAlert, SlidersH
 import NumberInput from './NumberInput';
 import { communicationsAnalysis, type Mission, type OrbitDesign, type Payload, type Spacecraft } from './engineering';
 import { opsDate, type TimeWindow } from './access';
+import { EARTH_RADIUS } from './orbit';
 import {
-  CONTINGENCIES, DRAG_COEFFICIENT, MIN_ACTIVITY_S, MIN_SUN_ELEVATION_DEG, SKIP_REASONS, STATION_PRESETS,
+  CONTINGENCIES, DRAG_CEILING_KM, DRAG_COEFFICIENT, MIN_ACTIVITY_S, MIN_SUN_ELEVATION_DEG, SKIP_REASONS, STATION_PRESETS,
   assessPlan, computeAccess, lifetimeBudget, lifetimeInputError, opsInputError, planCsv, planOperations, resourceAt, suggestRaan,
   type CaptureMode, type LifetimeSettings, type OperationsPlan, type OpsSettings, type Priority
 } from './missionOperations';
+import { chosenActivity, describeDensity, useSpaceWeather, type DensityChoice } from './spaceWeather';
 import './mission-operations.css';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -19,7 +21,7 @@ const passText = (pass: boolean | null) => pass === null ? 'N/A' : pass ? 'PASS'
 const passClass = (pass: boolean | null) => pass === null ? undefined : pass ? 'pass-text' : 'fail-text';
 
 function Card({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
-  return <section className="card" aria-label={title}><div className="card-head"><span>{icon}</span><b>{title}</b></div>{children}</section>;
+  return <section className="card" aria-label={title}><div className="card-head"><span>{icon}</span><b role="heading" aria-level={2}>{title}</b></div>{children}</section>;
 }
 function Labelled({ label, unit, children }: { label: string; unit?: string; children: (id: string) => ReactNode }) {
   const id = useId();
@@ -125,6 +127,10 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
     days: 3, captureMode: 'target', maxOffNadirDeg: 30, daylightOnly: mission.type === 'Earth Observation', priority: 'image', contactSetupS: 60, maxContactGapH: 12
   });
   const [lifetime, setLifetime] = useState<LifetimeSettings>({ avoidanceMsPerYear: 2, disposalPerigeeKm: 200, reservePct: 10 });
+  const [density, setDensity] = useState<DensityChoice>('cautious');
+  const weather = useSpaceWeather();
+  const activity = chosenActivity(weather, density, 'mission');
+  const perigeeKm = orbit.a * (1 - orbit.e) - EARTH_RADIUS;
   const change = (patch: Partial<typeof options>) => setOptions(current => ({ ...current, ...patch }));
 
   const settings = useMemo<OpsSettings>(() => ({
@@ -140,9 +146,9 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
   const cases = useMemo(() => access && !issue ? CONTINGENCIES.map(item => ({ ...item, plan: planOperations(access, mission, payload, spacecraft, orbit, settings, item.planCase) })) : null,
     [access, issue, mission, payload, spacecraft, orbit, settings]);
   const budget = useMemo(() => {
-    const result = lifetimeIssue ? null : lifetimeBudget(mission, payload, spacecraft, orbit, lifetime);
+    const result = lifetimeIssue ? null : lifetimeBudget(mission, payload, spacecraft, orbit, lifetime, activity);
     return result && Number.isFinite(result.marginMs) ? result : null;
-  }, [lifetimeIssue, mission, payload, spacecraft, orbit, lifetime]);
+  }, [lifetimeIssue, mission, payload, spacecraft, orbit, lifetime, activity]);
 
   const plan = cases?.[0].plan;
   const checks = plan ? assessPlan(plan, mission, settings, budget) : [];
@@ -241,6 +247,7 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
           <NumberField label="AVOIDANCE ALLOWANCE" unit="m/s per year" value={lifetime.avoidanceMsPerYear} onChange={avoidanceMsPerYear => setLifetime(l => ({ ...l, avoidanceMsPerYear }))} />
           {(!budget || budget.disposalKind === 'lower') && <NumberField label="DISPOSAL PERIGEE" unit="km" value={lifetime.disposalPerigeeKm} onChange={disposalPerigeeKm => setLifetime(l => ({ ...l, disposalPerigeeKm }))} />}
           <NumberField label="RESERVE" unit="%" value={lifetime.reservePct} onChange={reservePct => setLifetime(l => ({ ...l, reservePct }))} />
+          <Choice label="AIR DENSITY" value={density} options={[['cautious', 'Medium, or live if higher'], ['live', 'Live space weather'], ['medium', 'Medium solar activity']]} onChange={setDensity} />
         </div>
         {budget ? <div>
           {[
@@ -251,10 +258,11 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
           <div className="stat-row"><span>Propellant lasts</span><b>{budget.supportedYears === Infinity ? 'No yearly use' : budget.supportedYears > 100 ? 'Over 100 years' : `${budget.supportedYears.toFixed(1)} years`}</b></div>
         </div> : <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>{lifetimeIssue ?? 'Check the masses, propellant and Isp on the Spacecraft page.'}</span></div>}
       </div>
+      <p className="ops-note" role="status">{perigeeKm > DRAG_CEILING_KM ? 'Air drag is not counted above 1,000 km, so space weather makes no difference to this budget.' : describeDensity(weather, density, 'mission', perigeeKm)}</p>
     </Card>
 
     {plan && <Card title="Schedule" icon={<CalendarClock size={17} />}><Schedule plan={plan} /></Card>}
 
-    <div className="report-disclaimer"><b>WHAT THIS MODEL ASSUMES</b><p>Two-body orbit from 1 January 2026 with no J2 drift, so real pass times move away from these within days. Earth’s shadow is a cylinder. The battery starts full and the recorder empty; solar panels produce their average sunlit power. Daylight means the Sun is at least {MIN_SUN_ELEVATION_DEG}° above the target. Links run at the design rate for the whole contact. Drag uses a fixed exponential atmosphere, Cd {DRAG_COEFFICIENT} and the full panel area{budget ? ` (${budget.dragAreaM2.toFixed(2)} m²)` : ''}; real density varies several-fold with solar activity. For learning and early design, not for operating a spacecraft.</p></div>
+    <div className="report-disclaimer"><b>WHAT THIS MODEL ASSUMES</b><p>Two-body orbit from 1 January 2026 with no J2 drift, so real pass times move away from these within days. Earth’s shadow is a cylinder. The battery starts full and the recorder empty; solar panels produce their average sunlit power. Daylight means the Sun is at least {MIN_SUN_ELEVATION_DEG}° above the target. Links run at the design rate for the whole contact. Drag uses a globally averaged atmosphere held at one level of solar activity, Cd {DRAG_COEFFICIENT} and the full panel area{budget ? ` (${budget.dragAreaM2.toFixed(2)} m²)` : ''}; real density varies several-fold over the solar cycle. For learning and early design, not for operating a spacecraft.</p></div>
   </div>;
 }

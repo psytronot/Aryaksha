@@ -354,8 +354,11 @@ export type LifetimeBudget = {
   disposalMs: number; disposalKind: 'lower' | 'raise'; reserveMs: number; requiredMs: number; marginMs: number; supportedYears: number;
 };
 
-/** Splits the available ΔV over drag make-up, avoidance manoeuvres, disposal and a reserve. */
-export function lifetimeBudget(mission: Mission, payload: Payload, spacecraft: Spacecraft, orbit: OrbitDesign, settings: LifetimeSettings): LifetimeBudget {
+/**
+ * Splits the available ΔV over drag make-up, avoidance manoeuvres, disposal and a reserve. `activity` is the
+ * activity index to hold for the whole mission; left out, air density is for medium solar activity.
+ */
+export function lifetimeBudget(mission: Mission, payload: Payload, spacecraft: Spacecraft, orbit: OrbitDesign, settings: LifetimeSettings, activity?: number): LifetimeBudget {
   const propulsion = propulsionAnalysis(spacecraft, payload.massKg);
   const perigeeKm = orbit.a * (1 - orbit.e) - EARTH_RADIUS, apogeeRadius = orbit.a * (1 + orbit.e);
   const faces = [spacecraft.busWidthM * spacecraft.busHeightM, spacecraft.busWidthM * spacecraft.busDepthM, spacecraft.busHeightM * spacecraft.busDepthM];
@@ -363,7 +366,7 @@ export function lifetimeBudget(mission: Mission, payload: Payload, spacecraft: S
   const speedMs = Math.sqrt(MU / (perigeeKm + EARTH_RADIUS)) * 1000;
   // Perigee density for the whole orbit and the lighter end-of-life mass both overestimate drag.
   const dragMsPerYear = perigeeKm > DRAG_CEILING_KM || propulsion.dryPlusPayloadKg <= 0 ? 0
-    : 0.5 * atmosphericDensity(perigeeKm) * speedMs ** 2 * DRAG_COEFFICIENT * dragAreaM2 / propulsion.dryPlusPayloadKg * YEAR_S;
+    : 0.5 * atmosphericDensity(perigeeKm, activity) * speedMs ** 2 * DRAG_COEFFICIENT * dragAreaM2 / propulsion.dryPlusPayloadKg * YEAR_S;
   const speed = (radius: number, a: number) => Math.sqrt(MU * (2 / radius - 1 / a)) * 1000;
   const disposalKind = perigeeKm <= LOW_ORBIT_CEILING_KM ? 'lower' : 'raise';
   let disposalMs: number;

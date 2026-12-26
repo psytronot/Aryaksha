@@ -1,8 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, ArrowRight, Battery, BookOpen, Calculator, Check, CircleHelp, Cpu, Download,
-  Gauge, Globe2, Info, Layers3, Library, Orbit, Play, Radio, RefreshCw, Rocket, Ruler,
-  Satellite, Search, Settings2, Target, Thermometer, TriangleAlert, Wrench, Zap
+  Activity, ArrowRight, Battery, BookOpen, Calculator, Check, CircleHelp, Cpu, Download, FolderOpen,
+  Gauge, Globe2, Info, Layers3, Library, Link2, Menu, Orbit, Play, Printer, Radio, RefreshCw, Rocket, Ruler, Save,
+  Satellite, Search, Settings2, Target, Thermometer, TriangleAlert, Wrench, X, Zap
 } from 'lucide-react';
 const Earth3DScene = lazy(() => import('./Earth3DScene'));
 import NumberInput from './NumberInput';
@@ -19,6 +19,7 @@ const TelemetryIntelligenceView = lazy(() => import('./TelemetryIntelligenceView
 const FaultDiagnosisView = lazy(() => import('./FaultDiagnosisView'));
 const FleetConstellationView = lazy(() => import('./fleet/FleetConstellationView'));
 const ModelEvaluationView = lazy(() => import('./evaluation/ModelEvaluationView'));
+const SavedMissionsView = lazy(() => import('./SavedMissionsView'));
 const EngineeringKnowledgeView = lazy(() => import('./knowledge/EngineeringKnowledgeView'));
 import { EARTH_RADIUS, orbitalSummary, propagateState, sampleOrbit, stateToLla } from './orbit';
 import { getGlossaryEntries, getGlossaryEntry, GlossaryEntry } from './glossary';
@@ -29,6 +30,10 @@ import {
   propulsionAnalysis, maneuverDeltaV, adcsAnalysis, powerAnalysis, thermalAnalysis,
   communicationsAnalysis, systemVerification, formatNumber, orbitInputError, targetCoordinates, type RevisitStatus
 } from './engineering';
+import {
+  INPUT_FIELDS, isMissionHash, MISSION_TYPES, missionLink, missionName, readMissionHash, saveMission, type MissionDesign
+} from './missionFile';
+import { fileName } from './files';
 
 const missionDefaults: Mission = {
   name: 'AgriWatch-01', type: 'Earth Observation', target: 'India',
@@ -47,7 +52,7 @@ const spacecraftDefaults: Spacecraft = {
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 
-type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'evaluation' | 'knowledge' | 'operations' | 'fleet' | 'faultDiagnosis';
+type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'saved' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'evaluation' | 'knowledge' | 'operations' | 'fleet' | 'faultDiagnosis';
 const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] = [
   { id: 'mission', label: 'Mission', icon: <Target size={16} />, group: 'DESIGN' },
   { id: 'payload', label: 'Payload', icon: <Globe2 size={16} />, group: 'DESIGN' },
@@ -65,11 +70,20 @@ const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] =
   { id: 'analysis', label: 'Engineering Analysis', icon: <Layers3 size={16} />, group: 'RUN' },
   { id: 'verification', label: 'Verification', icon: <Check size={16} />, group: 'RUN' },
   { id: 'evaluation', label: 'Model Evaluation', icon: <Ruler size={16} />, group: 'RUN' },
+  { id: 'saved', label: 'Saved Missions', icon: <FolderOpen size={16} />, group: 'OUTPUT' },
   { id: 'report', label: 'Design Report', icon: <Download size={16} />, group: 'OUTPUT' },
   { id: 'instructions', label: 'Instructions & Glossary', icon: <BookOpen size={16} />, group: 'LEARN' },
   { id: 'knowledge', label: 'Engineering Knowledge', icon: <Library size={16} />, group: 'LEARN' },
   { id: 'tools', label: 'Calculator & Reference', icon: <Calculator size={16} />, group: 'TOOLS' }
 ];
+
+const defaultDesign: MissionDesign = {
+  mission: missionDefaults, payload: payloadDefaults, spacecraft: spacecraftDefaults,
+  orbit: orbitFromAltitude(550, 97.6), maneuver: { altitudeKm: 700, inclinationDeg: 97.6 }
+};
+type OpenedDesign = { design: MissionDesign; savedId: string | null };
+/** Two designs with the same values have the same key. */
+const designKey = (design: MissionDesign) => JSON.stringify(design);
 
 const REVISIT_NOTES: Record<RevisitStatus, string> = {
   MEASURED: 'Longest gap between passes over the target, sampled over 48 hours.',
@@ -78,27 +92,46 @@ const REVISIT_NOTES: Record<RevisitStatus, string> = {
   UNKNOWN_TARGET: 'The target is not recognised, so revisit cannot be calculated. Enter it as latitude, longitude.'
 };
 
+const HOME_TITLE = document.title;
+
 function App() {
-  const [mission, setMission] = useState(missionDefaults);
-  const [payload, setPayload] = useState(payloadDefaults);
-  const [spacecraft, setSpacecraft] = useState(spacecraftDefaults);
-  const [orbitInput, setOrbitInput] = useState<OrbitDesign>(orbitFromAltitude(550, 97.6));
+  // A share link opens its mission straight away; otherwise the sample mission is shown.
+  const [link] = useState(() => readMissionHash(window.location.hash));
+  const linked = link && 'design' in link ? link.design : null;
+  const start = linked ?? defaultDesign;
+  const [mission, setMission] = useState(start.mission);
+  const [payload, setPayload] = useState(start.payload);
+  const [spacecraft, setSpacecraft] = useState(start.spacecraft);
+  const [orbitInput, setOrbitInput] = useState<OrbitDesign>(start.orbit);
   // Everything downstream reads the last orbit that can be propagated. Half-typed or impossible
   // values stay on the form, fail Verification and never reach the simulation.
   const orbitIssue = orbitInputError(orbitInput);
   const usableOrbit = useRef(orbitInput);
   if (!orbitIssue) usableOrbit.current = orbitInput;
   const orbit = usableOrbit.current;
-  const [view, setView] = useState<View>('mission');
+  const [view, setView] = useState<View>(linked ? 'report' : 'mission');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [coachEnabled, setCoachEnabled] = useState(() => localStorage.getItem('orbital-lab-coach-enabled') !== 'false');
   const [running, setRunning] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [playback, setPlayback] = useState(20);
   const [notice, setNotice] = useState('');
-  const [selectedPreset, setSelectedPreset] = useState('Sun-Synchronous Reference');
-  const [maneuverAltitude, setManeuverAltitude] = useState(700);
-  const [maneuverInclination, setManeuverInclination] = useState(97.6);
+  const [selectedPreset, setSelectedPreset] = useState(linked ? 'Custom Orbit' : 'Sun-Synchronous Reference');
+  const [maneuverAltitude, setManeuverAltitude] = useState(start.maneuver.altitudeKm);
+  const [maneuverInclination, setManeuverInclination] = useState(start.maneuver.inclinationDeg);
+
+  const design = useMemo<MissionDesign>(() => ({
+    mission, payload, spacecraft, orbit: orbitInput, maneuver: { altitudeKm: maneuverAltitude, inclinationDeg: maneuverInclination }
+  }), [mission, payload, spacecraft, orbitInput, maneuverAltitude, maneuverInclination]);
+  const currentKey = useMemo(() => designKey(design), [design]);
+  // The design as it was last opened or saved. Anything different is work that opening another mission would lose.
+  const [keptKey, setKeptKey] = useState(currentKey);
+  const unsaved = currentKey !== keptKey;
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [linkKey, setLinkKey] = useState(linked ? currentKey : null);
+  const [linkNotice, setLinkNotice] = useState(Boolean(linked));
+  const [waiting, setWaiting] = useState<OpenedDesign | null>(null);
+  const [problem, setProblem] = useState(link && 'error' in link ? link.error : '');
 
   const summary = useMemo(() => orbitalSummary(orbit), [orbit]);
   const duration = Math.max(3600, summary.period * 2);
@@ -124,6 +157,20 @@ function App() {
   // Any route to another workspace dismisses the navigation drawer.
   useEffect(() => { setMobileNavOpen(false); }, [view]);
 
+  const pageLabel = nav.find(item => item.id === view)?.label;
+  useEffect(() => {
+    document.title = view === 'mission' ? HOME_TITLE : `${pageLabel} | Aryaksha`;
+  }, [view, pageLabel]);
+
+  const mainRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeMenu = () => { setMobileNavOpen(false); menuButtonRef.current?.focus({ preventScroll: true }); };
+  // The menu sits after the page header in reading order, so opening it moves focus there.
+  useEffect(() => {
+    if (mobileNavOpen) menuRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+  }, [mobileNavOpen]);
+
   // Every workspace opens at its own heading, not at the last page's scroll position.
   // The mission form sits below the welcome section, so only the brand button lands above it.
   const openedView = useRef<View>(view);
@@ -136,6 +183,8 @@ function App() {
     const top = view === 'mission' && !goingHome.current && shell
       ? shell.getBoundingClientRect().top + window.scrollY - (header?.getBoundingClientRect().height ?? 0)
       : 0;
+    // Keyboard and screen-reader users continue from the new page, not from the control that opened it.
+    if (!goingHome.current) mainRef.current?.focus({ preventScroll: true });
     goingHome.current = false;
     window.scrollTo({ top, behavior: 'instant' });
   }, [view]);
@@ -174,6 +223,48 @@ function App() {
     noticeTimer.current = window.setTimeout(() => setNotice(''), 2800);
   };
 
+  const openDesign = ({ design: next, savedId: id }: OpenedDesign) => {
+    setMission(next.mission); setPayload(next.payload); setSpacecraft(next.spacecraft); setOrbitInput(next.orbit);
+    setManeuverAltitude(next.maneuver.altitudeKm); setManeuverInclination(next.maneuver.inclinationDeg);
+    setSelectedPreset('Custom Orbit'); setSeconds(0); setRunning(false);
+    setKeptKey(designKey(next)); setSavedId(id);
+    setLinkKey(id ? null : designKey(next)); setLinkNotice(!id);
+    setWaiting(null); setProblem(''); setView('report');
+  };
+  const requestOpen = (next: OpenedDesign) => {
+    if (unsaved && designKey(next.design) !== currentKey) { setWaiting(next); window.scrollTo(0, 0); } else openDesign(next);
+  };
+
+  // A link pasted into a tab that already shows the app changes the address without reloading the page.
+  const onLink = useRef(() => {});
+  onLink.current = () => {
+    const pasted = readMissionHash(window.location.hash);
+    if (!pasted) return;
+    if ('error' in pasted) { clearMissionHash(); setProblem(pasted.error); window.scrollTo(0, 0); } else requestOpen({ design: pasted.design, savedId: null });
+  };
+  useEffect(() => {
+    const listener = () => onLink.current();
+    window.addEventListener('hashchange', listener);
+    return () => window.removeEventListener('hashchange', listener);
+  }, []);
+  // The address keeps the link only while it still describes what is on screen, so it is never copied out of date.
+  useEffect(() => { if (!waiting && linkKey !== currentKey) clearMissionHash(); }, [waiting, linkKey, currentKey]);
+
+  const save = (asCopy = false) => {
+    try {
+      const id = saveMission(localStorage, design, asCopy ? null : savedId);
+      setSavedId(id); setKeptKey(currentKey); setLinkKey(null); setLinkNotice(false); setProblem('');
+      flash(`${missionName(design)} saved in this browser.`);
+    } catch (error) { setProblem(`The mission was not saved. ${(error as Error).message}`); }
+  };
+
+  const copyLink = async (shared: MissionDesign) => {
+    let url: string;
+    try { url = missionLink(shared, window.location.href); } catch (error) { setProblem(`There is no link to copy. ${(error as Error).message}`); return; }
+    try { await navigator.clipboard.writeText(url); setProblem(''); flash('Link copied. Anyone who has it can read this mission.'); }
+    catch { setProblem('Your browser did not allow copying. Open the mission, then select its link in Saved Missions and copy it by hand.'); setView('saved'); }
+  };
+
   const updateOrbit = (patch: Partial<OrbitDesign>) => { setSelectedPreset('Custom Orbit'); setOrbitInput(current => ({ ...current, ...patch, a: EARTH_RADIUS + (patch.altitudeKm ?? current.altitudeKm) })); };
 
   const applyPreset = (name: string, altitude: number, inclination: number) => {
@@ -182,9 +273,20 @@ function App() {
     flash(`Applied ${name} concept.`);
   };
 
+  const reportLink = useMemo(() => { try { return missionLink(design, window.location.href); } catch { return null; } }, [design]);
+
+  const printReport = () => {
+    // Browsers offer the page title as the name of the PDF.
+    const title = document.title;
+    window.addEventListener('afterprint', () => { document.title = title; }, { once: true });
+    document.title = `${fileName(mission.name)}-design-report`;
+    window.print();
+  };
+
   const exportReport = () => {
     const lines = [
       'ARYAKSHA - STUDENT SPACECRAFT ENGINEERING REPORT',
+      `Created: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
       '',
       `Mission: ${mission.name}`, `Objective: ${mission.type}`, `Target: ${mission.target}`,
       `Revisit requirement: <= ${mission.revisitDays} days`, `Lifetime: ${mission.lifetimeYears} years`,
@@ -216,19 +318,22 @@ function App() {
       'VERIFICATION',
       ...verification.checks.map(check => `${check.pass ? 'PASS' : 'FAIL'} | ${check.id} | ${check.name} | ${formatNumber(check.value, 3)} ${check.unit} | limit ${formatNumber(check.limit, 3)} ${check.unit}`),
       '',
+      'ALL INPUTS',
+      ...inputRows(design).map(([label, value]) => `${label}: ${value}`), '',
       'MODEL FIDELITY',
       'Orbit: two-body Keplerian analytical propagation.',
       'SSO reference: Sun-Synchronous Reference (Two-Body Baseline — J2 Secular Drift Not Propagated).',
       'Molniya reference: Molniya Orbit (12h Two-Body Reference — Critical Inclination Not Locked).',
       'Coordinates: ECI to Earth-fixed WGS84 conversion.',
       'Power, thermal, communications and ADCS are preliminary educational engineering models.',
-      'Results are for learning and preliminary design, not flight certification.'
+      'Results are for learning and preliminary design, not flight certification.',
+      ...(reportLink ? ['', 'OPEN THIS MISSION IN ARYAKSHA', reportLink] : [])
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${mission.name || 'orbital-lab'}-engineering-report.txt`;
+    link.download = `${fileName(mission.name)}-engineering-report.txt`;
     link.click();
     URL.revokeObjectURL(url);
     flash('Engineering report exported.');
@@ -236,6 +341,7 @@ function App() {
 
   return (
     <div className={['app-shell', view === 'simulation' && 'simulation-active', coachEnabled && 'coach-enabled'].filter(Boolean).join(' ')}>
+      <a className="skip-link" href="#workspace" onClick={event => { event.preventDefault(); mainRef.current?.focus(); }}>Skip to the workspace</a>
       <header className="topbar">
         <button className="brand" onClick={() => { goingHome.current = view !== 'mission'; window.scrollTo(0, 0); setView('mission'); setMobileNavOpen(false); }}>
           <span className="brand-mark"><AryakshaMark size={40} /></span>
@@ -252,11 +358,11 @@ function App() {
           </nav>
         )}
         <div className="engine-status"><span /> PHYSICS ENGINE <b>READY</b></div>
-        <div className="topbar-actions"><button className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}><Layers3 size={17} /><span>ALL WORKSPACES</span></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-label={`Context Coach ${coachEnabled ? "on" : "off"}`} aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>COACH {coachEnabled ? "ON" : "OFF"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>HELP · DEFINITIONS</span></button></div>
+        <div className="topbar-actions"><button ref={menuButtonRef} className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}>{mobileNavOpen ? <X size={18} /> : <Menu size={18} />}<span>ALL WORKSPACES</span><span className="menu-word">{mobileNavOpen ? 'Close' : 'Menu'}</span></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-label={`Context Coach ${coachEnabled ? "on" : "off"}`} aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>COACH {coachEnabled ? "ON" : "OFF"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>HELP · DEFINITIONS</span></button></div>
       </header>
 
       {view === 'mission' && <>
-      <section className="welcome-hero">
+      <section className="welcome-hero" aria-label="Welcome">
         <HeroInstrument />
         <div className="welcome-copy">
         <h1>Explore Space.<br />Learn by Doing.<br />Build What’s Next.</h1>
@@ -269,7 +375,7 @@ function App() {
           <button className="welcome-feature" onClick={() => { setView('mission'); document.querySelector('.shell')?.scrollIntoView({ behavior: 'smooth' }); }}><img src="/brand/icon-build.webp" width={96} height={96} alt="" /><span><b>Build Projects</b><small>Turn curiosity into practical engineering work.</small></span></button>
         </div>
       </section>
-      <section className="about-lab" id="about-aryaksha"><img className="about-satellite" src="/brand/satellite.webp" width={1200} height={900} loading="lazy" alt="Gold-foil satellite with four solar panels and a dish antenna" /><div className="about-copy"><h2>A Space Lab for the Next Generation</h2><p>Aryaksha brings space exploration and engineering tools into one accessible place. Explore satellite movement, investigate orbital mechanics, experiment with preliminary spacecraft mission design and understand the engineering trade-offs behind a mission.</p><p>Whether you are taking your first steps into space science or building practical aerospace skills, Aryaksha is designed to help you learn by doing.</p><div className="about-emblem"><AryakshaMark size={72} /><p>Our emblem is अ, the first letter of <i>aksha</i>, Sanskrit for axis. It leans 23.44°, the same tilt as Earth’s axis.</p></div><div className="about-values"><span><Rocket size={19}/> Student focused</span><span><Globe2 size={19}/> Explore space data</span><span><Wrench size={19}/> Hands-on tools</span></div><small className="about-disclaimer">Some tools use public orbital data; simulations are educational models, not flight-certified systems.</small></div></section>
+      <section className="about-lab" id="about-aryaksha" aria-label="About the lab"><img className="about-satellite" src="/brand/satellite.webp" width={1200} height={900} loading="lazy" alt="Gold-foil satellite with four solar panels and a dish antenna" /><div className="about-copy"><h2>A Space Lab for the Next Generation</h2><p>Aryaksha brings space exploration and engineering tools into one accessible place. Explore satellite movement, investigate orbital mechanics, experiment with preliminary spacecraft mission design and understand the engineering trade-offs behind a mission.</p><p>Whether you are taking your first steps into space science or building practical aerospace skills, Aryaksha is designed to help you learn by doing.</p><div className="about-emblem"><AryakshaMark size={72} /><p>Our emblem is अ, the first letter of <i>aksha</i>, Sanskrit for axis. It leans 23.44°, the same tilt as Earth’s axis.</p></div><div className="about-values"><span><Rocket size={19}/> Student focused</span><span><Globe2 size={19}/> Explore space data</span><span><Wrench size={19}/> Hands-on tools</span></div><small className="about-disclaimer">Some tools use public orbital data; simulations are educational models, not flight-certified systems.</small></div></section>
       </>}
       <div className="shell">
         {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
@@ -279,7 +385,7 @@ function App() {
             <div key={group} className="nav-group">
               <small>{group}</small>
               {nav.filter(item => item.group === group).map(item => (
-                <button key={item.id} data-context-label={item.label} className={view === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setView(item.id); setMobileNavOpen(false); }}>
+                <button key={item.id} data-context-label={item.label} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setView(item.id); setMobileNavOpen(false); }}>
                   {item.icon}<span>{item.label}</span>
                 </button>
               ))}
@@ -293,17 +399,22 @@ function App() {
           </div>
         </aside>
 
-        <main className="main">
-          <nav id="mobile-navigation" aria-label="Mobile navigation" aria-hidden={!mobileNavOpen} className={mobileNavOpen ? 'mobile-nav-panel is-open' : 'mobile-nav-panel'}>{nav.map(item => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setView(item.id); setMobileNavOpen(false); }}>{item.icon}<span>{item.label}</span></button>)}</nav>
+        <main className="main" id="workspace" ref={mainRef} tabIndex={-1} aria-label={pageLabel}>
+          <nav id="mobile-navigation" ref={menuRef} onKeyDown={event => { if (event.key === 'Escape') closeMenu(); }} onBlur={event => { const next = event.relatedTarget; if (next && next !== menuButtonRef.current && !event.currentTarget.contains(next)) setMobileNavOpen(false); }} aria-label="Mobile navigation" aria-hidden={!mobileNavOpen} className={mobileNavOpen ? 'mobile-nav-panel is-open' : 'mobile-nav-panel'}>{nav.map(item => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { closeMenu(); setView(item.id); }}>{item.icon}<span>{item.label}</span></button>)}</nav>
           <div className="mission-strip">
             <div><small>ACTIVE MISSION</small><b>{mission.name}</b><span>{mission.type} · {mission.target}</span></div>
             <div className="mission-strip-actions">
+              <button data-context-label="Saved Missions" onClick={() => save()}><Save size={14} /> SAVE</button>
+              <button data-context-label="Saved Missions" onClick={() => copyLink(design)}><Link2 size={14} /> COPY LINK</button>
               <button data-context-label="Reset Simulation" onClick={() => { setSeconds(0); setRunning(false); }}><RefreshCw size={14} /> RESET SIM</button>
               <button data-context-label="Run Mission" className="run-button" onClick={() => { setPlaying(true); setView('simulation'); }}><Play size={14} /> RUN MISSION</button>
             </div>
           </div>
 
           {orbitIssue && view !== 'orbit' && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span><b>The orbit you entered cannot be used.</b> {orbitIssue} This page uses your last usable orbit: {formatNumber(orbit.altitudeKm, 0)} km at {formatNumber(orbit.i, 1)}°.</span><button type="button" onClick={() => setView('orbit')}>Fix the orbit</button></div>}
+          {problem && <div className="orbit-input-alert no-print" role="alert"><TriangleAlert size={16} /><span>{problem}</span><button type="button" onClick={() => setProblem('')}>Dismiss</button></div>}
+          {waiting && <div className="orbit-input-alert no-print" role="alert"><TriangleAlert size={16} /><span><b>Open {missionName(waiting.design)}?</b> Your changes to {missionName(design)} are not saved and will be lost.</span><button type="button" onClick={() => setWaiting(null)}>Keep my mission</button><button type="button" onClick={() => openDesign(waiting)}>Open it</button></div>}
+          {linkNotice && !waiting && <div className="orbit-input-alert no-print" role="status"><Link2 size={16} /><span><b>This mission came from a shared link.</b> Someone else chose its inputs. Save it to keep a copy in this browser.</span><button type="button" onClick={() => save()}>Save a copy</button><button type="button" onClick={() => setLinkNotice(false)}>Dismiss</button></div>}
           <Suspense fallback={<div role="status" className="page"><p>Loading workspace…</p></div>}>
           {view === 'mission' && <MissionView mission={mission} setMission={setMission} go={setView} />}
           {view === 'payload' && <PayloadView payload={payload} setPayload={setPayload} footprintRadiusKm={geometry.footprintRadiusKm} go={setView} />}
@@ -322,16 +433,29 @@ function App() {
           {view === 'verification' && <VerificationView verification={verification} />}
           {view === 'evaluation' && <ModelEvaluationView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} />}
           {view === 'knowledge' && <EngineeringKnowledgeView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} go={setView} />}
-          {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} summary={summary} geometry={geometry} verification={verification} onExport={exportReport} />}
+          {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} summary={summary} geometry={geometry} verification={verification} inputs={inputRows(design)} link={reportLink} onExport={exportReport} onPrint={printReport} />}
+          {view === 'saved' && <SavedMissionsView design={design} savedId={savedId} unsaved={unsaved} onSave={save} onOpen={saved => requestOpen({ design: saved.design, savedId: saved.id })} onCopyLink={copyLink} onDeleted={id => { if (id === savedId) setSavedId(null); }} />}
           {view === 'instructions' && <InstructionsView />}
           {view === 'tools' && <ToolsView />}
           </Suspense>
           {coachEnabled && <ContextCoach view={view} />}
         </main>
       </div>
-      {notice && <div className="toast"><Check size={15} /> {notice}</div>}
+      <div aria-live="polite">{notice && <div className="toast"><Check size={15} /> {notice}</div>}</div>
     </div>
   );
+}
+
+function clearMissionHash() {
+  if (isMissionHash(window.location.hash)) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+}
+
+/** Every input with its unit, for the report. */
+function inputRows(design: MissionDesign): [string, string][] {
+  return (['mission', 'payload', 'spacecraft', 'orbit'] as const).flatMap(part => INPUT_FIELDS[part].map((field): [string, string] => {
+    const value = String((design[part] as Record<string, string | number>)[field.key]);
+    return [field.label, 'unit' in field && field.unit ? `${value} ${field.unit}` : value];
+  }));
 }
 
 function PageHeader({ eyebrow, title, text, action }: { eyebrow: string; title: string; text: string; action?: React.ReactNode }) {
@@ -345,7 +469,7 @@ function MissionView({ mission, setMission, go }: { mission: Mission; setMission
       <Card title="Mission requirements" icon={<Target size={17} />}>
         <div className="field-grid">
           <Field label="MISSION NAME" value={mission.name} onChange={v => setMission(x => ({ ...x, name: v }))} />
-          <SelectField label="MISSION TYPE" value={mission.type} options={['Earth Observation','Communications','Weather & Climate','Science','Technology Demonstration']} onChange={v => setMission(x => ({ ...x, type: v }))} />
+          <SelectField label="MISSION TYPE" value={mission.type} options={MISSION_TYPES} onChange={v => setMission(x => ({ ...x, type: v }))} />
           <Field label="TARGET / REGION" value={mission.target} onChange={v => setMission(x => ({ ...x, target: v }))} />
           <Field label="REVISIT REQUIREMENT" value={mission.revisitDays} unit="days" type="number" onChange={v => setMission(x => ({ ...x, revisitDays: Number(v) }))} />
           <Field label="MISSION LIFETIME" value={mission.lifetimeYears} unit="years" type="number" onChange={v => setMission(x => ({ ...x, lifetimeYears: Number(v) }))} />
@@ -637,7 +761,7 @@ function AnalysisView({ mission, orbit, geometry, power, thermal, comms, adcs, p
   return <div className="page">
     <PageHeader eyebrow="06 · ENGINEERING ANALYSIS" title="See where the spacecraft succeeds or fails." text="Every module consumes the mission, payload, spacecraft and orbit model. The models are labelled so students know what the numbers mean." />
     <div className="analysis-banner"><div><b>CONNECTED ENGINEERING MODEL</b><span>Changing one design variable recalculates the dependent modules.</span></div><div><strong style={geometry.passesWithinRequirement ? undefined : { color: 'var(--red)' }}>{geometry.passesWithinRequirement ? 'MISSION GEOMETRY PASS' : 'MISSION GEOMETRY FAIL'}</strong><small>Target: {mission.target} · {orbit.altitudeKm} km</small></div></div>
-    <div className="analysis-grid">{modules.map(module => <div className="analysis-card" key={module.title}><div className="analysis-card-head"><span>{module.icon}</span><b>{module.title}</b><em className={module.status ? 'status pass' : 'status fail'}>{module.status ? 'PASS' : 'FAIL'}</em></div>{module.metrics.map(([k,v]) => <div data-context-label={k} className="analysis-metric" key={k}><span className="result-label">{k}<HelpTip label={k} /></span><b>{v}</b></div>)}<p>{module.note}</p></div>)}</div>
+    <div className="analysis-grid">{modules.map(module => <div className="analysis-card" key={module.title}><div className="analysis-card-head"><span>{module.icon}</span><b role="heading" aria-level={2}>{module.title}</b><em className={module.status ? 'status pass' : 'status fail'}>{module.status ? 'PASS' : 'FAIL'}</em></div>{module.metrics.map(([k,v]) => <div data-context-label={k} className="analysis-metric" key={k}><span className="result-label">{k}<HelpTip label={k} /></span><b>{v}</b></div>)}<p>{module.note}</p></div>)}</div>
     <div className="coupling-card"><div className="panel-title"><RefreshCw size={16} /> DESIGN CHANGE → CONSEQUENCES</div><div className="coupling-flow" tabIndex={0} role="region" aria-label="How altitude affects the design"><span>Altitude {orbit.altitudeKm} km</span><ArrowRight size={15}/><span>Period {formatNumber(2*Math.PI*Math.sqrt(orbit.a**3/398600.4418)/60,2)} min</span><ArrowRight size={15}/><span>Footprint {formatNumber(geometry.footprintRadiusKm,1)} km</span><ArrowRight size={15}/><span>Revisit {formatNumber(geometry.revisitDays,2)} d</span></div></div>
   </div>;
 }
@@ -646,13 +770,17 @@ function VerificationView({ verification }: { verification: ReturnType<typeof sy
   return <div className="page">
     <PageHeader eyebrow="07 · VERIFICATION" title="Prove the design meets the requirements." text="A result is useful only when the requirement, calculated value, limit and model are visible together." />
     <div className="verification-summary"><div><small>PASS</small><b>{verification.passCount}</b></div><div><small>FAIL</small><b>{verification.failCount}</b></div><div><small>TOTAL</small><b>{verification.checks.length}</b></div><div className="verification-note"><TriangleAlert size={17}/><span>Failures are design problems to investigate, not hidden warnings.</span></div></div>
-    <div className="verification-table">{verification.checks.map(check => <div className="verification-row" key={check.id}><div><small>{check.id}</small><b className="result-label">{check.name}<HelpTip label={check.name} /></b></div><span>{formatNumber(check.value,3)} {check.unit}</span><span>Limit {formatNumber(check.limit,3)} {check.unit}</span><strong className={check.pass ? 'pass-text' : 'fail-text'}>{check.pass ? 'PASS' : 'FAIL'}</strong></div>)}</div>
+    <VerificationTable checks={verification.checks} />
   </div>;
 }
 
-function ReportView({ mission, payload, spacecraft, orbit, summary, geometry, verification, onExport }: { mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign; summary: ReturnType<typeof orbitalSummary>; geometry: ReturnType<typeof missionGeometry>; verification: ReturnType<typeof systemVerification>; onExport: () => void }) {
+function VerificationTable({ checks }: { checks: ReturnType<typeof systemVerification>['checks'] }) {
+  return <div className="verification-table">{checks.map(check => <div className="verification-row" key={check.id}><div><small>{check.id}</small><b className="result-label">{check.name}<HelpTip label={check.name} /></b></div><span>{formatNumber(check.value,3)} {check.unit}</span><span>Limit {formatNumber(check.limit,3)} {check.unit}</span><strong className={check.pass ? 'pass-text' : 'fail-text'}>{check.pass ? 'PASS' : 'FAIL'}</strong></div>)}</div>;
+}
+
+function ReportView({ mission, payload, spacecraft, orbit, summary, geometry, verification, inputs, link, onExport, onPrint }: { mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign; summary: ReturnType<typeof orbitalSummary>; geometry: ReturnType<typeof missionGeometry>; verification: ReturnType<typeof systemVerification>; inputs: [string, string][]; link: string | null; onExport: () => void; onPrint: () => void }) {
   return <div className="page">
-    <PageHeader eyebrow="08 · DESIGN REPORT" title="A traceable preliminary spacecraft design." text="The report preserves inputs, assumptions, model fidelity, derived results and verification outcomes." action={<button className="primary" onClick={onExport}><Download size={15}/> Export report</button>} />
+    <PageHeader eyebrow="08 · DESIGN REPORT" title="A traceable preliminary spacecraft design." text="The report preserves inputs, assumptions, model fidelity, derived results and verification outcomes." action={<div className="report-actions"><button className="primary" onClick={onPrint}><Printer size={15}/> Print or save as PDF</button><button onClick={onExport}><Download size={15}/> Export report</button></div>} />
     <div className="report-hero"><div><small>MISSION</small><h2>{mission.name}</h2><p>{mission.type} · {mission.target}</p></div><div><small>VERIFICATION</small><b>{verification.passCount}/{verification.checks.length}</b><span>requirements passing</span></div></div>
     <div className="report-grid">
       <Card title="Mission & payload" icon={<Target size={16}/>}><ReportRow k="Revisit requirement" v={`≤ ${mission.revisitDays} days`}/><ReportRow k="Lifetime" v={`${mission.lifetimeYears} years`}/><ReportRow k="Payload" v={payload.name}/><ReportRow k="Payload mass" v={`${payload.massKg} kg`}/><ReportRow k="Resolution requirement" v={`${payload.resolutionM} m`}/><ReportRow k="Estimated nadir GSD" v={`${formatNumber(verification.performance.gsdM,2)} m`}/></Card>
@@ -660,6 +788,9 @@ function ReportView({ mission, payload, spacecraft, orbit, summary, geometry, ve
       <Card title="Mission geometry" icon={<Target size={16}/>}><ReportRow k="Footprint radius" v={`${formatNumber(geometry.footprintRadiusKm,1)} km`}/><ReportRow k="48 h revisit estimate" v={`${formatNumber(geometry.revisitDays,2)} days`}/><ReportRow k="FOV" v={`${payload.fovDeg}°`}/></Card>
       <Card title="Spacecraft" icon={<Satellite size={16}/>}><ReportRow k="Wet mass" v={`${formatNumber(verification.massKg,2)} kg`}/><ReportRow k="Usable battery" v={`${formatNumber(verification.power.usableBatteryWh,1)} Wh`}/><ReportRow k="Propellant" v={`${spacecraft.propellantKg} kg`}/><ReportRow k="Downlink" v={`${spacecraft.downlinkMbps} Mbps`}/><ReportRow k="Data margin" v={`${formatNumber(verification.comms.dataMarginGbPerDay,2)} GB/day`}/></Card>
     </div>
+    <div className="report-section"><Card title="Requirement checks" icon={<Check size={16}/>}><VerificationTable checks={verification.checks} /></Card></div>
+    <div className="report-section"><Card title="All inputs" icon={<Settings2 size={16}/>}><div className="report-inputs">{inputs.map(([k, v]) => <ReportRow key={k} k={k} v={v} />)}</div></Card></div>
+    {link && <p className="print-only"><a href={link}>Open this mission in Aryaksha</a>. Printed {new Date().toLocaleDateString(undefined, { dateStyle: 'long' })}.</p>}
     <div className="prototype-banner"><b>FUNCTIONAL PROTOTYPE</b><span>Educational preliminary mission-design software. Not flight-certified engineering software.</span></div><div className="report-disclaimer"><b>MODEL FIDELITY & ASSUMPTIONS</b><p>Keplerian propagation omits J2, drag, SRP and third-body gravity. Geometry is sampled over 48 h. Power, thermal, communications, ADCS and optical GSD are preliminary engineering models. Verification is requirement screening under declared assumptions, not flight certification.</p></div>
   </div>;
 }
@@ -685,7 +816,7 @@ function InstructionsView(){
       ['05','Simulation','Run the propagated state and inspect altitude, position, velocity and WGS84 coordinates.'],
       ['06','Engineering Analysis','Inspect mission geometry, ADCS, propulsion, power, thermal and communications consequences.'],
       ['07','Verification','Read each requirement beside its calculated value and limit. Investigate every FAIL.'],
-      ['08','Design Report','Export inputs, key results, verification status and model-fidelity assumptions.']
+      ['08','Design Report','Print, save as PDF or export the inputs, key results, verification status and model-fidelity assumptions. Use Saved Missions to keep the design or share it by link.']
     ].map(([n,t,b])=><div className="instruction-step" key={n}><b>{n}</b><div><strong>{t}</strong><span>{b}</span></div></div>)}</div></Card>
     <div className="instruction-grid">
       <Card title="Where the calculations happen" icon={<Layers3 size={17}/>}><div className="architecture-list">
@@ -709,7 +840,30 @@ function InstructionsView(){
   </div>;
 }
 function GlossaryRow({entry}:{entry:GlossaryEntry}){return <div className="glossary-row"><div className="glossary-term"><b>{entry.term}</b>{entry.acronym&&<small>{entry.acronym}</small>}</div><p>{entry.definition}</p>{entry.calculation&&<div><small>CALCULATION</small><span>{entry.calculation}</span></div>}{entry.why&&<div><small>WHY IT MATTERS</small><span>{entry.why}</span></div>}<div className="glossary-meta"><span>{entry.units||'N/A'}</span><span>{entry.fidelity||'Engineering definition'}</span></div></div>}
-function HelpTip({label}:{label:string}){const entry=getGlossaryEntry(label);if(!entry)return null;return <span className="help-tip"><button type="button" aria-label={`Explain ${entry.term}`}><CircleHelp size={11}/></button><span className="help-popover"><strong>{entry.term}{entry.acronym?` · ${entry.acronym}`:''}</strong><span>{entry.definition}</span>{entry.calculation&&<small>{entry.calculation}</small>}</span></span>}
+function HelpTip({ label }: { label: string }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  const touched = useRef(false);
+  const id = useId();
+  // iPhone Safari does not focus a tapped button, so opening cannot rely on focus or hover alone.
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, [open]);
+  const entry = getGlossaryEntry(label);
+  if (!entry) return null;
+  return <span ref={root} className={open ? 'help-tip is-open' : 'help-tip'} onPointerEnter={event => { if (event.pointerType === 'mouse') setOpen(true); }} onPointerLeave={event => { if (event.pointerType === 'mouse') setOpen(false); }}>
+    <button type="button" aria-label={`Explain ${entry.term}`} aria-expanded={open} aria-describedby={id}
+      onPointerDown={event => { touched.current = event.pointerType !== 'mouse'; }}
+      onClick={() => setOpen(current => touched.current ? !current : true)}
+      onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setOpen(true); }} onBlur={() => setOpen(false)}><CircleHelp size={14} /></button>
+    <span className="help-popover" id={id}><strong>{entry.term}{entry.acronym ? ` · ${entry.acronym}` : ''}</strong><span>{entry.definition}</span>{entry.calculation && <small>{entry.calculation}</small>}</span>
+  </span>;
+}
 
 function ContextCoach({ view }: { view: View }) {
   const [expanded, setExpanded] = useState(false);
@@ -917,6 +1071,7 @@ function contextEntry(label: string | null, view: View): GlossaryEntry {
     'Orbit Determination': { term: 'Orbit determination', definition: 'Estimates a satellite’s position and velocity, with their uncertainty, from range, angle and range-rate tracking.', calculation: 'Three position fixes give a first orbit. Weighted least squares then fits every observation, and an extended Kalman filter repeats the work one observation at a time.', why: 'Every prediction, manoeuvre and pass plan depends on knowing where the satellite is and how sure you are.', fidelity: 'Central gravity, J2 and simple drag; no light-time, refraction or station-bias corrections.' },
     'Engineering Analysis': { term: 'Engineering analysis', definition: 'Evaluates mission geometry and coupled subsystem budgets from the current design inputs.', calculation: 'ADCS, power, thermal, communications, propulsion and payload checks consume shared model inputs.', why: 'A coupled model exposes design consequences instead of isolated calculator results.', fidelity: 'Mixed analytical and preliminary subsystem models.' },
     Verification: { term: 'Verification', acronym: 'V&V', definition: 'Compares calculated quantities against explicit requirements or engineering limits.', calculation: 'Each check applies a declared pass/fail inequality to a calculated value.', why: 'Verification makes the design decision traceable and exposes failures that need investigation.', fidelity: 'Preliminary requirement screening.' },
+    'Saved Missions': { term: 'Saved missions', definition: 'Keeps designs in this browser and turns a design into a link that anyone can open.', calculation: 'The link carries every input. Results are calculated again when it is opened, so they always match the current models.', why: 'A design that can be reopened and passed on can be reviewed, compared and improved.', fidelity: 'Stored on this device only; there is no account or online copy.' },
     'Design Report': { term: 'Design report', definition: 'Packages the current requirements, inputs, derived results, assumptions and verification status.', calculation: 'Report values are read from the same shared model used by simulation and analysis.', why: 'Traceability makes a design study reproducible and reviewable.', fidelity: 'Study/report output; not flight certification.' },
     'Instructions & Glossary': { term: 'On-board tutor & glossary', definition: 'Explains engineering terms, calculations, workflow and model limitations used throughout Aryaksha.', calculation: 'The Coach resolves the UI item under the cursor or keyboard focus to a canonical engineering definition.', why: 'The lab teaches the reasoning behind a result rather than only displaying a number.', fidelity: 'Educational guidance layer.' },
     'Calculator & Reference': { term: 'Engineering calculator & reference', definition: 'Provides local calculations and reference material for independently checking engineering quantities.', calculation: 'Calculator outputs are independent checks; the simulation state remains the source of truth for propagated spacecraft state.', why: 'Independent reproduction is a core engineering practice.', fidelity: 'Educational reference tool.' }
@@ -933,7 +1088,7 @@ function ToolsView() {
   return <div className="page"><PageHeader eyebrow="10 · TOOLS" title="Engineering tools without leaving the lab." text="Use the calculator to reproduce a number from the simulation. This is intentionally local and API-free." /><div className="tools-grid"><ScientificCalculator /><Card title="Reference model chain" icon={<Cpu size={17}/>}><Flow items={['Requirements','Inputs','Physics model','State vector','Derived quantities','Verification']} /><div className="reference-list"><p><b>Keplerian:</b> transparent two-body propagation.</p><p><b>SGP4:</b> available in the preserved tracking engine for TLE-based satellite analysis.</p><p><b>Coordinates:</b> ECI → ECEF → WGS84 latitude/longitude/altitude.</p><p><b>Traceability:</b> animation and result sheets should read from the same propagated state.</p></div></Card></div></div>;
 }
 
-function Card({ title, icon, children }: { title:string; icon:React.ReactNode; children:React.ReactNode }) { return <section data-context-label={title} className="card"><div className="card-head"><span>{icon}</span><b>{title}</b></div>{children}</section>; }
+function Card({ title, icon, children }: { title:string; icon:React.ReactNode; children:React.ReactNode }) { return <section data-context-label={title} className="card"><div className="card-head"><span>{icon}</span><b role="heading" aria-level={2}>{title}</b></div>{children}</section>; }
 function fieldControlId(label:string) { return `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`; }
 function Field({ label, value, unit, type='text', onChange }: { label:string; value:string|number; unit?:string; type?:string; onChange:(v:string)=>void }) {
   const id = fieldControlId(label);

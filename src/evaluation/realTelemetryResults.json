@@ -1,0 +1,76 @@
+{
+  "readings": 303493,
+  "stretches": 2123,
+  "recordings": 127,
+  "scores": [
+    {
+      "threshold": 3,
+      "faulty": 113,
+      "found": 100,
+      "healthy": 416,
+      "falseAlarms": 85
+    },
+    {
+      "threshold": 3.5,
+      "faulty": 113,
+      "found": 98,
+      "healthy": 416,
+      "falseAlarms": 61
+    },
+    {
+      "threshold": 4,
+      "faulty": 113,
+      "found": 92,
+      "healthy": 416,
+      "falseAlarms": 44
+    },
+    {
+      "threshold": 4.5,
+      "faulty": 113,
+      "found": 87,
+      "healthy": 416,
+      "falseAlarms": 29
+    },
+    {
+      "threshold": 5,
+      "faulty": 113,
+      "found": 85,
+      "healthy": 416,
+      "falseAlarms": 19
+    },
+    {
+      "threshold": 6,
+      "faulty": 113,
+      "found": 79,
+      "healthy": 416,
+      "falseAlarms": 12
+    },
+    {
+      "threshold": 8,
+      "faulty": 113,
+      "found": 65,
+      "healthy": 416,
+      "falseAlarms": 10
+    }
+  ],
+  "trainingAtDefault": {
+    "faulty": 321,
+    "found": 239,
+    "healthy": 1273,
+    "falseAlarms": 86
+  },
+  "byGroup": {
+    "magnetometers": {
+      "faulty": 86,
+      "found": 74,
+      "healthy": 251,
+      "falseAlarms": 5
+    },
+    "photodiodes": {
+      "faulty": 27,
+      "found": 13,
+      "healthy": 165,
+      "falseAlarms": 24
+    }
+  }
+}

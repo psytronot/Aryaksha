@@ -74,3 +74,19 @@ describe('the space station along NASA’s published orbit', { timeout: 120_000 
     expect(errorAfterADayKm(run({}))).toBeGreaterThan(2 * errorAfterADayKm(estimated));
   });
 });
+
+describe('the space station through a real reboost', { timeout: 120_000 }, () => {
+  it('sizes the burn NASA lists, from its time alone', () => {
+    const { stations: sites } = JSON.parse(read('iss-reboost-reference.json')) as { stations: Record<string, number[]> };
+    // NASA's file: 2.0 m/s, starting 15 June 2024 04:10:00 and lasting 22 min 29 s. The middle of the burn is entered.
+    const { solved, batch, consistency } = estimateOrbit({
+      observations: parseObservationsCsv(read('iss-reboost-tracking.csv')), stations: Object.entries(sites).map(([name, [latDeg, lonDeg, altM]]) => ({ name, latDeg, lonDeg, altM })),
+      forces: { j2: true, drag: { cd: 2.45, areaM2: 1693.5, massKg: 473796.41 }, burns: [{ timeMs: Date.parse('2024-06-15T04:21:14Z'), deltaVMS: [0, 0, 0] }] },
+      noise: { rangeM: 1000, angleDeg: 0.1, rangeRateMS: 1.5 }, rejectSigma: 5, processNoiseUmS2: 10, solveFor: { drag: true, burns: true }
+    });
+    expect(batch.converged).toBe(true);
+    expect(consistency).not.toBe('larger');
+    const along = solved.find(s => s.type === 'burn' && s.axis === 1)!;
+    expect(Math.abs(along.value - 2)).toBeLessThan(0.1);
+  });
+});

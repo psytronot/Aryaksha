@@ -145,7 +145,7 @@
 .sat-track-look small,
 .sat-track-doppler-grid small {
   color: var(--muted);
-  font: 700 11px var(--font-data);
+  font: 700 12px var(--font-data);
   letter-spacing: .05em;
 }
 .sat-track-field input,
@@ -176,6 +176,9 @@
 .sat-track-search input {
   border: 0;
   background: transparent;
+}
+.sat-track-search > div:focus-within {
+  border-color: var(--cyan);
 }
 .sat-track-search input:focus {
   outline: none;
@@ -312,7 +315,7 @@
   padding: 10px 8px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font: 700 11px var(--font-data);
+  font: 700 12px var(--font-data);
   text-align: left;
   white-space: nowrap;
 }
@@ -356,7 +359,7 @@
 }
 .sat-track-sky .sat-track-sky-label {
   fill: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .sat-track-sky-path {
   fill: none;
