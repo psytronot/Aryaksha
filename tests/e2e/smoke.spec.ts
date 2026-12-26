@@ -102,6 +102,28 @@ test('mission analysis displays a structured service error and remains usable', 
   await expect(page.getByRole('heading', { name: 'Orbital Mission Analysis' })).toBeVisible();
 });
 
+test('mission analysis wakes a sleeping engine and retries by itself', async ({ page }) => {
+  let wakes = 0, attempts = 0;
+  // Same origin, so this also passes the enforced content security policy.
+  await page.route('**/api/mission-analysis/engine', route => route.fulfill({ json: { healthUrl: '/engine-health' } }));
+  await page.route('**/engine-health', route => { wakes += 1; return route.fulfill({ json: { status: 'ok' } }); });
+  await page.route('**/api/mission-analysis/orbit', route => {
+    attempts += 1;
+    return attempts === 1
+      ? route.fulfill({ status: 502, json: { error: 'Orekit service returned HTTP 429 after 3 attempt(s).', engineStarting: true } })
+      : route.fulfill({ status: 400, json: { error: 'Second attempt reached the engine.' } });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Mission Analysis', exact: true }).click();
+  await expect.poll(() => wakes).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Run analysis', exact: true }).click();
+
+  await expect(page.getByText('The orbit engine was asleep and is starting up.')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Second attempt reached the engine.', { timeout: 15_000 });
+  expect(attempts).toBe(2);
+});
+
 test('mobile mission analysis rejects an Earth-intersecting orbit without showing metrics', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
@@ -169,4 +191,44 @@ test('seasonal ground-track overlay matches equinox and solstice calibration', a
   expect(winterLatitude).toBeGreaterThan(-24);
   await expect(terminator).toHaveCount(2);
   await expect(groundTrack.first()).toBeVisible();
+});
+
+
+test('advanced Orbital Lab dynamics workspace propagates and compares a J2 trajectory', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Advanced Orbital Dynamics', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Advanced Orbital Dynamics' })).toBeVisible();
+  await page.getByRole('button', { name: 'Propagate and compare', exact: true }).click();
+  await expect(page.getByText('Propagation completed')).toBeVisible();
+  await expect(page.getByText('Earth J2 oblateness')).toBeVisible();
+  await expect(page.getByText(/POSITION DIFFERENCE/i)).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
+
+test('Orbital Lab telemetry workspace ingests CSV and surfaces subsystem anomalies', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Telemetry Intelligence', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Telemetry Intelligence' })).toBeVisible();
+  const csv = [
+    'timestamp,temperature_c,bus_voltage_v,operating_mode',
+    '2026-12-15T00:00:00Z,20,28,NOMINAL',
+    '2026-12-15T00:01:00Z,20.1,28,NOMINAL',
+    '2026-12-15T00:02:00Z,19.9,28.1,NOMINAL',
+    '2026-12-15T00:03:00Z,20.2,27.9,NOMINAL',
+    '2026-12-15T00:04:00Z,20,28,NOMINAL',
+    '2026-12-15T00:05:00Z,20.1,28,NOMINAL',
+    '2026-12-15T00:06:00Z,35,28,NOMINAL',
+    '2026-12-15T00:07:00Z,20.2,28,SAFE'
+  ].join('\n');
+  await page.getByLabel('Telemetry CSV file').setInputFiles({ name: 'telemetry.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.getByRole('button', { name: 'Analyze telemetry', exact: true }).click();
+  await expect(page.getByText('Analysis completed')).toBeVisible();
+  await expect(page.getByText('Thermal', { exact: true })).toBeVisible();
+  await expect(page.getByText('60 s')).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });

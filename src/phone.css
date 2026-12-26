@@ -1,0 +1,53 @@
+/* Phone layout for every workspace. Loaded with the app; the .app-shell prefix outranks the
+   stylesheets that individual workspaces load later, and !important is only for inline styles. */
+@media screen and (max-width: 800px) {
+  /* 16px stops iPhones zooming in when a field is tapped. */
+  .app-shell :is(input:not([type=checkbox], [type=radio], [type=range]), select, textarea) { font-size: 16px !important; }
+  .app-shell :is(button, select, summary, input:not([type=checkbox], [type=radio], [type=range])) { min-height: 44px; }
+  .app-shell summary { padding-block: 10px; }
+  .app-shell input:is([type=checkbox], [type=radio]) { width: 20px; height: 20px; flex: none; }
+  .app-shell label:has(> input:is([type=checkbox], [type=radio])) { min-height: 44px; }
+
+  /* Header and menu */
+  .app-shell .mobile-menu-button { width: auto; height: 44px; padding: 0 12px; gap: 7px; color: #fff; font: 600 13px var(--font-ui); }
+  .app-shell .mobile-menu-button .menu-word { display: inline !important; }
+  .app-shell .coach-setting { width: 44px; height: 44px; justify-content: center; padding: 0; }
+  .app-shell .mobile-nav-panel.is-open { max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); }
+
+  .app-shell .mobile-nav-panel.is-open { background: #0e122b; }
+  .app-shell .page { padding-top: 6px; }
+  .app-shell .page-header .primary { margin-top: 14px; }
+  .app-shell .report-actions .primary { margin-top: 0; }
+  .app-shell .mission-strip { align-items: stretch; flex-direction: column; }
+  .app-shell .mission-strip-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* Earth 3D: panels take the full width so their fields and labels fit. */
+  .app-shell :is(.earth3d-left-hud, .earth3d-right-hud) .earth3d-hud-card { grid-column: 1 / -1; max-width: none; }
+  .app-shell .earth-fullscreen-button svg { display: none; }
+
+  .app-shell :is(.od-checks, .od-choice) legend { float: none; width: 100%; margin-bottom: 4px; }
+
+  /* Long links and names wrap inside their card instead of widening it. */
+  .app-shell .report-grid { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .saved-link { flex-wrap: wrap; }
+  .app-shell .saved-link input { flex-basis: 160px; }
+
+  /* The help button stays small to look at, with a finger-sized area around it. */
+  .app-shell .help-tip > button { width: 32px; height: 32px; min-height: 32px; margin: -7px; }
+
+  /* Closed, the tutor is a small tab instead of a bar over the page. */
+  .app-shell .context-coach:not(.is-open) { width: auto; }
+  .app-shell .context-coach:not(.is-open) .coach-heading strong { display: none; }
+  .app-shell .context-coach:not(.is-open) .coach-head { min-height: 44px; }
+
+  /* Charts are drawn wide and shrink to fit, so their labels are drawn larger to stay readable. */
+  .app-shell .ground-track-svg text { font-size: 34px; }
+  .app-shell .ground-track-svg text[y="22"] { transform: translateY(12px); }
+  .app-shell .sat-track-world-labels text, .app-shell .sat-track-timeline text { font-size: 28px; }
+  .app-shell .sat-track-timeline { margin-bottom: 10px; }
+  .app-shell .sat-track-timeline-pass text { fill: #fff; pointer-events: auto; transform: translateY(-22px); }
+  .app-shell .od-plot text { font-size: 14px; }
+  .app-shell :is(.fleet-slots, .fleet-counts) text { font-size: 28px; }
+
+  .app-shell .calculator-memory button, .app-shell .calculator-keys button { min-height: 44px; }
+}

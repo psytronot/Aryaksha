@@ -1,0 +1,72 @@
+/* Orbit Determination workspace. Chart colours are deeper steps of verdigris and brass, checked for colour-blind separation. */
+.od{display:grid;gap:18px;--od-mark:#35a98b;--od-second:#c98a2b}
+.od .page-header{margin-bottom:0}
+.od-panel{min-width:0;margin:0;padding:20px;border:1px solid rgba(196,190,214,.18);border-radius:14px;background:rgba(25,31,68,.8)}
+.od-panel h2,.od-panel h3{margin:0 0 14px;font-size:18px}
+.od-panel h3{font-size:16px}
+.od-panel p{max-width:80ch;margin:0;color:#c8c4d2;font-size:14px;line-height:1.6}
+.od-panel>p+*{margin-top:14px}
+.od-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.od-fields+.od-fields,.od-checks+.od-fields,.od-fields+.od-checks,.od-checks+.od-checks,.od-fields+label,.od-choice+*{margin-top:16px}
+.od-field{display:grid;align-content:start;gap:7px;min-width:0;color:#cbc7d6;font-size:13px}
+.od-field input,.od-field textarea{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #3a4178;border-radius:8px;background:#0f1433;color:var(--ivory);font-size:14px}
+.od-field textarea[rows]{min-height:0}
+.od-field textarea{min-height:88px;line-height:1.5;resize:vertical}
+.od-field small{color:#aba8bd;font-size:12px;line-height:1.45}
+.od-checks,.od-choice{display:flex;flex-wrap:wrap;gap:10px 22px;margin:0;padding:0;border:0;color:#ddd8e2;font-size:14px}
+.od-checks legend,.od-choice legend{float:left;margin-right:4px;padding:0;color:#cbc7d6}
+.od-checks label,.od-choice label{display:flex;align-items:center;gap:8px;min-height:28px;cursor:pointer}
+.od-checks label:has(:disabled){color:#aba8bd;cursor:default}
+.od input[type=checkbox],.od input[type=radio]{width:17px;height:17px;margin:0;accent-color:var(--verdigris)}
+.od :is(input,textarea,button,summary):focus-visible{outline:2px solid var(--verdigris);outline-offset:2px}
+.od-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.od-primary,.od-secondary{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer}
+.od-primary{border:0;background:var(--brass);color:var(--ink)}
+.od-primary:hover{background:var(--brass-pale)}
+.od-primary:disabled{opacity:.65;cursor:default}
+.od-secondary{border:1px solid rgba(245,238,223,.34);background:transparent;color:var(--ivory);font-weight:600}
+.od-secondary:hover{border-color:var(--brass);color:var(--brass-pale)}
+.od-status{display:flex;gap:12px;align-items:flex-start}
+.od-status>svg{flex:none;margin-top:2px}
+.od-status strong{display:block;margin-bottom:4px;font-size:17px}
+.od-status.is-error{border-color:#b45353;color:#fecaca}
+.od-status.is-warning{border-color:#946c2d}
+.od-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+.od-tiles .od-panel{padding:16px}
+.od-tiles span{display:block;margin-bottom:6px;color:#b5b1c6;font-size:13px}
+.od-tiles strong{font-size:19px}
+.od-tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:18px}
+.od-scroll{overflow-x:auto}
+.od-scroll table{width:100%;border-collapse:collapse;font-size:14px}
+.od-scroll th,.od-scroll td{padding:9px 0 9px 14px;border-bottom:1px solid rgba(196,190,214,.14);text-align:right;white-space:nowrap}
+.od-scroll :is(th,td):first-child{padding-left:0;text-align:left}
+.od-scroll thead th{color:#b5b1c6;font-size:12.5px;font-weight:600}
+.od-scroll tbody th{font-weight:600}
+.od-scroll tbody tr:last-child>*{border-bottom:0}
+.od-plot{margin:16px 0 0}
+.od-plot svg{display:block;width:100%;height:auto;overflow:visible}
+.od-plot text{fill:#b5b1c6;font:12px var(--font-data)}
+.od-plot .od-row-name{fill:var(--ivory);font-weight:600}
+.od-grid{stroke:rgba(196,190,214,.12)}
+.od-axis{stroke:rgba(196,190,214,.4)}
+.od-band{fill:rgba(196,190,214,.09)}
+.od-point{fill:var(--od-mark)}
+.od-error-dot{fill:var(--od-second)}
+.od-rejected{stroke:var(--ivory);fill:none}
+.od-line{fill:none;stroke-width:2;stroke-linejoin:round}
+.od-sigma{stroke:var(--od-mark)}
+.od-error{stroke:var(--od-second)}
+.od-plot figcaption{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:10px;color:#c8c4d2;font-size:13px}
+.od-plot figcaption span{display:inline-flex;align-items:center;gap:7px}
+.od-plot figcaption i{width:10px;height:10px;border-radius:50%}
+.od-plot figcaption .od-key-band{width:16px;border-radius:2px;background:rgba(196,190,214,.28)}
+.od-key-point{background:var(--od-mark)}
+.od-key-error{background:var(--od-second)}
+.od-key-cross{color:var(--ivory);font-size:16px;line-height:1}
+.od-plot output{min-height:20px;margin-left:auto}
+@media(max-width:600px){
+  .od-scroll tbody th{min-width:120px;white-space:normal}
+  .od-panel{padding:15px}
+  .od-plot output{width:100%;min-height:40px;margin-left:0}
+  .od-actions>*{flex:1 1 100%;justify-content:center}
+}

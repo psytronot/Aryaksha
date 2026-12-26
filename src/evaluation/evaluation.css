@@ -1,0 +1,113 @@
+/* Model Evaluation and Engineering Knowledge. Shared pieces (card, page-header, verification-*) come from index.css. */
+.eval-card,.know-card{margin-bottom:12px}
+.eval-text{margin:0 0 14px;max-width:900px;font-size:14px;line-height:1.65;color:var(--muted-readable)}
+.eval-text a{color:var(--cyan,#7fd6be)}
+.eval-outside{color:var(--amber)}
+.verification-summary.eval-summary{grid-template-columns:110px 110px 130px 1fr}
+.eval-summary .verification-note{font-size:14px}
+.eval-summary .verification-note svg{flex:none}
+.eval-link{padding:0;border:0;background:none;color:var(--cyan);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.eval-link:focus-visible,.know-card button:focus-visible,.eval-scroll:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+.eval-concerns>div{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+.eval-concerns>div:first-child{padding-top:0}
+.eval-concerns>div:last-child{padding-bottom:0;border-bottom:0}
+.eval-concerns p{grid-column:1/-1;max-width:900px;margin:0;line-height:1.6;color:var(--muted-readable)}
+.eval-concerns strong{font-variant-numeric:tabular-nums}
+
+.eval-mission{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;font-size:14px;line-height:1.55}
+.eval-mission dl{margin:10px 0}
+.eval-mission dt,.eval-row dt{font-size:12.5px;color:var(--muted-readable)}
+.eval-mission dd{margin:0 0 8px}
+.eval-mission p{margin:0;color:var(--muted-readable)}
+
+.eval-legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0 0 20px;font-size:13px;line-height:1.5}
+.eval-legend dt{font-weight:650;color:var(--cyan)}
+.eval-legend dd{margin:2px 0 0;color:var(--muted-readable)}
+.eval-group+.eval-group{margin-top:22px}
+.eval-group h2{margin:0 0 8px;font-size:16px}
+.eval-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 90px;gap:20px;align-items:start;padding:14px;border-bottom:1px solid var(--line);font-size:14px}
+.eval-row:last-child{border-bottom:0}
+.eval-row p{margin:3px 0 0;font-size:13px;line-height:1.5;color:var(--muted-readable)}
+.eval-row em{font-style:normal;color:var(--cyan)}
+.eval-row dl{display:grid;grid-template-columns:78px minmax(0,1fr);gap:3px 10px;margin:0;font-variant-numeric:tabular-nums}
+.eval-row dd{margin:0;overflow-wrap:anywhere}
+.eval-row>strong{font-size:13px;text-align:right}
+
+.eval-scroll{overflow-x:auto;margin-bottom:14px}
+.eval-table{width:100%;min-width:720px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.eval-table th,.eval-table td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;font-weight:400}
+.eval-table thead th{font-size:12.5px;color:var(--muted-readable);vertical-align:bottom}
+.eval-table th:first-child{text-align:left;white-space:nowrap}
+.eval-table .is-default{background:rgba(127,214,190,.08)}
+.eval-table .is-default th{font-weight:650}
+
+.know-search{max-width:520px;height:42px}
+.know-search input{min-width:0;font-size:14px}
+.know-search:focus-within{border-color:var(--cyan)}
+.know-card{padding:0}
+.know-card h2{margin:0;font-size:inherit}
+.know-card h2 button{display:flex;align-items:center;gap:14px;width:100%;padding:16px 20px;border:0;border-radius:inherit;background:none;color:inherit;text-align:left;cursor:pointer}
+.know-card h2 svg{flex:none;color:var(--cyan)}
+.know-card h2 span{flex:1;min-width:0}
+.know-card h2 b{display:block;font-size:16px}
+.know-card h2 small{display:block;margin-top:2px;font-size:14px;font-weight:400;line-height:1.45;letter-spacing:0;color:var(--muted-readable)}
+.know-card h2 i{font-size:20px;font-style:normal;color:var(--cyan)}
+.know-body{padding:4px 20px 20px;font-size:14px;line-height:1.6;color:var(--muted-readable)}
+.know-body h3{margin:0 0 6px;font-size:14px;color:var(--text)}
+.know-body p{margin:0 0 14px}
+.know-body ul{margin:0 0 10px;padding-left:18px}
+.know-equation{margin-bottom:18px;padding:14px 16px;border-radius:10px;background:#0b0f26}
+.know-equation code{display:block;font:500 17px/1.6 var(--font-data);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+.know-equation p{margin:4px 0 0;font-size:13px}
+.know-worked{margin:0 0 20px}
+.know-worked>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:4px 16px;padding:8px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.know-worked dt{color:var(--text)}
+.know-worked dd{margin:0;overflow-wrap:anywhere}
+.know-worked dd:last-child{text-align:right;color:var(--text)}
+.know-columns{display:grid;grid-template-columns:1fr 1fr;gap:10px 32px}
+.know-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.know-links button{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.04);color:var(--text);cursor:pointer}
+.know-links button:hover{border-color:var(--cyan)}
+
+@media(max-width:1000px){
+  .eval-legend{grid-template-columns:1fr 1fr}
+  .eval-mission{grid-template-columns:1fr}
+}
+@media(max-width:800px){
+  .page-header>.eval-export{margin-top:16px}
+  .verification-summary.eval-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .eval-concerns>div{grid-template-columns:1fr}
+  .eval-row{grid-template-columns:minmax(0,1fr) auto;gap:10px 14px}
+  .eval-row>dl{grid-column:1/-1;grid-row:2}
+  .know-columns{grid-template-columns:1fr}
+  .know-worked>div{grid-template-columns:minmax(0,1fr) auto}
+  .know-worked dd:nth-of-type(1){grid-column:1/-1;grid-row:2}
+}
+@media(max-width:500px){.eval-legend{grid-template-columns:1fr}}
+
+/* A real mission: EO-1. */
+.eval-row a{color:var(--cyan);text-underline-offset:3px}
+.real-open{margin:0 0 20px}
+.real-heading{margin:20px 0 4px;font-size:14px}
+.real-legend,.real-readout{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 6px;font-size:13px;line-height:1.6;color:var(--muted-readable);font-variant-numeric:tabular-nums}
+.real-readout{min-height:42px}
+.real-readout b{color:var(--text)}
+.real-legend span:before{content:'';display:inline-block;width:16px;height:2px;margin-right:7px;vertical-align:middle;background:var(--cyan)}
+.real-legend .is-app:before{background:var(--brass)}
+.real-chart svg{display:block;touch-action:pan-y}
+.real-chart line{stroke:rgba(255,255,255,.09)}
+.real-chart line.is-cursor{stroke:#f5eedf;stroke-opacity:.7}
+.real-chart text{fill:#b5b1c6;font:400 12px var(--font-data);font-variant-numeric:tabular-nums}
+.real-chart path{fill:none;stroke-width:2;stroke-linejoin:round;stroke:var(--cyan)}
+.real-chart path.is-app{stroke:var(--brass)}
+.real-chart path.is-gap{stroke-dasharray:5 5}
+.real-chart circle{fill:var(--cyan);stroke:var(--panel);stroke-width:2}
+.real-chart details{margin:10px 0 0;font-size:14px}
+.real-chart summary{padding:6px 0;color:var(--cyan);cursor:pointer}
+.real-chart summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.eval-table.real-heights{min-width:0;max-width:520px}
+.real-gaps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 24px;margin:0 0 14px;font-size:14px;line-height:1.5}
+.real-gaps dt{color:var(--text)}
+.real-gaps dd{margin:2px 0 0;color:var(--muted-readable)}
+@media(max-width:800px){.real-gaps{grid-template-columns:1fr}}

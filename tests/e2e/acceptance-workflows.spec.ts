@@ -6,6 +6,11 @@ const issTle = [
   '2 25544  51.6416  17.0426 0004105  61.5794  53.7712 15.50000000432109'
 ].join('\n') + '\n';
 
+const issCsv = [
+  'OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT',
+  'ISS (ZARYA),1998-067A,2024-01-01T12:00:00.000000,15.50000000,.0004105,51.6416,17.0426,61.5794,53.7712,0,U,25544,999,43210,.30163E-3,.16717E-3,0'
+].join('\n') + '\n';
+
 async function stubCelesTrak(page: Page) {
   await page.route('https://celestrak.org/**', route => route.fulfill({
     status: 200,
@@ -69,6 +74,24 @@ test('satellite tracking validates TLEs and exposes SGP4 look angles and Doppler
   await expect(page.locator('.sat-track-doppler-wide b')).toHaveText(/437\.\d{6} MHz/);
 });
 
+test('satellite catalogue loads the CSV format and downloads each group once per update', async ({ page }) => {
+  await page.clock.install({ time: new Date('2024-01-01T12:00:00.000Z') });
+  const requests: string[] = [];
+  await page.route('https://celestrak.org/**', route => {
+    requests.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: 'text/csv', headers: { 'access-control-allow-origin': '*' }, body: issCsv });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Satellite Tracking', exact: true }).click();
+  await expect(page.getByText('Live data loaded · 1 objects · Space stations')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.sat-track-doppler-grid').getByText(/km\/s$/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Refresh TLEs' }).click();
+  await expect(page.getByText(/updates every 2 hours/)).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toContain('FORMAT=csv');
+});
+
 test('mobile tracking supports catalogue groups, name filtering and pass CSV export', async ({ page }) => {
   await page.clock.install({ time: new Date('2024-01-01T12:00:00.000Z') });
   await stubCelesTrak(page);
@@ -92,7 +115,7 @@ test('mobile tracking supports catalogue groups, name filtering and pass CSV exp
   await page.getByRole('button', { name: 'Predict next 24 hours' }).click();
   await expect(page.locator('.sat-track-pass-card .sat-track-count')).not.toHaveText('0 passes · 24 h', { timeout: 15000 });
 
-  await expect(page.getByRole('img', { name: '24-hour timeline of predicted satellite passes' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '24-hour timeline of predicted satellite passes' })).toBeVisible();
   await expect(page.locator('.sat-track-world-current')).toBeVisible();
   await expect(page.locator('.sat-track-world-station')).toBeVisible();
   const firstTimelinePass = page.getByRole('button', { name: 'Select pass 1' });

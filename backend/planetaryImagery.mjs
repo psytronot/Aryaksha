@@ -65,7 +65,7 @@ export function createPlanetaryImageryHandler({
 
   return async function planetaryImageryHandler(req, res) {
     const assetId = req.params?.assetId;
-    const asset = NASA_IMAGERY_ASSETS[assetId];
+    const asset = Object.hasOwn(NASA_IMAGERY_ASSETS, assetId) ? NASA_IMAGERY_ASSETS[assetId] : undefined;
     if (!asset) return res.status(404).json({ error: 'Unknown NASA imagery asset.' });
 
     const cached = cache.get(assetId);

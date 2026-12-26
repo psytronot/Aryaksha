@@ -1,0 +1,93 @@
+import { gstime } from 'satellite.js';
+import { describe, expect, it } from 'vitest';
+import { orbitTrack, siteOnEllipsoid, elevationDeg, totalSeconds } from '../src/access';
+import { greenwichMeanSiderealAngle } from '../src/daynight';
+import { communicationsAnalysis, groundStation, missionGeometry, orbitFromAltitude, systemVerification } from '../src/engineering';
+import { REFERENCE_MISSION as mission, REFERENCE_PAYLOAD as payload, REFERENCE_SPACECRAFT as spacecraft } from '../src/evaluation/benchmarks';
+import { targetCoverage } from '../src/fleet/coverage';
+import { computeAccess, STATION_PRESETS } from '../src/missionOperations';
+import { eciToEcef, EARTH_RADIUS, MU, propagateState, SIMULATION_EPOCH } from '../src/orbit';
+import { Tracker } from '../src/orbitDetermination/observations';
+import { EARTH_RADIUS_KM, MU_EARTH_KM3_S2, type Vec3 } from '../src/orbitalLabDynamics';
+
+/** The workspaces were built separately. These tests fail if two of them start giving different answers to the same question. */
+describe('workspaces agree with each other', () => {
+  const orbit = orbitFromAltitude(550, 97.6);
+  const epoch = Date.parse(SIMULATION_EPOCH);
+
+  it('uses one Earth and one rotation angle everywhere', () => {
+    expect([MU_EARTH_KM3_S2, EARTH_RADIUS_KM]).toEqual([MU, EARTH_RADIUS]);
+    for (const day of [0, 100.3, 400.7]) {
+      const date = new Date(epoch + day * 86400_000), [c, s] = eciToEcef([1, 0, 0], date), turned = Math.atan2(-s, c);
+      const apart = (other: number) => Math.abs(Math.sin((other - turned) / 2) * 2);
+      expect(apart(greenwichMeanSiderealAngle(date))).toBeLessThan(1e-9);
+      expect(apart(gstime(date))).toBeLessThan(1e-5);
+    }
+  });
+
+  it.each(['Sriharikota, India', 'Bangalore', 'Chennai', 'Mumbai', 'Kourou'])('gives the same contacts in Engineering Analysis and Operations for a launch from %s', launchSite => {
+    const link = communicationsAnalysis({ ...mission, launchSite }, payload, spacecraft, orbit);
+    const station = STATION_PRESETS.find(item => item.name === link.groundStation)!;
+    expect(station).toEqual(groundStation(launchSite));
+    const { contacts } = computeAccess(mission, orbit, { days: 3, stations: [station], maxOffNadirDeg: 30 });
+    expect(contacts.length / 3).toBeCloseTo(link.contactsPerDay, 9);
+    expect(totalSeconds(contacts) / 60 / 3).toBeCloseTo(link.contactMinutesPerDay, 6);
+  });
+
+  it('gives a one-satellite fleet the same contact time and target passes as the mission pages', () => {
+    const circular = { ...orbit, e: 0 }, station = STATION_PRESETS[0];
+    const design = { kind: 'delta' as const, total: 1, planes: 1, phasing: 0, inclinationDeg: 97.6, altitudeKm: 550 };
+    const { contacts } = computeAccess(mission, circular, { days: 1, stations: [station], maxOffNadirDeg: 30 });
+    const antenna = targetCoverage(design, { mode: 'antenna', minElevationDeg: 10, fovDeg: 12 }, station, 86400);
+    expect(antenna.passes).toBe(contacts.length);
+    // The fleet study adds the slow J2 drift of the orbit, which moves each pass a little.
+    expect(antenna.coveredFraction * 86400 / totalSeconds(contacts)).toBeCloseTo(1, 1);
+
+    const wide = { ...payload, fovDeg: 90 };
+    const target = missionGeometry({ ...mission, target: '60, 20' }, wide, circular);
+    const camera = targetCoverage(design, { mode: 'camera', minElevationDeg: 10, fovDeg: 90 }, { lat: 60, lon: 20 }, 2 * 86400);
+    expect(target.accessCount).toBeGreaterThan(2);
+    expect(Math.abs(camera.passes - target.accessCount)).toBeLessThanOrEqual(1);
+  });
+
+  it('places stations the same way in Orbit Determination', () => {
+    const station = STATION_PRESETS[0], t = 40_000;
+    const tracker = new Tracker(epoch, [{ name: station.name, latDeg: station.lat, lonDeg: station.lon, altM: 0 }]);
+    const state = propagateState(orbit, t);
+    const measured = tracker.measure({ positionKm: state.r as Vec3, velocityKmS: state.v as Vec3 }, station.name, t);
+    expect(measured.elevation).toBeCloseTo(elevationDeg(siteOnEllipsoid(station.lat, station.lon), orbitTrack(orbit).position(t).ecef), 2);
+  });
+});
+
+describe('target passes and contacts', () => {
+  it('finds a pass far shorter than the time between samples', () => {
+    const orbit = orbitFromAltitude(550, 97.6), t = 5_000.123;
+    const [x, y, z] = eciToEcef(propagateState(orbit, t).r, new Date(Date.parse(SIMULATION_EPOCH) + t * 1000));
+    // Geodetic latitude of the point below the satellite, close enough for a 0.5 degree field of view.
+    const lat = Math.atan2(z, Math.hypot(x, y) * (1 - 0.00669437999014 * EARTH_RADIUS / (EARTH_RADIUS + 550))) * 180 / Math.PI;
+    const target = `${lat.toFixed(5)}, ${(Math.atan2(y, x) * 180 / Math.PI).toFixed(5)}`;
+    const geometry = missionGeometry({ ...mission, target }, { ...payload, fovDeg: 0.5 }, orbit);
+    expect(geometry.accessCount).toBeGreaterThanOrEqual(1);
+    expect(geometry.accessSeconds).toBeLessThan(2);
+  });
+
+  it('treats a target that never leaves view as covered, not as a single unconfirmed pass', () => {
+    const geostationary = { ...orbitFromAltitude(35786, 0, 0), nu: 180 };
+    const targets = Array.from({ length: 36 }, (_, k) => missionGeometry({ ...mission, target: `0, ${k * 10 - 175}` }, { ...payload, fovDeg: 17 }, geostationary));
+    const always = targets.filter(item => item.accessFraction === 1);
+    expect(always.length).toBeGreaterThan(5);
+    for (const item of always) expect(item).toMatchObject({ revisitDays: 0, revisitStatus: 'MEASURED', passesWithinRequirement: true });
+  });
+
+  it('reports no contact when the station is never in view', () => {
+    const link = communicationsAnalysis(mission, payload, spacecraft, orbitFromAltitude(35786, 0));
+    expect(link).toMatchObject({ contactsPerDay: 0, capacityGb: 0, pass: false });
+  });
+
+  it('keeps an impossible orbit cheap and finite in the checks that do not need it', () => {
+    const started = performance.now();
+    const result = systemVerification(mission, payload, spacecraft, { ...orbitFromAltitude(550, 97.6), a: 1, altitudeKm: -6377 });
+    expect(result.checks[0].pass).toBe(false);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+});

@@ -7,8 +7,10 @@ import { EARTH_IMAGERY_SOURCES, loadEarthImagery } from './earthImagery';
 import { loadPlanetaryImagery, PLANETARY_IMAGERY_SOURCES } from './planetaryImagery';
 import { formatIstDateTime } from './time';
 import { createSpaceEnvironment } from './solarSystem';
-import { cloudRelativeRotation, earthCameraDistance, fitCameraDistance, MOON_CAMERA_MARGIN, MOON_ORBIT_PERIOD_SECONDS, moonCameraYaw, PLANETARY_BODY_SPECS, SYSTEM_CAMERA_MARGIN, SYSTEM_DISPLAY_DISTANCE_RATIO, type PlanetaryBodyName } from './earth3dMath';
+import { cloudRelativeRotation, eciToScene, earthCameraDistance, fitCameraDistance, MOON_CAMERA_MARGIN, MOON_ORBIT_PERIOD_SECONDS, moonCameraYaw, PLANETARY_BODY_SPECS, SYSTEM_CAMERA_MARGIN, SYSTEM_DISPLAY_DISTANCE_RATIO, type PlanetaryBodyName } from './earth3dMath';
 import { disposeObjectResources, updateFootprint } from './earth3dGeometry';
+import NumberInput from './NumberInput';
+import { worldLandPath } from './worldLand';
 import './earth3d-upgrade.css';
 
 type Earth3DSceneProps = {
@@ -132,7 +134,7 @@ type SceneGalleryProps = {
 // timeline updates so their DOM nodes remain stable during hit-testing/clicks.
 const SceneGallery = memo(function SceneGallery({ cameraMode, setCameraMode, setShowSpaceEnvironment, setShowPlanets, setSelectedBody }: SceneGalleryProps) {
   return (
-    <div className="earth3d-scene-gallery" aria-label="Scene gallery">
+    <div className="earth3d-scene-gallery" tabIndex={0} role="group" aria-label="Scene gallery">
       <button type="button" className={`earth3d-gallery-item ${cameraMode === "EARTH" ? "active" : ""}`} aria-label="Earth scene" aria-pressed={cameraMode === "EARTH"} onClick={() => setCameraMode("EARTH")}><span className="earth3d-gallery-thumb" data-scene="earth" aria-hidden="true" /><b>EARTH</b></button>
       <button type="button" className={`earth3d-gallery-item ${cameraMode === "MOON" ? "active" : ""}`} aria-label="Moon scene" aria-pressed={cameraMode === "MOON"} onClick={() => { setShowSpaceEnvironment(true); setCameraMode("MOON"); }}><span className="earth3d-gallery-thumb" data-scene="moon" aria-hidden="true" /><b>MOON</b></button>
       <button type="button" className={`earth3d-gallery-item ${cameraMode === "SYSTEM" ? "active" : ""}`} aria-label="Earth and Moon scene" aria-pressed={cameraMode === "SYSTEM"} onClick={() => { setShowSpaceEnvironment(true); setCameraMode("SYSTEM"); }}><span className="earth3d-gallery-thumb" data-scene="system" aria-hidden="true" /><b>EARTH + MOON</b></button>
@@ -179,6 +181,16 @@ function fbm(x: number, y: number) {
   return value;
 }
 
+function makeLandMask(width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Earth land mask could not be created.');
+  ctx.fill(new Path2D(worldLandPath(width, height)), 'evenodd');
+  return ctx.getImageData(0, 0, width, height).data;
+}
+
 function makeEarthTexture() {
   const width = 768;
   const height = 384;
@@ -189,6 +201,7 @@ function makeEarthTexture() {
   if (!ctx) throw new Error('Earth texture could not be created.');
   const image = ctx.createImageData(width, height);
   const data = image.data;
+  const land = makeLandMask(width, height);
   for (let y = 0; y < height; y += 1) {
     const lat = (0.5 - y / height) * Math.PI;
     const latNorm = lat / (Math.PI / 2);
@@ -196,11 +209,9 @@ function makeEarthTexture() {
       const lon = (x / width - 0.5) * Math.PI * 2;
       const base = fbm(lon, lat);
       const detail = fbm(lon * 2.2 + 2.5, lat * 2.0 - 0.8);
-      const ridge = Math.sin(lon * 4.8 + Math.sin(lat * 2.4) * 1.6) * 0.12 + Math.cos(lat * 7.0 - lon * 1.6) * 0.06;
-      const landField = base + detail * 0.18 + ridge;
-      const polar = Math.abs(latNorm) > 0.82;
-      const continent = !polar && landField > 0.16 + Math.abs(latNorm) * 0.06;
       const i = (y * width + x) * 4;
+      const continent = land[i + 3] > 127;
+      const polar = continent && Math.abs(latNorm) > 0.72;
       if (continent) {
         const moisture = Math.max(0, Math.min(1, 0.55 + fbm(lon * 3.2 - 1.5, lat * 3.1 + 2.7) * 0.7));
         const elevation = Math.max(0, Math.min(1, 0.55 + detail));
@@ -304,7 +315,7 @@ function buildSatellite(busWidthM: number, busHeightM: number, busDepthM: number
 }
 
 function scenePosition(r: number[], scale: number) {
-  return new THREE.Vector3(r[0] * scale, r[2] * scale, r[1] * scale);
+  return new THREE.Vector3(...eciToScene(r[0], r[1], r[2])).multiplyScalar(scale);
 }
 
 export default function Earth3DScene({ model, current, seconds, name, propagator, objectStatus = 'SIMULATED', footprintAngleDeg = 0.52, busWidthM = 0.1, busHeightM = 0.2, busDepthM = 0.1, altitudeKm = 550, eccentricity = 0, inclinationDeg = 0, raanDeg = 0, argumentOfPerigeeDeg = 0, trueAnomalyDeg = 0, periodMin = 95, panelAreaM2 = 0.6, missionType = 'Earth Observation', missionTarget = '—', payloadName = 'Payload', payloadMassKg = 0, payloadPowerW = 0, spacecraftDryMassKg = 0, selectedPreset = 'Sun-Synchronous Reference', onApplyPreset, onUpdateOrbit, onOpenMissionSetup, onOpenOrbitDesign, running, setRunning, playback, setPlayback, duration, setSeconds }: Earth3DSceneProps) {
@@ -415,7 +426,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
 
       const onContextLost = (event: Event) => {
         event.preventDefault();
-        console.warn('Orbital Lab: WebGL context lost.');
+        console.warn('Aryaksha: WebGL context lost.');
         setErrorState('GPU WebGL context was lost. Reload to reinitialize the 3D viewport.');
         if (frameRef.current !== null) {
           cancelAnimationFrame(frameRef.current);
@@ -519,7 +530,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         earthImagerySummary = `${albedo ? 'NASA Blue Marble' : 'Cartographic fallback'} · ${nightLights ? 'NASA Black Marble' : 'No night-light layer'}`;
         refreshImageryStatus();
         if (Object.keys(failures).length > 0) {
-          console.warn('Orbital Lab: one or more NASA Earth imagery layers used their safe fallback.', failures);
+          console.warn('Aryaksha: one or more NASA Earth imagery layers used their safe fallback.', failures);
         }
       }).catch((error) => {
         if (error instanceof Error && error.name === 'AbortError') return;
@@ -530,7 +541,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         setImageryState('fallback');
         earthImagerySummary = 'Cartographic fallback · No night-light layer';
         refreshImageryStatus();
-        console.warn('Orbital Lab: NASA Earth imagery could not be loaded; safe fallback textures remain active.', error);
+        console.warn('Aryaksha: NASA Earth imagery could not be loaded; safe fallback textures remain active.', error);
       });
 
       // The Moon and planet layer use a deliberately compressed display scale;
@@ -570,7 +581,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
           .join(';');
         planetaryImagerySummary = (nasaClouds ? 'NASA/NOAA CPC clouds (2014)' : 'Procedural cloud fallback') + ' · ' + (moonColor ? 'NASA LROC Moon (2025)' : 'Procedural lunar fallback') + ' · ' + (moonElevation ? 'LOLA elevation' : 'No LOLA elevation map');
         refreshImageryStatus();
-        if (Object.keys(failures).length) console.warn('Orbital Lab: NASA cloud/lunar layers used safe fallbacks.', failures);
+        if (Object.keys(failures).length) console.warn('Aryaksha: NASA cloud/lunar layers used safe fallbacks.', failures);
       }).catch((error) => {
         if (error instanceof Error && error.name === 'AbortError') return;
         if (!mounted) return;
@@ -580,10 +591,10 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         container.dataset.earthImageryPlanetaryFailures = 'load-error';
         planetaryImagerySummary = 'Procedural cloud fallback · Procedural lunar fallback · No LOLA elevation map';
         refreshImageryStatus();
-        console.warn('Orbital Lab: NASA cloud/lunar imagery could not be loaded; safe fallbacks remain active.', error);
+        console.warn('Aryaksha: NASA cloud/lunar imagery could not be loaded; safe fallbacks remain active.', error);
       });
 
-      const orbitGeometry = new THREE.BufferGeometry();
+      let orbitGeometry = new THREE.BufferGeometry();
       const orbitGlow = new THREE.Line(orbitGeometry, new THREE.LineBasicMaterial({ color: 0x1c97bc, transparent: true, opacity: 0.24 }));
       const orbitLine = new THREE.Line(orbitGeometry, new THREE.LineBasicMaterial({ color: 0x62e7ff, transparent: true, opacity: 0.95 }));
       scene.add(orbitGlow, orbitLine);
@@ -749,9 +760,15 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       renderer.domElement.addEventListener('pointercancel', onPointerUp);
       renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
+      let drawnModel: any[] | null = null;
       const updateOrbit = () => {
         const points = modelRef.current.map((point: any) => scenePosition(point.r, scale));
-        orbitGeometry.setFromPoints(points);
+        // A line's vertex buffer cannot grow, so every new orbit gets its own geometry.
+        orbitGeometry.dispose();
+        orbitGeometry = new THREE.BufferGeometry().setFromPoints(points);
+        orbitGlow.geometry = orbitGeometry;
+        orbitLine.geometry = orbitGeometry;
+        drawnModel = modelRef.current;
       };
       updateOrbit();
 
@@ -766,10 +783,11 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         }
         const deltaSeconds = lastRenderAt === 0 ? 1 / 30 : Math.min((now - lastRenderAt) / 1000, 0.1);
         lastRenderAt = now;
+        if (drawnModel !== modelRef.current) updateOrbit();
         const state = currentRef.current;
         const markerVector = scenePosition(state.r, scale);
         const radial = markerVector.clone().normalize();
-        const velocity = new THREE.Vector3(state.v[0] * scale, state.v[2] * scale, state.v[1] * scale);
+        const velocity = scenePosition(state.v, scale);
         const tangent = velocity.lengthSq() > 1e-10 ? velocity.clone().sub(radial.clone().multiplyScalar(velocity.dot(radial))).normalize() : new THREE.Vector3(0, 1, 0);
         const side = new THREE.Vector3().crossVectors(radial, tangent).normalize();
         const basis = new THREE.Matrix4().makeBasis(side, tangent, radial);
@@ -814,16 +832,16 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         container.dataset.gridVisible = String(grid.visible);
         const simSeconds = secondsRef.current;
         const date = new Date(state.time || Date.now());
-        // The Earth-fixed texture frame rotates into ECI by -GMST in this Y-up scene.
+        // The Earth-fixed texture frame rotates into ECI by +GMST about the scene's Y axis.
         // Use the absolute simulation epoch, not elapsed seconds from an arbitrary zero.
-        const earthRotation = -greenwichMeanSiderealAngle(date);
+        const earthRotation = greenwichMeanSiderealAngle(date);
         earth.rotation.y = earthRotation;
         clouds.rotation.y = cloudRelativeRotation(earthRotation);
         starField.rotation.y += 0.0012 * deltaSeconds;
 
         const sunVector = solarEciDirection(date);
         // Keep solar illumination in the same scene frame as ECI-to-scene spacecraft coordinates.
-        earthSunUniform.value.set(sunVector.x, sunVector.z, sunVector.y).normalize();
+        earthSunUniform.value.set(...eciToScene(sunVector.x, sunVector.y, sunVector.z)).normalize();
         sun.position.copy(earthSunUniform.value).multiplyScalar(30);
         rim.position.copy(earthSunUniform.value).multiplyScalar(-14);
         const mode = cameraModeRef.current;
@@ -893,6 +911,9 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         }
         camera.position.set(target.x + Math.sin(cameraYaw) * horizontal, target.y + Math.sin(s.pitch) * distance, target.z + Math.cos(cameraYaw) * horizontal);
         camera.lookAt(target);
+        // Start the fog beyond Earth and the orbit, or zooming out fades both to black.
+        sceneFog.near = Math.max(24, camera.position.length() + markerVector.length());
+        sceneFog.far = sceneFog.near + 28;
         try {
           renderer.render(scene, camera);
         } catch (error) {
@@ -1085,9 +1106,9 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
               </div>
             ) : (
               <div className="earth3d-custom-orbit">
-                <label>ALTITUDE · KM<input aria-label="Mission setup altitude" type="number" min="120" max="35786" step="1" value={altitudeKm} onChange={event => { const value = Number(event.currentTarget.value); if (Number.isFinite(value) && value >= 120 && value <= 35786) onUpdateOrbit?.({ altitudeKm: value }); }} /></label>
-                <label>INCLINATION · DEG<input aria-label="Mission setup inclination" type="number" min="0" max="180" step="0.1" value={inclinationDeg} onChange={event => { const value = Number(event.currentTarget.value); if (Number.isFinite(value) && value >= 0 && value <= 180) onUpdateOrbit?.({ i: value }); }} /></label>
-                <label>RAAN · DEG<input aria-label="Mission setup RAAN" type="number" min="0" max="360" step="0.1" value={raanDeg} onChange={event => { const value = Number(event.currentTarget.value); if (Number.isFinite(value) && value >= 0 && value <= 360) onUpdateOrbit?.({ raan: value }); }} /></label>
+                <label>ALTITUDE · KM<NumberInput aria-label="Mission setup altitude" min="120" max="35786" step="1" value={altitudeKm} onValue={text => { const value = Number(text); if (text !== "" && Number.isFinite(value) && value >= 120 && value <= 35786) onUpdateOrbit?.({ altitudeKm: value }); }} /></label>
+                <label>INCLINATION · DEG<NumberInput aria-label="Mission setup inclination" min="0" max="180" step="0.1" value={inclinationDeg} onValue={text => { const value = Number(text); if (text !== "" && Number.isFinite(value) && value >= 0 && value <= 180) onUpdateOrbit?.({ i: value }); }} /></label>
+                <label>RAAN · DEG<NumberInput aria-label="Mission setup RAAN" min="0" max="360" step="0.1" value={raanDeg} onValue={text => { const value = Number(text); if (text !== "" && Number.isFinite(value) && value >= 0 && value <= 360) onUpdateOrbit?.({ raan: value }); }} /></label>
                 <small>Edits update the existing two-body orbit state; J2 and drag are not propagated.</small>
               </div>
             )}

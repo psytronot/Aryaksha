@@ -1,0 +1,55 @@
+.ops-page{display:grid;gap:13px}
+.ops-page>*{min-width:0}
+.ops-page>.page-header{margin-bottom:11px}
+.ops-page .hero-grid>*{min-width:0}
+.ops-page .page-header .primary{flex:none}
+.ops-page .primary:disabled{opacity:.5;cursor:not-allowed}
+.ops-alert{margin:0}
+.ops-note,.ops-empty{margin:13px 0 0;color:var(--muted);font-size:13px;line-height:1.6}
+.ops-summary{margin-top:0}
+
+.ops-stations{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ops-stations label{display:flex;align-items:center;gap:9px;min-height:42px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.02);font-size:13px;cursor:pointer}
+.ops-stations label:has(:checked){border-color:rgba(127,214,190,.45);background:rgba(127,214,190,.05)}
+.ops-stations input{width:16px;height:16px;flex:none;accent-color:var(--cyan)}
+.ops-stations+.field-grid{margin-top:10px}
+
+.ops-timeline svg{display:block;touch-action:pan-y}
+.ops-readout{display:flex;flex-wrap:wrap;gap:4px 16px;min-height:42px;margin:0 0 8px;color:var(--muted);font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums}
+.ops-readout b{color:#fff}
+.ops-lane{fill:#f5eedf;font:600 12px var(--font-ui)}
+.ops-axis{fill:#b5b1c6;font:400 12px var(--font-data);font-variant-numeric:tabular-nums}
+.ops-grid{stroke:rgba(255,255,255,.09)}
+.ops-track{fill:rgba(255,255,255,.04)}
+.ops-eclipse{fill:#6470b8}
+.ops-contact{fill:var(--cyan)}
+.ops-image{fill:var(--brass)}
+.ops-skipped{fill:none;stroke:var(--brass);stroke-opacity:.75}
+.ops-battery,.ops-recorder{fill:none;stroke-width:2;stroke-linejoin:round}
+.ops-battery{stroke:var(--cyan)}
+.ops-recorder{stroke:var(--brass)}
+.ops-battery.is-area{stroke:none;fill:rgba(127,214,190,.1)}
+.ops-recorder.is-area{stroke:none;fill:rgba(217,167,74,.12)}
+.ops-floor{stroke:var(--amber);stroke-dasharray:4 4}
+.ops-cursor{stroke:#f5eedf;stroke-opacity:.7;pointer-events:none}
+
+.ops-table-wrap{overflow-x:auto}
+.ops-table{width:100%;min-width:620px;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.ops-table th{padding:0 12px 9px 0;text-align:left;color:var(--muted);font-weight:600;font-size:12px}
+.ops-table td{padding:10px 12px 10px 0;border-top:1px solid var(--line)}
+.ops-table th:last-child,.ops-table td:last-child{padding-right:0}
+.ops-table td:first-child{white-space:nowrap}
+.ops-more{margin-top:12px;min-height:40px;align-items:center}
+.ops-propellant{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+
+@media(max-width:800px){
+  .ops-page .page-header .primary{margin-top:14px;min-height:42px}
+  .ops-propellant{grid-template-columns:1fr;gap:10px}
+  .ops-alert{flex-wrap:wrap}
+  .ops-alert>button{min-height:42px;margin-left:26px}
+  .ops-checks .verification-row>div{grid-column:1;grid-row:1}
+  /* The shared row hides the limit on phones; here it is the only place the limit appears. */
+  .ops-checks .verification-row>span:nth-child(3){display:block;grid-column:1/-1;grid-row:3}
+  .ops-checks .verification-row>span:nth-child(2){grid-column:1;grid-row:2;color:#fff}
+  .ops-checks .verification-row>strong{grid-column:2;grid-row:1}
+}

@@ -10,7 +10,7 @@
 }
 .sat-track-heading small {
   color: var(--cyan);
-  font: 700 9px ui-monospace, monospace;
+  font: 700 12px var(--font-data);
   letter-spacing: .1em;
 }
 .sat-track-heading h1 {
@@ -21,7 +21,7 @@
 .sat-track-heading p,
 .sat-track-note {
   color: var(--muted-readable);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .sat-track-heading > a,
@@ -33,7 +33,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--cyan);
-  font-size: 10px;
+  font-size: 12.5px;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -42,9 +42,9 @@
   gap: 11px;
   margin-bottom: 13px;
   padding: 13px;
-  border: 1px solid rgba(81, 221, 255, .22);
+  border: 1px solid rgba(127,214,190, .22);
   border-radius: 10px;
-  background: rgba(81, 221, 255, .04);
+  background: rgba(127,214,190, .04);
   color: var(--cyan);
 }
 .sat-track-banner b,
@@ -54,11 +54,11 @@
 .sat-track-banner b {
   margin-bottom: 4px;
   color: #fff;
-  font-size: 12px;
+  font-size: 14px;
 }
 .sat-track-banner span {
   color: var(--muted-readable);
-  font-size: 10px;
+  font-size: 12.5px;
   line-height: 1.6;
 }
 .sat-track-grid,
@@ -85,11 +85,11 @@
   gap: 7px;
   min-height: 37px;
   padding: 0 12px;
-  border: 1px solid rgba(81, 221, 255, .3);
+  border: 1px solid rgba(127,214,190, .3);
   border-radius: 8px;
-  background: rgba(37, 141, 255, .16);
+  background: rgba(217,167,74, .16);
   color: #fff;
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
 }
 .sat-track-secondary {
@@ -121,7 +121,7 @@
   align-items: flex-start;
   gap: 7px;
   color: var(--muted-readable);
-  font-size: 10px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 .sat-track-status-dot {
@@ -145,7 +145,7 @@
 .sat-track-look small,
 .sat-track-doppler-grid small {
   color: var(--muted);
-  font: 700 8px ui-monospace, monospace;
+  font: 700 12px var(--font-data);
   letter-spacing: .05em;
 }
 .sat-track-field input,
@@ -156,13 +156,13 @@
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #070b10;
+  background: #0b0f26;
   color: #fff;
-  font: 12px Arial, sans-serif;
+  font: 14px var(--font-ui);
 }
 .sat-track-field textarea {
   resize: vertical;
-  font: 10px/1.5 ui-monospace, monospace;
+  font: 12.5px/1.5 var(--font-data);
 }
 .sat-track-search > div {
   display: flex;
@@ -176,6 +176,9 @@
 .sat-track-search input {
   border: 0;
   background: transparent;
+}
+.sat-track-search > div:focus-within {
+  border-color: var(--cyan);
 }
 .sat-track-search input:focus {
   outline: none;
@@ -201,7 +204,7 @@
   display: block;
   margin-top: 5px;
   color: #fff;
-  font: 600 11px ui-monospace, monospace;
+  font: 600 13px var(--font-data);
   overflow-wrap: anywhere;
 }
 .sat-track-warning {
@@ -214,7 +217,7 @@
   border-radius: 8px;
   background: rgba(255, 191, 90, .05);
   color: var(--amber);
-  font-size: 10px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 .sat-track-look {
@@ -229,7 +232,7 @@
   display: block;
   margin-top: 4px;
   color: var(--muted-readable);
-  font-size: 9px;
+  font-size: 12px;
 }
 .sat-track-visible {
   color: var(--green) !important;
@@ -252,7 +255,7 @@
   background: rgba(255, 255, 255, .018);
 }
 .sat-track-doppler-grid b {
-  font-size: 12px;
+  font-size: 14px;
 }
 .sat-track-doppler-wide {
   grid-column: 1 / -1;
@@ -263,7 +266,7 @@
   gap: 7px;
   margin: 13px 0;
   color: var(--muted-readable);
-  font: 9px ui-monospace, monospace;
+  font: 12px var(--font-data);
   flex-wrap: wrap;
 }
 .sat-track-clock b {
@@ -288,7 +291,7 @@
   border-radius: 8px;
   background: rgba(255, 104, 118, .06);
   color: #ffdce0;
-  font-size: 11px;
+  font-size: 13px;
 }
 .sat-track-pass-card,
 .sat-track-sky-card {
@@ -297,7 +300,7 @@
 .sat-track-count {
   margin-left: auto;
   color: var(--muted);
-  font: 9px ui-monospace, monospace;
+  font: 12px var(--font-data);
   white-space: nowrap;
 }
 .sat-track-table-wrap {
@@ -312,7 +315,7 @@
   padding: 10px 8px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font: 700 8px ui-monospace, monospace;
+  font: 700 12px var(--font-data);
   text-align: left;
   white-space: nowrap;
 }
@@ -320,7 +323,7 @@
   padding: 12px 8px;
   border-bottom: 1px solid rgba(255, 255, 255, .06);
   color: #e3edf4;
-  font: 10px ui-monospace, monospace;
+  font: 12.5px var(--font-data);
   white-space: nowrap;
 }
 .sat-track-table tbody tr {
@@ -328,7 +331,7 @@
 }
 .sat-track-table tbody tr:hover,
 .sat-track-table tbody tr.selected {
-  background: rgba(81, 221, 255, .055);
+  background: rgba(127,214,190, .055);
 }
 .sat-track-table td:nth-child(3) {
   color: var(--green);
@@ -352,11 +355,11 @@
 }
 .sat-track-sky text {
   fill: var(--muted-readable);
-  font: 9px ui-monospace, monospace;
+  font: 12px var(--font-data);
 }
 .sat-track-sky .sat-track-sky-label {
   fill: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
 }
 .sat-track-sky-path {
   fill: none;
@@ -372,7 +375,7 @@
 }
 .sat-track-sky-empty {
   fill: var(--muted) !important;
-  font-size: 10px !important;
+  font-size: 12.5px !important;
 }
 .sat-track-sky-legend {
   display: flex;
@@ -380,7 +383,7 @@
   gap: 14px;
   flex-wrap: wrap;
   color: var(--muted-readable);
-  font-size: 9px;
+  font-size: 12px;
 }
 .sat-track-sky-legend span {
   display: inline-flex;
@@ -414,12 +417,12 @@
   min-width: 220px;
 }
 .sat-track-footer b {
-  font-size: 12px;
+  font-size: 14px;
 }
 .sat-track-footer p {
   margin: 5px 0 0;
   color: var(--muted-readable);
-  font-size: 10px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 @media (max-width: 1100px) {
@@ -449,7 +452,7 @@
 }
 
 .sat-track-visual-card { margin-top: 14px; }
-.sat-track-world-wrap { overflow: hidden; border: 1px solid rgba(89, 177, 218, .2); border-radius: 10px; background: #07131f; }
+.sat-track-world-wrap { overflow: hidden; border: 1px solid rgba(127,214,190, .2); border-radius: 10px; background: #0f1433; }
 .sat-track-world { display: block; width: 100%; height: auto; min-height: 170px; }
 .sat-track-world-ocean { fill: url(#sat-world-ocean); }
 .sat-track-world-grid { stroke: rgba(130, 194, 222, .16); stroke-width: .8; stroke-dasharray: 3 5; }
@@ -459,27 +462,27 @@
 .sat-track-world-current circle:nth-child(2) { fill: #b7ffe9; }
 .sat-track-world-station circle:first-child { fill: rgba(255, 190, 94, .16); stroke: #ffbe5e; stroke-width: 1.5; }
 .sat-track-world-station circle:nth-child(2) { fill: #ffbe5e; }
-.sat-track-world-labels { fill: rgba(203, 224, 236, .68); font: 10px ui-monospace, monospace; }
-.sat-track-world-legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 2px 15px; color: var(--muted-readable); font-size: 10px; }
+.sat-track-world-labels { fill: rgba(203, 224, 236, .68); font: 12.5px var(--font-data); }
+.sat-track-world-legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 2px 15px; color: var(--muted-readable); font-size: 12.5px; }
 .sat-track-world-legend span, .sat-track-visual-foot span { display: inline-flex; align-items: center; gap: 7px; }
 .sat-track-world-legend i { display: inline-block; width: 15px; height: 3px; border-radius: 4px; }
-.sat-track-world-line { background: linear-gradient(90deg, #39b8ff, #7cf7d4); }
+.sat-track-world-line { background: linear-gradient(90deg, #d9a74a, #7cf7d4); }
 .sat-track-world-current-key { background: #7cf7d4; box-shadow: 0 0 8px rgba(124, 247, 212, .6); }
 .sat-track-world-station-key { background: #ffbe5e; }
 .sat-track-timeline-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
 .sat-track-timeline-head b, .sat-track-timeline-head span { display: block; }
 .sat-track-timeline-head b { color: #fff; font-size: 13px; }
-.sat-track-timeline-head span, .sat-track-timeline-head small { color: var(--muted-readable); font-size: 10px; }
+.sat-track-timeline-head span, .sat-track-timeline-head small { color: var(--muted-readable); font-size: 12.5px; }
 .sat-track-timeline-head small { text-align: right; }
 .sat-track-timeline { display: block; width: 100%; height: auto; margin-top: 8px; overflow: visible; }
 .sat-track-timeline-grid { stroke: rgba(170, 196, 211, .24); stroke-width: 1; stroke-dasharray: 3 4; }
-.sat-track-timeline text { fill: var(--muted-readable); font: 10px ui-monospace, monospace; }
+.sat-track-timeline text { fill: var(--muted-readable); font: 12.5px var(--font-data); }
 .sat-track-timeline-base { stroke: rgba(150, 175, 190, .25); stroke-width: 2; }
 .sat-track-timeline-pass { cursor: pointer; outline: none; }
 .sat-track-timeline-pass rect { fill: rgba(57, 184, 255, .56); stroke: rgba(124, 247, 212, .7); stroke-width: 1; }
 .sat-track-timeline-pass.selected rect { fill: rgba(124, 247, 212, .78); stroke: #b7ffe9; stroke-width: 1.5; }
 .sat-track-timeline-pass text { fill: #04131c; font-weight: 700; pointer-events: none; }
 .sat-track-timeline-pass:focus rect { stroke: #fff; stroke-width: 2; }
-.sat-track-visual-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--muted-readable); font-size: 10px; }
+.sat-track-visual-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--muted-readable); font-size: 12.5px; }
 .sat-track-visual-foot i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #7cf7d4; }
-@media (max-width: 700px) { .sat-track-timeline-head { align-items: flex-start; flex-direction: column; } .sat-track-timeline-head small { text-align: left; } .sat-track-world-legend { gap: 9px; font-size: 9px; } }
+@media (max-width: 700px) { .sat-track-timeline-head { align-items: flex-start; flex-direction: column; } .sat-track-timeline-head small { text-align: left; } .sat-track-world-legend { gap: 9px; font-size: 12px; } }
