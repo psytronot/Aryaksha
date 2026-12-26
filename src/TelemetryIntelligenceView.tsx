@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from "
 import { analyzeTelemetryCsv, type TelemetryAnalysis } from "./orbitalLabTelemetry";
 import type { AnomalyKind } from "./telemetryDetector";
 
-const KINDS:Record<AnomalyKind,string>={OUTLIER:"Unusual readings",SHIFT:"Lasting shift or drift",FROZEN:"Frozen value"};
+const KINDS:Record<AnomalyKind,string>={OUTLIER:"Unusual readings",JUMP:"Sudden jump",SHIFT:"Lasting shift or drift",FROZEN:"Frozen value"};
 const SHOWN_EVENTS=20;
 
 const panel:React.CSSProperties={background:"rgba(25,31,68,.8)",border:"1px solid rgba(196,190,214,.18)",borderRadius:14,padding:20};
@@ -68,6 +68,6 @@ export default function TelemetryIntelligenceView(){
       {result.warnings.length>0&&<section role="status" style={{...panel,borderColor:"#946c2d"}}><h3 style={{marginTop:0,color:"#fbbf24"}}>Data-quality warnings</h3>{result.warnings.map((warning,index)=><p key={index} style={{margin:"6px 0"}}>{warning}</p>)}</section>}
       <section style={panel}><h3 style={{marginTop:0}}>Evidence provenance</h3><code style={{overflowWrap:"anywhere",color:"#b5b1c6"}}>{result.provenance.sha256}</code></section>
     </>}
-    <div style={{...panel,display:"flex",gap:10}}><AlertTriangle size={17} color="#fbbf24"/><p style={{margin:0,color:"#c8c4d2"}}>This first integrated telemetry slice performs local CSV quality checks and robust per-channel anomaly screening for unusual readings, lasting shifts, slow drift and frozen values. A planned change, such as a thruster burn lowering tank pressure, is flagged too. It has been tested on made-up data, not on real flight telemetry. It does not yet provide calibrated spacecraft fault diagnosis, validated sensor-unit conversion, or flight operations decisions.</p></div>
+    <div style={{...panel,display:"flex",gap:10}}><AlertTriangle size={17} color="#fbbf24"/><p style={{margin:0,color:"#c8c4d2"}}>This first integrated telemetry slice performs local CSV quality checks and robust per-channel anomaly screening for unusual readings, sudden jumps, lasting shifts, slow drift and frozen values. A planned change, such as a thruster burn lowering tank pressure, is flagged too. On real telemetry from one satellite it found about three quarters of the faults and raised some false alarms. Model Evaluation has the figures. It does not yet provide calibrated spacecraft fault diagnosis, validated sensor-unit conversion, or flight operations decisions.</p></div>
   </div>;
 }

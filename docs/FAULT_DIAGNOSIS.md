@@ -46,7 +46,7 @@ These results show that the method is consistent with its own model. The simulat
 
 ## Limitations
 
-- Not validated on flight data. Educational and preliminary use only.
+- Not validated on flight data. Educational and preliminary use only. The real OPS-SAT telemetry used for the anomaly detector ([TELEMETRY_DETECTOR.md](TELEMETRY_DETECTOR.md)) has only magnetometer and photodiode channels, one at a time, so no relation here can be tested with it. The BIRDS CubeSat power data (https://data.mendeley.com/datasets/8kp25ycf63/1, CC BY 4.0) comes closest, but it has no load current or charge level, and its satellites tumble, so their array current does not follow sunlight alone. A useful log would have, for example, battery current, load current and both array currents, with the time and cause of at least one known fault.
 - The healthy period must contain no fault. A steady fault that was present from the start is learned as normal.
 - One rotation axis, one battery, two arrays and one unit of each other type.
 - Momentum balance assumes no magnetorquer unloading during the log. Unloading looks like an external torque.

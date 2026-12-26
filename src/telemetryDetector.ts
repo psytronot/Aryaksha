@@ -1,5 +1,8 @@
-/** What was unusual: a single reading, a lasting shift or slow drift, or a value that stopped changing. */
-export type AnomalyKind = 'OUTLIER' | 'SHIFT' | 'FROZEN';
+/**
+ * What was unusual: a single reading, a sudden break in a smooth signal, a lasting shift or slow drift, or a value
+ * that stopped changing.
+ */
+export type AnomalyKind = 'OUTLIER' | 'JUMP' | 'SHIFT' | 'FROZEN';
 export type Finding = { index: number; kind: AnomalyKind; score: number };
 export type ChannelScreen = {
   center: number; scale: number;
@@ -16,7 +19,15 @@ const MIN_FROZEN_RUN = 5;
 /** Channels with this few different values are switches or counters of steps. A smooth cycle does not describe them. */
 const FEW_VALUES = 10;
 /** A level reached on this many separate occasions, for this share of the readings, is how the channel works. */
-const USUAL_VISITS = 3, USUAL_SHARE = 0.05;
+const USUAL_VISITS = 3, USUAL_SHARE = 0.02;
+/** Steps on each side that say how fast the channel was already changing, and the longest gap that still counts as one step. */
+const JUMP_NEIGHBOURS = 3, JUMP_GAP = 3;
+/** Real sensors change pace far more often than pure noise would, so a jump must clear the larger steps by this factor. */
+const JUMP_MARGIN = 2.5;
+/** A jump back within this many readings ends the event. */
+const JUMP_RETURN = 20;
+/** How close readings must be to count as the same held level, as a share of the jump. */
+const SWITCH_TOLERANCE = 0.01, HELD_SHARE = 0.01, HELD_ISLAND = 0.7;
 
 export const median = (values: number[]): number => {
   if (!values.length) return 0;
@@ -158,12 +169,57 @@ function usualLevels(residuals: number[], usual: number) {
     const key = Math.round(level / usual);
     let answer = known.get(key);
     if (answer === undefined) {
-      const near = away.filter(item => Math.abs(item.value - key * usual) <= 2.5 * usual);
+      const near = away.filter(item => Math.abs(item.value - key * usual) <= Math.max(2.5 * usual, 0.15 * Math.abs(key * usual)));
       answer = near.length >= USUAL_SHARE * residuals.length && new Set(near.map(item => item.visit)).size >= USUAL_VISITS;
       known.set(key, answer);
     }
     return answer;
   };
+}
+
+/**
+ * Sudden breaks in a signal, such as a smooth magnetometer curve that drops to zero for a minute. The value itself can
+ * be well inside the usual range, so each step is compared with the steps around it and not with the channel's level.
+ */
+function jumps(times: number[], values: number[], threshold: number): Finding[] {
+  const gaps = times.map((t, i) => i ? t - times[i - 1] : 0), longest = JUMP_GAP * median(gaps.slice(1));
+  const isStep = (i: number) => i > 0 && i < values.length && gaps[i] > 0 && gaps[i] <= longest;
+  const slope = (i: number) => (values[i] - values[i - 1]) / gaps[i];
+  const steps: { index: number; excess: number }[] = [];
+  for (let i = 1; i < values.length; i++) {
+    if (!isStep(i)) continue;
+    const near: number[] = [];
+    for (let k = i - 1; k >= i - JUMP_NEIGHBOURS && isStep(k); k--) near.push(slope(k));
+    for (let k = i + 1; k <= i + JUMP_NEIGHBOURS && isStep(k); k++) near.push(slope(k));
+    if (near.length >= JUMP_NEIGHBOURS) steps.push({ index: i, excess: values[i] - values[i - 1] - median(near) * gaps[i] });
+  }
+  if (steps.length < 20) return [];
+  const sizes = steps.map(step => Math.abs(step.excess)).sort((a, b) => a - b);
+  // The 90th percentile counts too, because corners and peaks make the larger steps of a healthy channel uneven.
+  const usual = JUMP_MARGIN * Math.max(median(sizes) / 0.6745, sizes[Math.floor(0.9 * (sizes.length - 1))] / 1.645);
+  if (!(usual > 0)) return [];
+  const large = steps.filter(step => Math.abs(step.excess) >= threshold * usual);
+  // Going between two levels the channel often sits at is switching, such as a heater or an array entering eclipse.
+  const noise = 4 * median(sizes) / 0.6745, sorted = [...values].sort((a, b) => a - b);
+  const below = (limit: number) => { let low = 0, high = sorted.length; while (low < high) { const m = (low + high) >> 1; if (sorted[m] < limit) low = m + 1; else high = m; } return low; };
+  // A held level is an island: many readings at it and few just beside it. A smooth curve passes through values without one.
+  const heldLevel = (level: number, jump: number) => {
+    const near = Math.max(noise, SWITCH_TOLERANCE * jump), within = (reach: number) => below(level + reach) - below(level - reach);
+    return within(near) >= HELD_SHARE * values.length && within(near) >= HELD_ISLAND * within(3 * near);
+  };
+  const switching = ({ index }: { index: number }) => {
+    const jump = Math.abs(values[index] - values[index - 1]);
+    return heldLevel(values[index], jump) && heldLevel(values[index - 1], jump);
+  };
+  const found: Finding[] = [], odd = large.filter(step => !switching(step));
+  for (let k = 0; k < odd.length; k++) {
+    const { index, excess } = odd[k], back = odd[k + 1], score = Math.abs(excess) / usual;
+    // A jump away and back is one event. The readings in between are the odd ones, not the first good one after it.
+    const returns = back && back.index - index <= JUMP_RETURN && back.excess * excess < 0;
+    for (let i = index; i < (returns ? back.index : index + 1); i++) found.push({ index: i, kind: 'JUMP', score });
+    if (returns) k++;
+  }
+  return found;
 }
 
 /** Screens one channel. Times are in seconds and must not decrease. */
@@ -205,6 +261,7 @@ export function screenChannel(times: number[], values: number[], threshold: numb
       i = Math.max(end, i + 1);
     }
   }
+  for (const finding of jumps(times, values, threshold)) if (!best.has(finding.index)) best.set(finding.index, finding);
   for (const finding of frozenRuns(values, threshold)) best.set(finding.index, { ...finding, score: Math.max(finding.score, best.get(finding.index)?.score ?? 0) });
   return { center, scale, cycleSeconds: cycle ? cycle.period : null, findings: [...best.values()].sort((a, b) => a.index - b.index) };
 }

@@ -270,9 +270,9 @@ export const modelCards: ModelCard[] = [
     id: 'telemetry', name: 'Telemetry anomaly screening', question: 'Which readings are unusual for this channel?',
     equation: 'score = |x − median| ÷ (1.4826 × median |x − median|)',
     symbols: 'x one reading. A score of 4.5 or more is flagged',
-    assumptions: ['Each channel is judged on its own', 'Most readings in the file are healthy', 'A repeating cycle, such as an orbit, is found and removed first', 'A level the channel returns to at least three times is normal', 'Lasting shifts are looked for in a running median, and frozen values by how long one exact value repeats'],
-    useFor: 'Finding spikes, sudden shifts, slow drift and frozen sensors.',
-    doNotUseFor: 'A drift that runs through the whole file, telling a planned change from a fault, or finding the cause of a fault. This is a fixed statistical rule, not a trained machine-learning model.',
+    assumptions: ['Each channel is judged on its own', 'Most readings in the file are healthy', 'A repeating cycle, such as an orbit, is found and removed first', 'A level the channel returns to at least three times is normal', 'A sudden jump is judged against the steps around it, and switching between two levels the channel often holds is normal', 'Lasting shifts are looked for in a running median, and frozen values by how long one exact value repeats'],
+    useFor: 'Finding spikes, sudden jumps and shifts, slow drift and frozen sensors.',
+    doNotUseFor: 'Relying on it alone: on real satellite telemetry it missed about a quarter of the faults. Also a drift that runs through the whole file, telling a planned change from a fault, or finding the cause of a fault. This is a fixed statistical rule, not a trained machine-learning model.',
     usedIn: [{ view: 'telemetry', label: 'Telemetry Intelligence' }],
     sources: ['Iglewicz and Hoaglin, How to Detect and Handle Outliers'],
     worked: () => [

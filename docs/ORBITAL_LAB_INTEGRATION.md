@@ -10,7 +10,7 @@ Integrate the separately developed Orbital Lab engineering capabilities into the
 - Duplicate and out-of-order timestamp diagnostics, median cadence and jitter.
 - Per-channel missingness and configurable quality threshold warnings.
 - Bounded linear interpolation utility with no edge extrapolation.
-- Robust anomaly screening for unusual readings, lasting shifts, slow drift and frozen values, and subsystem ranking (`src/telemetryDetector.ts`). Repeating cycles and levels a channel keeps returning to count as normal. Tested on made-up data only.
+- Robust anomaly screening for unusual readings, sudden jumps, lasting shifts, slow drift and frozen values, and subsystem ranking (`src/telemetryDetector.ts`). Repeating cycles and levels a channel keeps returning to count as normal. Tested on made-up data and on real OPS-SAT telemetry: [TELEMETRY_DETECTOR.md](TELEMETRY_DETECTOR.md).
 - Operating-mode segmentation and SHA-256 source provenance.
 
 ### Advanced orbital dynamics
