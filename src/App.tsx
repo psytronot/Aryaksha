@@ -81,7 +81,7 @@ const defaultDesign: MissionDesign = {
   mission: missionDefaults, payload: payloadDefaults, spacecraft: spacecraftDefaults,
   orbit: orbitFromAltitude(550, 97.6), maneuver: { altitudeKm: 700, inclinationDeg: 97.6 }
 };
-type OpenedDesign = { design: MissionDesign; savedId: string | null };
+type OpenedDesign = { design: MissionDesign; savedId: string | null; /** Built into the app, so not from a link. */ builtIn?: boolean };
 /** Two designs with the same values have the same key. */
 const designKey = (design: MissionDesign) => JSON.stringify(design);
 
@@ -223,12 +223,12 @@ function App() {
     noticeTimer.current = window.setTimeout(() => setNotice(''), 2800);
   };
 
-  const openDesign = ({ design: next, savedId: id }: OpenedDesign) => {
+  const openDesign = ({ design: next, savedId: id, builtIn }: OpenedDesign) => {
     setMission(next.mission); setPayload(next.payload); setSpacecraft(next.spacecraft); setOrbitInput(next.orbit);
     setManeuverAltitude(next.maneuver.altitudeKm); setManeuverInclination(next.maneuver.inclinationDeg);
     setSelectedPreset('Custom Orbit'); setSeconds(0); setRunning(false);
     setKeptKey(designKey(next)); setSavedId(id);
-    setLinkKey(id ? null : designKey(next)); setLinkNotice(!id);
+    setLinkKey(id || builtIn ? null : designKey(next)); setLinkNotice(!id && !builtIn);
     setWaiting(null); setProblem(''); setView('report');
   };
   const requestOpen = (next: OpenedDesign) => {
@@ -431,7 +431,7 @@ function App() {
           {view === 'orbitDetermination' && <OrbitDeterminationView initialAltitudeKm={orbit.altitudeKm} initialInclinationDeg={orbit.i} initialEccentricity={orbit.e} />}
           {view === 'analysis' && <AnalysisView mission={mission} orbit={orbit} geometry={geometry} power={power} thermal={thermal} comms={comms} adcs={adcs} propulsion={propulsion} />}
           {view === 'verification' && <VerificationView verification={verification} />}
-          {view === 'evaluation' && <ModelEvaluationView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} />}
+          {view === 'evaluation' && <ModelEvaluationView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} onOpen={opened => requestOpen({ design: opened, savedId: null, builtIn: true })} />}
           {view === 'knowledge' && <EngineeringKnowledgeView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} go={setView} />}
           {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} summary={summary} geometry={geometry} verification={verification} inputs={inputRows(design)} link={reportLink} onExport={exportReport} onPrint={printReport} />}
           {view === 'saved' && <SavedMissionsView design={design} savedId={savedId} unsaved={unsaved} onSave={save} onOpen={saved => requestOpen({ design: saved.design, savedId: saved.id })} onCopyLink={copyLink} onDeleted={id => { if (id === savedId) setSavedId(null); }} />}

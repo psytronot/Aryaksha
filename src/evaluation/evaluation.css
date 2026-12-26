@@ -85,3 +85,29 @@
   .know-worked dd:nth-of-type(1){grid-column:1/-1;grid-row:2}
 }
 @media(max-width:500px){.eval-legend{grid-template-columns:1fr}}
+
+/* A real mission: EO-1. */
+.eval-row a{color:var(--cyan);text-underline-offset:3px}
+.real-open{margin:0 0 20px}
+.real-heading{margin:20px 0 4px;font-size:14px}
+.real-legend,.real-readout{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 6px;font-size:13px;line-height:1.6;color:var(--muted-readable);font-variant-numeric:tabular-nums}
+.real-readout{min-height:42px}
+.real-readout b{color:var(--text)}
+.real-legend span:before{content:'';display:inline-block;width:16px;height:2px;margin-right:7px;vertical-align:middle;background:var(--cyan)}
+.real-legend .is-app:before{background:var(--brass)}
+.real-chart svg{display:block;touch-action:pan-y}
+.real-chart line{stroke:rgba(255,255,255,.09)}
+.real-chart line.is-cursor{stroke:#f5eedf;stroke-opacity:.7}
+.real-chart text{fill:#b5b1c6;font:400 12px var(--font-data);font-variant-numeric:tabular-nums}
+.real-chart path{fill:none;stroke-width:2;stroke-linejoin:round;stroke:var(--cyan)}
+.real-chart path.is-app{stroke:var(--brass)}
+.real-chart path.is-gap{stroke-dasharray:5 5}
+.real-chart circle{fill:var(--cyan);stroke:var(--panel);stroke-width:2}
+.real-chart details{margin:10px 0 0;font-size:14px}
+.real-chart summary{padding:6px 0;color:var(--cyan);cursor:pointer}
+.real-chart summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.eval-table.real-heights{min-width:0;max-width:520px}
+.real-gaps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 24px;margin:0 0 14px;font-size:14px;line-height:1.5}
+.real-gaps dt{color:var(--text)}
+.real-gaps dd{margin:2px 0 0;color:var(--muted-readable)}
+@media(max-width:800px){.real-gaps{grid-template-columns:1fr}}

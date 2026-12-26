@@ -6,6 +6,7 @@ import {
 import { solarSubpoint } from '../daynight';
 import { MU, orbitalSummary, propagateState, SIMULATION_EPOCH, stateToLla } from '../orbit';
 import { atmosphericDensity, EARTH_J2, EARTH_RADIUS_KM, j2Acceleration } from '../orbitalLabDynamics';
+import { sunSynchronous } from '../missionOperations';
 import type { ModelId } from '../evaluation/types';
 
 export type Design = { mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign };
@@ -94,7 +95,7 @@ export const modelCards: ModelCard[] = [
     symbols: 'ρ density, h altitude, h₀ and ρ₀ the nearest table altitude below and its density, H scale height for that layer, S change with solar activity (1 at medium activity), v speed through the air, Cd drag coefficient, A area, m mass',
     assumptions: ['Average density for medium solar activity, from a table of 28 altitudes', 'S comes from the measured solar flux F10.7 and magnetic index Ap, through a table fitted to NRLMSISE-00', 'Density does not change with season, place or time of day', 'The air turns with Earth'],
     useFor: 'Comparing designs at any altitude, and first drag estimates.',
-    doNotUseFor: 'Predicting when a satellite comes down. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.',
+    doNotUseFor: 'Predicting when a satellite comes down. For NASA’s EO-1 the drag budget gave 59% more height loss than tracking showed over 15 years. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.',
     usedIn: [{ view: 'orbitalDynamics', label: 'Advanced Orbital Dynamics' }, { view: 'operations', label: 'Operations & Resources' }],
     sources: [`${VALLADO}, section 8.6 and Table 8-4`, 'NRLMSISE-00, for the change with solar activity and the comparison', 'CelesTrak space weather data, for the live readings'],
     worked: ({ orbit, spacecraft, payload }) => {
@@ -178,6 +179,25 @@ export const modelCards: ModelCard[] = [
     }
   },
   {
+    id: 'sun-sync', name: 'Keeping a Sun-synchronous orbit', question: 'What does it cost to pass overhead at the same time every day?',
+    equation: 'di/dt = ¾·(n☉²/n)·cos⁴(ε/2)·sin i·sin 2(Ω − α☉)     ΔV = v·Δi',
+    symbols: 'i inclination, n☉ Earth’s rate around the Sun, n orbit rate, ε tilt of Earth’s axis, Ω orbit node, α☉ mean direction of the Sun, v orbit speed',
+    assumptions: ['The Sun’s pull is averaged over a year', 'The local time is held, so the Sun always pulls from the same side', 'The Moon, tides and small wobbles are left out', 'Each burn is instant and turns only the plane'],
+    useFor: 'A yearly propellant allowance for a Sun-synchronous orbit.',
+    doNotUseFor: 'Planning real burns. NASA’s EO-1 tilted about 12% faster than this once its fuel had run out.',
+    usedIn: [{ view: 'operations', label: 'Operations & Resources' }],
+    sources: ['The Sun’s torque on a circular orbit, averaged by us', 'Checked against EO-1’s tracked orbit and Landsat 7’s published local times: docs/REAL_MISSION_COMPARISON.md'],
+    worked: ({ orbit }) => {
+      const s = sunSynchronous(orbit);
+      if (!s) return [{ label: 'Your orbit', working: 'Its plane does not turn with the Sun', result: 'Not Sun-synchronous' }];
+      return [
+        { label: 'Local time going north', working: '12 h + (Ω − α☉) ÷ 15° per hour', result: `${f(s.ascendingHour, 1)} h` },
+        { label: 'Tilt in one year', working: 'The equation above over 365.25 days', result: `${f(s.inclinationDegPerYear, 3)}°` },
+        { label: 'ΔV to undo it', working: `${f(speed(orbit.a) * 1000, 0)} m/s × tilt in radians`, result: `${f(s.upkeepMsPerYear, 1)} m/s per year` }
+      ];
+    }
+  },
+  {
     id: 'propulsion', name: 'Rocket equation', question: 'How much ΔV does the propellant give?',
     equation: 'ΔV = Isp·g₀·ln(m₀/m₁)',
     symbols: 'Isp specific impulse, g₀ standard gravity, m₀ mass before and m₁ mass after the burn',
@@ -218,7 +238,7 @@ export const modelCards: ModelCard[] = [
     symbols: 'S sunlight at 1361 W/m², A panel area, η cell efficiency, d loss by end of life',
     assumptions: ['One fixed factor of 0.72 covers panel angle, heat and wiring losses', 'The eclipse is always the longest possible', 'The transmitter is on 10% of the time'],
     useFor: 'First sizing of panels and battery.',
-    doNotUseFor: 'Satellites whose panels do not face the Sun, unless the 0.72 factor is reconsidered.',
+    doNotUseFor: 'Final panel area. NASA’s EO-1 produced about 619 W where this model gives 794 W, so allow extra. Satellites whose panels do not face the Sun, unless the 0.72 factor is reconsidered.',
     usedIn: [{ view: 'spacecraft', label: 'Spacecraft' }, { view: 'analysis', label: 'Engineering Analysis' }],
     sources: [`${SMAD}, spacecraft power`],
     worked: ({ mission, payload, spacecraft, orbit }) => {

@@ -4,10 +4,12 @@ import type { Mission, OrbitDesign, Payload, Spacecraft } from '../engineering';
 import { modelCards } from '../knowledge/modelCards';
 import { benchmarks, runBenchmarks } from './benchmarks';
 import { DEFAULT_THRESHOLD, evaluateDetector, FAULTS, type DetectorEvaluation, type Fault } from './detectorEvaluation';
+import type { MissionDesign } from '../missionFile';
 import { missionChecks } from './missionChecks';
 import type { RealPowerLogResults } from './realPowerLog';
 import realPowerLog from './realPowerLogResults.json';
 import type { Count, RealTelemetryResults } from './realTelemetry';
+import RealMissionSection from './RealMissionSection';
 import realTelemetry from './realTelemetryResults.json';
 import type { BenchmarkResult, Evidence } from './types';
 import { Card, EVIDENCE, formatPercent, formatValue, withUnit } from './ui';
@@ -31,7 +33,7 @@ function difference(result: BenchmarkResult) {
     : `${withUnit(formatValue(result.error), result.unit)} off, limit ${withUnit(formatValue(limit), result.unit)}`;
 }
 
-export default function ModelEvaluationView({ mission, payload, spacecraft, orbit }: { mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign }) {
+export default function ModelEvaluationView({ mission, payload, spacecraft, orbit, onOpen }: { mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign; onOpen: (design: MissionDesign) => void }) {
   const [results, setResults] = useState<BenchmarkResult[] | null>(null);
   const [done, setDone] = useState(0);
   const [detector, setDetector] = useState<DetectorEvaluation | null>(null);
@@ -96,6 +98,8 @@ export default function ModelEvaluationView({ mission, payload, spacecraft, orbi
         <p>{check.meaning}</p>
       </div>)}</div> : <p className="eval-text">The comparison could not be calculated for this design. Check the inputs in Verification.</p>}
     </Card>
+
+    <RealMissionSection onOpen={onOpen} />
 
     <Card title="All checks" icon={<Ruler size={17} />}>
       <dl className="eval-legend">{(Object.keys(EVIDENCE) as Evidence[]).map(key => <div key={key}><dt>{EVIDENCE[key].label}</dt><dd>{EVIDENCE[key].meaning}</dd></div>)}</dl>
