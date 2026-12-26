@@ -479,7 +479,7 @@ Ten pass or fail checks in `systemVerification`: valid inputs, mass, revisit, im
 | Operations planning | Schedules images, contacts, battery and recorder over 1 to 7 days | Unit tests | Two-body orbit with no J2, so real pass times drift within days | [MISSION_OPERATIONS.md](MISSION_OPERATIONS.md) |
 | Orbit determination | Fits an orbit, biases, drag and burns to tracking | Vallado examples, a separate SciPy solution, real W3B tracking, NASA space station orbits | No Sun, Moon or gravity beyond J2: about 1 km in low orbit | [ORBIT_DETERMINATION.md](ORBIT_DETERMINATION.md) |
 | Fleet & Constellation | Walker patterns, coverage, plane finding | Brute-force comparison, known GPS and Iridium coverage | Ideal geometry only | [FLEET_CONSTELLATION.md](FLEET_CONSTELLATION.md) |
-| Fault Diagnosis | Names the part that explains broken relations | Its own simulator only | Not yet tested on a full log from a real spacecraft | [FAULT_DIAGNOSIS.md](FAULT_DIAGNOSIS.md) |
+| Fault Diagnosis | Names the part that explains broken relations | Its own simulator, and real power logs from four BIRDS CubeSats | Only one stand-in check ran on real data. It can notice 8 of the 39 faults | [FAULT_DIAGNOSIS.md](FAULT_DIAGNOSIS.md) |
 | Telemetry anomalies | Flags unusual readings | Labelled ESA OPS-SAT data: 77% of faulty stretches found, 7% false alarms | Weak on light sensors | [TELEMETRY_DETECTOR.md](TELEMETRY_DETECTOR.md) |
 | Mission Analysis | Orekit service, numerical orbit | Orekit's own library, Java tests | Central gravity only, no J2 or drag | [README](../README.md) |
 
