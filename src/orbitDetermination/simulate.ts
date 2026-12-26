@@ -1,7 +1,8 @@
-import { EARTH_RADIUS_KM, type DynamicsConfig, type OrbitState, type Vec3 } from '../orbitalLabDynamics';
+import { EARTH_RADIUS_KM, type OrbitState, type Vec3 } from '../orbitalLabDynamics';
 import { elementsToState } from '../orbit';
 import { MAX_OBSERVATIONS, Tracker, type Noise, type Observation, type Station } from './observations';
 import { propagate } from './trajectory';
+import type { Motion } from './burns';
 import type { Biases } from './unknowns';
 
 export type Scenario = {
@@ -33,7 +34,7 @@ export function truthState(s: Scenario): OrbitState {
 }
 
 /** Tracks a known orbit from the ground and adds noise, so the estimate can be compared with the truth. */
-export function simulateTracking(scenario: Scenario, stations: Station[], forces: DynamicsConfig, noise: Noise): SimulatedTracking {
+export function simulateTracking(scenario: Scenario, stations: Station[], forces: Motion, noise: Noise): SimulatedTracking {
   const { uniform, normal } = normalRandom(scenario.seed);
   const tracker = new Tracker(scenario.epochMs, stations, scenario.signalEffects), observations: Observation[] = [];
   const truthAtEpoch = truthState(scenario);
@@ -43,7 +44,7 @@ export function simulateTracking(scenario: Scenario, stations: Station[], forces
     ? Object.fromEntries(stations.map(s => [s.name, { range: between(scenario.biasRangeM) / 1000, azimuth: between(scenario.biasAngleDeg), elevation: between(scenario.biasAngleDeg) }])) : {};
   let state = truthAtEpoch, last = 0;
   for (let t = 0; t <= scenario.arcHours * 3600 + 1e-9; t += scenario.intervalS) {
-    state = propagate(state, t - last, forces);
+    state = propagate(state, t - last, forces, scenario.epochMs + last * 1000);
     last = t;
     for (const station of stations) {
       const truth = tracker.measure(state, station.name, t);

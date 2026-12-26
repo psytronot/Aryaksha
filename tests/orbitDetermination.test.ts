@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { propagate as sgp4, twoline2satrec } from 'satellite.js';
+import { parseBurns, type Burn } from '../src/orbitDetermination/burns';
 import { estimateOrbit, type EstimationInput } from '../src/orbitDetermination/estimate';
 import { gibbs, herrickGibbs } from '../src/orbitDetermination/initialOrbit';
 import { invertSpd, multiply } from '../src/orbitDetermination/linalg';
 import { airDelayKm, observationsToCsv, refractionDeg, parseObservationsCsv, parseStations, Tracker, type Observation } from '../src/orbitDetermination/observations';
 import { simulateTracking, truthState, type Scenario } from '../src/orbitDetermination/simulate';
-import { propagate } from '../src/orbitDetermination/trajectory';
-import type { OrbitState, Vec3 } from '../src/orbitalLabDynamics';
+import { propagate, trajectory } from '../src/orbitDetermination/trajectory';
+import { MU_EARTH_KM3_S2, type OrbitState, type Vec3 } from '../src/orbitalLabDynamics';
 
 const stations = parseStations('Bengaluru, 13.034, 77.512, 840\nSvalbard, 78.230, 15.390, 450\nSantiago, -33.150, -70.670, 730');
 const noise = { rangeM: 20, angleDeg: 0.02, rangeRateMS: 0.05 };
@@ -158,6 +159,65 @@ describe('estimating more than the orbit', { timeout: 60_000 }, () => {
 
   it('refuses to estimate drag that the estimator does not model', () => {
     expect(() => run({}, { solveFor: { drag: true } })).toThrow(/turn on air drag/);
+  });
+});
+
+describe('manoeuvres', { timeout: 60_000 }, () => {
+  const epochMs = scenario.epochMs, burn = (minutes: number, deltaVMS: Vec3 = [0, 0, 0]): Burn => ({ timeMs: epochMs + minutes * 60_000, deltaVMS });
+  const long = { arcHours: 14, intervalS: 60 }, at = 6 * 60 + 7, sizes: Vec3 = [0.8, 2.5, -1.2];
+
+  it('raise a circular orbit as a Hohmann transfer should', () => {
+    // Two burns along the motion, half a transfer apart, from 6,800 km to 6,900 km.
+    const mu = MU_EARTH_KM3_S2, r1 = 6800, r2 = 6900, a = (r1 + r2) / 2, half = Math.PI * Math.sqrt(a ** 3 / mu);
+    const v1 = Math.sqrt(mu / r1), v2 = Math.sqrt(mu / r2), burns = [
+      { timeMs: 0, deltaVMS: [0, (Math.sqrt(mu * (2 / r1 - 1 / a)) - v1) * 1000, 0] as Vec3 },
+      { timeMs: half * 1000, deltaVMS: [0, (v2 - Math.sqrt(mu * (2 / r2 - 1 / a))) * 1000, 0] as Vec3 }];
+    const end = propagate({ positionKm: [r1, 0, 0], velocityKmS: [0, v1, 0] }, half + 1001, { burns }, -1000);
+    expect(size(end.positionKm)).toBeCloseTo(r2, 4);
+    expect(size(end.velocityKmS)).toBeCloseTo(v2, 7);
+  });
+
+  it('are undone when going back, and count once however the time is split', () => {
+    const forces = { j2: true, burns: [burn(30, [20, -40, 60]), burn(10, [1, 2, 3])] }, start = truthState(scenario);
+    const end = propagate(start, 3600, forces, epochMs), gap = (a: typeof end, b: typeof end) => size(a.positionKm.map((x, i) => x - b.positionKm[i]));
+    expect(gap(propagate(end, -3600, forces, epochMs + 3_600_000), start)).toBeLessThan(1e-5);
+    // One of the splits falls exactly on a burn.
+    const steps = trajectory(start, [600, 1799, 1800, 3600], forces, epochMs);
+    expect(gap(steps[3], end)).toBeLessThan(1e-5);
+    expect(() => propagate(start, 60, forces)).toThrow(/start time/);
+  });
+
+  it('are sized from the tracking, and the orbit is wrong without them', () => {
+    const truth = { j2: true, burns: [burn(at, sizes)] };
+    const { estimate } = run(long, { forces: { j2: true, burns: [burn(at)] }, solveFor: { burns: true } }, truth);
+    expect(structuredClone(estimate)).toEqual(estimate);
+    expect(estimate.consistency).toBe('consistent');
+    expect(estimate.unseenBurnsMs).toEqual([]);
+    expect(estimate.solved).toHaveLength(3);
+    estimate.solved.forEach((s, i) => {
+      expect(s).toMatchObject({ type: 'burn', axis: i, truth: sizes[i], determined: true });
+      expect(Math.abs(s.value - sizes[i])).toBeLessThan(4 * s.sigma);
+      expect(s.sigma).toBeLessThan(0.1);
+    });
+    for (const p of estimate.predictions) expect(size(p.errorM!)).toBeLessThan(4 * size(p.sigmasM));
+    expect(estimate.filter.lost).toBe(false);
+    expect(run(long, {}, truth).estimate.consistency).toBe('larger');
+  });
+
+  it('are kept as entered when no tracking follows them', () => {
+    const { estimate } = run({}, { forces: { j2: true, burns: [burn(60 * 24, [0, 3, 0])] }, solveFor: { burns: true } }, { j2: true, burns: [burn(60 * 24, [0, 3, 0])] });
+    expect(estimate.solved).toEqual([]);
+    expect(estimate.unseenBurnsMs).toEqual([burn(60 * 24).timeMs]);
+    expect(size(estimate.predictions[2].errorM!)).toBeLessThan(4 * size(estimate.predictions[2].sigmasM));
+  });
+
+  it('are read one per line', () => {
+    expect(parseBurns('2026-01-01T08:00:00Z\n\n2026-01-01T06:00Z, 0, 1.5, -2')).toEqual([
+      { timeMs: Date.UTC(2026, 0, 1, 6), deltaVMS: [0, 1.5, -2] }, { timeMs: Date.UTC(2026, 0, 1, 8), deltaVMS: [0, 0, 0] }]);
+    expect(() => parseBurns('2026-01-01 06:00, 0, 1, 0')).toThrow(/UTC/);
+    expect(() => parseBurns('2026-01-01T06:00:00Z, 1')).toThrow(/three speeds/);
+    expect(() => parseBurns('2026-01-01T06:00:00Z, 0, 900, 0')).toThrow(/at most 500/);
+    expect(() => parseBurns('2026-01-01T06:00:00Z\n2026-01-01T06:00:00Z')).toThrow(/same time/);
   });
 });
 

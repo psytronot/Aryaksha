@@ -44,6 +44,19 @@ test('finds station biases and drag it was not told about', async ({ page }) => 
   await expect(page.getByRole('row', { name: /^Svalbard, range -?\d/ })).toBeVisible();
 });
 
+test('sizes a manoeuvre from its time alone', async ({ page }) => {
+  await open(page);
+  await page.getByLabel(/Manoeuvres the satellite makes/).fill('2026-01-01T06:07:00Z, 0.5, 2, -1');
+  await page.getByLabel(/Manoeuvres the estimator knows about/).fill('2026-01-01T06:07:00');
+  await page.getByRole('button', { name: 'Estimate orbit' }).click();
+  await expect(page.getByRole('alert')).toContainText('the time must be UTC');
+  await page.getByLabel(/Manoeuvres the estimator knows about/).fill('2026-01-01T06:07:00Z');
+  await expect(page.getByLabel('Manoeuvre size')).toBeChecked();
+  await page.getByRole('button', { name: 'Estimate orbit' }).click();
+  await expect(page.getByText(/^Position known to/)).toBeVisible(solved);
+  await expect(page.getByRole('row', { name: /^Manoeuvre at 2026-01-01 06:07:00 UTC, along the motion (1\.99|2\.0)/ })).toBeVisible();
+});
+
 test('reads a tracking file and explains bad input', async ({ page }) => {
   await open(page);
   await page.getByLabel('My tracking file').check();

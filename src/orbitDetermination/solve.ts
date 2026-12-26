@@ -1,10 +1,11 @@
-import type { DynamicsConfig, OrbitState } from '../orbitalLabDynamics';
+import type { OrbitState } from '../orbitalLabDynamics';
+import type { Motion } from './burns';
 import { estimateOrbit, type Estimate, type EstimationInput } from './estimate';
 import type { Observation, Station } from './observations';
 import { simulateTracking, type Scenario } from './simulate';
 
 export type SolveRequest = Pick<EstimationInput, 'forces' | 'noise' | 'rejectSigma' | 'processNoiseUmS2' | 'solveFor' | 'signalEffects'> & { stations: Station[] } & (
-  | { source: 'simulated'; scenario: Scenario; satelliteForces: DynamicsConfig }
+  | { source: 'simulated'; scenario: Scenario; satelliteForces: Motion }
   | { source: 'file'; observations: Observation[]; startState?: OrbitState }
 );
 export type SolveResult = { estimate: Estimate; observations: Observation[]; simulated: boolean };
