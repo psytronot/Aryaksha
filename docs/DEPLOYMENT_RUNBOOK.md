@@ -13,6 +13,17 @@
 
 The web service must have OREKIT_SERVICE_URL set to the Orekit service base URL. The web proxy allows up to 90 seconds because a cold Orekit start has previously taken approximately 67 seconds.
 
+## Static website for the preview
+
+The free web services sleep after 15 idle minutes, and a visitor who arrives then can get the host's 502 page. `render.yaml` describes a copy of the website as a free static site, which has no process to put to sleep. The page opens at once and wakes the API service itself; planetary imagery and Mission Analysis wait for it.
+
+1. Create a Blueprint in the Render dashboard from this repository and the branch named in `render.yaml`. It creates one static site and changes no existing service.
+2. On the API service `aryaksha-orbital-lab-preview`, set `WEB_ORIGINS` to the exact address Render gave the static site. Until then the page opens, but imagery and Mission Analysis cannot reach the API.
+3. Leave the API service idle for 15 minutes, then open the static address. The page must load at once, and Run analysis must finish after a wait of about a minute.
+4. Share the static address. The API service's own address still serves the site, and can still show the 502 page when asleep.
+
+The API and engine addresses appear in `render.yaml` in the build command and in the security policy. Change both together. A static site uses the workspace's shared bandwidth and build minutes. Do not keep the API awake with pings: all free web services in the workspace share 750 hours a month, and running out suspends them all.
+
 ## Pre-release gates
 
 1. Confirm the intended commit is on main and the corresponding GitHub Actions run is green.
