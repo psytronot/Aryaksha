@@ -41,11 +41,11 @@ export function propagateWithTransition(state: OrbitState, seconds: number, forc
     const minus = toVector(propagate(shifted(state, i, -offset), seconds, forces, DERIVATIVE_TOLERANCE));
     return plus.map((value, k) => (value - minus[k]) / (2 * offset));
   });
-  parameters.forEach(({ offset, apply }, i) => {
+  parameters.forEach(({ offset, apply }) => {
     const plus = toVector(propagate(state, seconds, apply(forces, offset), DERIVATIVE_TOLERANCE)), minus = toVector(propagate(state, seconds, apply(forces, -offset), DERIVATIVE_TOLERANCE));
     columns.push(plus.map((value, k) => (value - minus[k]) / (2 * offset)));
-    columns.forEach((column, j) => column.push(j === 6 + i ? 1 : 0));
   });
+  columns.forEach((column, j) => parameters.forEach((_, i) => column.push(j === 6 + i ? 1 : 0)));
   return { state: propagate(state, seconds, forces), transition: columns[0].map((_, row) => columns.map(column => column[row])) };
 }
 

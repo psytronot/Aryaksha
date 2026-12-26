@@ -149,6 +149,11 @@ describe('estimating more than the orbit', { timeout: 60_000 }, () => {
     expect(structuredClone(estimate)).toEqual(estimate);
     estimate.solved.forEach((s, i) => expect(Math.abs(s.value - push[i])).toBeLessThan(4 * s.sigma));
     expect(estimate.consistency).toBe('consistent');
+    // The three values of the push each add to the uncertainty ahead.
+    for (const p of estimate.predictions) {
+      expect(size(p.sigmasM)).toBeGreaterThan(0);
+      expect(size(p.errorM!)).toBeLessThan(4 * size(p.sigmasM));
+    }
   });
 
   it('refuses to estimate drag that the estimator does not model', () => {
