@@ -1,13 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowRight, Battery, BookOpen, Calculator, Check, CircleHelp, Cpu, Download, FolderOpen,
-  Gauge, Globe2, Info, Layers3, Library, Link2, Menu, Orbit, Play, Printer, Radio, RefreshCw, Rocket, Ruler, Save,
+  Gauge, Globe2, Info, Layers3, Library, Link2, Menu, Orbit, Play, Printer, Radio, RefreshCw, Rocket, Ruler,
   Satellite, Search, Settings2, Target, Thermometer, TriangleAlert, Wrench, X, Zap
 } from 'lucide-react';
 const Earth3DScene = lazy(() => import('./Earth3DScene'));
 import NumberInput from './NumberInput';
 import AryakshaMark, { AryakshaWordmark } from './AryakshaMark';
 import HeroInstrument from './HeroInstrument';
+import { magnetic, PageSkeleton, SaveMark, useGlide, useVelocityTilt } from './interfaceMotion';
+import PageFinder from './PageFinder';
 const ScientificCalculator = lazy(() => import('./ScientificCalculator'));
 const SatelliteTrackingView = lazy(() => import('./SatelliteTrackingView'));
 const MissionAnalysisView = lazy(() => import('./MissionAnalysisView'));
@@ -165,10 +167,16 @@ function App() {
   const mainRef = useRef<HTMLElement>(null);
   const menuRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const navMarker = useGlide(sidebarRef, '.nav-item.active', view);
+  const tilt = useVelocityTilt();
   const closeMenu = () => { setMobileNavOpen(false); menuButtonRef.current?.focus({ preventScroll: true }); };
   // The menu sits after the page header in reading order, so opening it moves focus there.
   useEffect(() => {
-    if (mobileNavOpen) menuRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+    if (!mobileNavOpen) return;
+    const panel = menuRef.current, button = menuButtonRef.current?.getBoundingClientRect();
+    if (panel && button) panel.style.setProperty('--menu-x', `${button.left + button.width / 2 - panel.offsetLeft}px`);
+    panel?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
   }, [mobileNavOpen]);
 
   // Every workspace opens at its own heading, not at the last page's scroll position.
@@ -358,7 +366,7 @@ function App() {
           </nav>
         )}
         <div className="engine-status"><span /> PHYSICS ENGINE <b>READY</b></div>
-        <div className="topbar-actions"><button ref={menuButtonRef} className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}>{mobileNavOpen ? <X size={18} /> : <Menu size={18} />}<span>ALL WORKSPACES</span><span className="menu-word">{mobileNavOpen ? 'Close' : 'Menu'}</span></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-label={`Context Coach ${coachEnabled ? "on" : "off"}`} aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>COACH {coachEnabled ? "ON" : "OFF"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>HELP · DEFINITIONS</span></button></div>
+        <div className="topbar-actions"><PageFinder pages={nav} onOpen={setView} /><button ref={menuButtonRef} className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}>{mobileNavOpen ? <X size={18} /> : <Menu size={18} />}<span>ALL WORKSPACES</span><span className="menu-word">{mobileNavOpen ? 'Close' : 'Menu'}</span></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-label={`Context Coach ${coachEnabled ? "on" : "off"}`} aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>COACH {coachEnabled ? "ON" : "OFF"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>HELP · DEFINITIONS</span></button></div>
       </header>
 
       {view === 'mission' && <>
@@ -367,19 +375,20 @@ function App() {
         <div className="welcome-copy">
         <h1>Explore Space.<br />Learn by Doing.<br />Build What’s Next.</h1>
         <p className="welcome-description">A free, hands-on space lab for students to explore satellite tracking, understand orbits, run spacecraft simulations and learn real space engineering.</p>
-        <div className="welcome-actions"><button type="button" className="welcome-primary" onClick={() => { setView('tracking'); }}><Rocket size={17} /> Start Exploring <ArrowRight size={17} /></button><button type="button" className="welcome-secondary" onClick={() => document.getElementById('about-aryaksha')?.scrollIntoView({ behavior: 'smooth' })}><BookOpen size={17} /> About the Lab</button></div></div>
+        <div className="welcome-actions"><button type="button" className="welcome-primary" {...magnetic} onClick={() => { setView('tracking'); }}><Rocket size={17} /> Start Exploring <ArrowRight size={17} /></button><button type="button" className="welcome-secondary" onClick={() => document.getElementById('about-aryaksha')?.scrollIntoView({ behavior: 'smooth' })}><BookOpen size={17} /> About the Lab</button></div></div>
         <div className="welcome-feature-grid">
-          <button className="welcome-feature" onClick={() => { setView('tracking'); }}><img src="/brand/icon-track.webp" width={96} height={96} alt="" /><span><b>Track Satellites</b><small>Explore satellites and orbital paths around Earth.</small></span></button>
-          <button className="welcome-feature" onClick={() => { setView('orbit'); }}><img src="/brand/icon-orbit.webp" width={96} height={96} alt="" /><span><b>Learn Orbital Science</b><small>Understand trajectories and orbital mechanics.</small></span></button>
-          <button className="welcome-feature" onClick={() => { setView('simulation'); }}><img src="/brand/icon-simulate.webp" width={96} height={96} alt="" /><span><b>Run Simulations</b><small>Experiment with mission and spacecraft concepts.</small></span></button>
-          <button className="welcome-feature" onClick={() => { setView('mission'); document.querySelector('.shell')?.scrollIntoView({ behavior: 'smooth' }); }}><img src="/brand/icon-build.webp" width={96} height={96} alt="" /><span><b>Build Projects</b><small>Turn curiosity into practical engineering work.</small></span></button>
+          <button className="welcome-feature" {...tilt} onClick={() => { setView('tracking'); }}><img src="/brand/icon-track.webp" width={96} height={96} alt="" /><span><b>Track Satellites</b><small>Explore satellites and orbital paths around Earth.</small></span></button>
+          <button className="welcome-feature" {...tilt} onClick={() => { setView('orbit'); }}><img src="/brand/icon-orbit.webp" width={96} height={96} alt="" /><span><b>Learn Orbital Science</b><small>Understand trajectories and orbital mechanics.</small></span></button>
+          <button className="welcome-feature" {...tilt} onClick={() => { setView('simulation'); }}><img src="/brand/icon-simulate.webp" width={96} height={96} alt="" /><span><b>Run Simulations</b><small>Experiment with mission and spacecraft concepts.</small></span></button>
+          <button className="welcome-feature" {...tilt} onClick={() => { setView('mission'); document.querySelector('.shell')?.scrollIntoView({ behavior: 'smooth' }); }}><img src="/brand/icon-build.webp" width={96} height={96} alt="" /><span><b>Build Projects</b><small>Turn curiosity into practical engineering work.</small></span></button>
         </div>
       </section>
       <section className="about-lab" id="about-aryaksha" aria-label="About the lab"><img className="about-satellite" src="/brand/satellite.webp" width={1200} height={900} loading="lazy" alt="Gold-foil satellite with four solar panels and a dish antenna" /><div className="about-copy"><h2>A Space Lab for the Next Generation</h2><p>Aryaksha brings space exploration and engineering tools into one accessible place. Explore satellite movement, investigate orbital mechanics, experiment with preliminary spacecraft mission design and understand the engineering trade-offs behind a mission.</p><p>Whether you are taking your first steps into space science or building practical aerospace skills, Aryaksha is designed to help you learn by doing.</p><div className="about-emblem"><AryakshaMark size={72} /><p>Our emblem is अ, the first letter of <i>aksha</i>, Sanskrit for axis. It leans 23.44°, the same tilt as Earth’s axis.</p></div><div className="about-values"><span><Rocket size={19}/> Student focused</span><span><Globe2 size={19}/> Explore space data</span><span><Wrench size={19}/> Hands-on tools</span></div><small className="about-disclaimer">Some tools use public orbital data; simulations are educational models, not flight-certified systems.</small></div></section>
       </>}
       <div className="shell">
         {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
-        <aside className={mobileNavOpen ? 'sidebar mobile-open' : 'sidebar'}>
+        <aside ref={sidebarRef} className={mobileNavOpen ? 'sidebar mobile-open' : 'sidebar'}>
+          <span ref={navMarker} className="glide-marker" aria-hidden="true" />
           <div className="side-title">SPACECRAFT DESIGN</div>
           {['DESIGN','RUN','OUTPUT','LEARN','TOOLS'].map(group => (
             <div key={group} className="nav-group">
@@ -404,7 +413,7 @@ function App() {
           <div className="mission-strip">
             <div><small>ACTIVE MISSION</small><b>{mission.name}</b><span>{mission.type} · {mission.target}</span></div>
             <div className="mission-strip-actions">
-              <button data-context-label="Saved Missions" onClick={() => save()}><Save size={14} /> SAVE</button>
+              <button data-context-label="Saved Missions" onClick={() => save()}><SaveMark size={14} saved={savedId !== null && !unsaved} /> SAVE</button>
               <button data-context-label="Saved Missions" onClick={() => copyLink(design)}><Link2 size={14} /> COPY LINK</button>
               <button data-context-label="Reset Simulation" onClick={() => { setSeconds(0); setRunning(false); }}><RefreshCw size={14} /> RESET SIM</button>
               <button data-context-label="Run Mission" className="run-button" onClick={() => { setPlaying(true); setView('simulation'); }}><Play size={14} /> RUN MISSION</button>
@@ -415,7 +424,7 @@ function App() {
           {problem && <div className="orbit-input-alert no-print" role="alert"><TriangleAlert size={16} /><span>{problem}</span><button type="button" onClick={() => setProblem('')}>Dismiss</button></div>}
           {waiting && <div className="orbit-input-alert no-print" role="alert"><TriangleAlert size={16} /><span><b>Open {missionName(waiting.design)}?</b> Your changes to {missionName(design)} are not saved and will be lost.</span><button type="button" onClick={() => setWaiting(null)}>Keep my mission</button><button type="button" onClick={() => openDesign(waiting)}>Open it</button></div>}
           {linkNotice && !waiting && <div className="orbit-input-alert no-print" role="status"><Link2 size={16} /><span><b>This mission came from a shared link.</b> Someone else chose its inputs. Save it to keep a copy in this browser.</span><button type="button" onClick={() => save()}>Save a copy</button><button type="button" onClick={() => setLinkNotice(false)}>Dismiss</button></div>}
-          <Suspense fallback={<div role="status" className="page"><p>Loading workspace…</p></div>}>
+          <Suspense fallback={<PageSkeleton />}>
           {view === 'mission' && <MissionView mission={mission} setMission={setMission} go={setView} />}
           {view === 'payload' && <PayloadView payload={payload} setPayload={setPayload} footprintRadiusKm={geometry.footprintRadiusKm} go={setView} />}
           {view === 'spacecraft' && <SpacecraftView spacecraft={spacecraft} setSpacecraft={setSpacecraft} payload={payload} mission={mission} verification={verification} />}

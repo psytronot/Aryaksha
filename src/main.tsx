@@ -6,6 +6,7 @@ import { whenAwake } from './backend';
 import '@fontsource-variable/anek-latin/wdth.css';
 import './index.css';
 import './landing.css';
+import './interface-motion.css';
 import './reduced-motion.css';
 import './phone.css';
 import './print.css';

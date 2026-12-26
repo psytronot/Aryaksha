@@ -5,6 +5,7 @@ import {
   type DynamicsConfig, type OrbitState
 } from "./orbitalLabDynamics";
 import { chosenActivity, describeDensity, useSpaceWeather, type DensityChoice } from "./spaceWeather";
+import { ButtonProgress } from "./interfaceMotion";
 
 const panel: React.CSSProperties = { background:"rgba(25,31,68,.8)", border:"1px solid rgba(196,190,214,.18)", borderRadius:14, padding:20 };
 const label: React.CSSProperties = { display:"block", color:"#b5b1c6", fontSize:12, letterSpacing:".08em", marginBottom:7 };
@@ -86,7 +87,7 @@ export default function OrbitalDynamicsView() {
           ["Third-body Sun",thirdSun,setThirdSun],
           ["Third-body Moon",thirdMoon,setThirdMoon],
           ["Solar radiation pressure",srp,setSrp]
-        ].map(([name,checked,setter])=><label key={String(name)} style={{display:"flex",gap:9,alignItems:"center",color:"#ddd8e2"}}><input type="checkbox" checked={Boolean(checked)} onChange={e=>(setter as (v:boolean)=>void)(e.target.checked)}/>{String(name)}</label>)}
+        ].map(([name,checked,setter])=><label key={String(name)} style={{display:"flex",gap:9,alignItems:"center",color:"#ddd8e2"}}><input type="checkbox" className="switch" checked={Boolean(checked)} onChange={e=>(setter as (v:boolean)=>void)(e.target.checked)}/>{String(name)}</label>)}
       </div>
       {(drag||srp)&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12}}>
         {field("Drag coefficient Cd",cd,setCd)}
@@ -96,7 +97,7 @@ export default function OrbitalDynamicsView() {
       </div>}
       {drag&&<p role="status" style={{color:"#c8c4d2",margin:0,fontSize:13}}>{densityNote()}</p>}
       {(thirdSun||thirdMoon||srp)&&<p style={{color:"#fbbf24",margin:0,fontSize:13}}>Sun and Moon position vectors are fixed illustrative references in this first integration slice, not time-tagged ephemerides. Do not treat these force results as mission-grade predictions.</p>}
-      <button type="button" style={buttonStyle} onClick={run} disabled={busy}>{busy?<RefreshCw size={16}/>:<Play size={16}/>}{busy?"Propagating…":"Propagate and compare"}</button>
+      <button type="button" style={buttonStyle} onClick={run} disabled={busy}>{busy&&<ButtonProgress/>}{busy?<RefreshCw size={16} className="busy-spin"/>:<Play size={16}/>}{busy?"Propagating…":"Propagate and compare"}</button>
     </section>
     {error&&<div role="alert" style={{...panel,borderColor:"#b45353",color:"#fecaca",display:"flex",gap:10}}><AlertTriangle size={18}/><span>{error}</span></div>}
     {result&&<>

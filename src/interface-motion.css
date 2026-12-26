@@ -1,0 +1,88 @@
+/* Feedback on buttons, menus and loading states. reduced-motion.css shortens all of it to nothing on request. */
+:root{--settle:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+
+/* Switch: an on/off setting. The knob stretches under the finger. Still a checkbox to a screen reader. */
+.app-shell input.switch[type=checkbox]{appearance:none;flex:none;display:flex;align-items:center;width:38px;height:22px;margin:0;padding:2px;border:1px solid #918da8;border-radius:11px;background:#0b0f26;cursor:pointer;transition:background .2s,border-color .2s}
+.switch::before{content:"";width:16px;height:16px;border-radius:8px;background:#c8c4d2;transition:transform .28s var(--spring),width .16s ease-out,background .2s}
+.app-shell input.switch[type=checkbox]:checked{border-color:var(--cyan);background:var(--cyan)}
+.switch:checked::before{background:var(--ink);transform:translateX(16px)}
+label:active>.switch:not(:disabled)::before{width:22px}
+label:active>.switch:checked:not(:disabled)::before{transform:translateX(10px)}
+.app-shell input.switch[type=checkbox]:disabled{opacity:.55;cursor:default}
+@media(forced-colors:active){.app-shell input.switch[type=checkbox]{appearance:auto}.switch::before{content:none}}
+
+/* Hold to confirm */
+.hold-button{position:relative;isolation:isolate;overflow:hidden;touch-action:manipulation;-webkit-touch-callout:none;user-select:none}
+.hold-fill{position:absolute;inset:0;z-index:-1;background:rgba(255,104,118,.34);transform:scaleX(0);transform-origin:0 50%;transition:transform .2s ease-out}
+.saved-actions .hold-button.is-holding{border-color:var(--red)}
+.is-holding>.hold-fill{transform:none;transition:transform var(--hold-ms) linear}
+
+/* Home page: the main button leans to the mouse, and the pictures lean with its speed. */
+.welcome-primary{transition:translate .25s var(--settle)}
+.welcome-feature img{transition:transform .3s var(--settle)}
+.welcome-feature:hover img{transform:rotate(var(--lean,0deg)) scale(1.06)}
+
+/* One marker slides between items. */
+.glide-marker{position:absolute;top:0;left:0;pointer-events:none;transition:transform .32s var(--settle),width .32s var(--settle)}
+.sidebar .nav-item{position:relative}
+.sidebar .nav-item.active{background:none;box-shadow:none}
+.sidebar>.glide-marker{border-radius:9px;background:rgba(127,214,190,.09);box-shadow:inset 2px 0 var(--cyan)}
+.fleet-page .fleet-tabs{position:relative;padding:4px;border:1px solid var(--line);border-radius:10px;width:fit-content;max-width:100%}
+.fleet-page .fleet-tabs button{position:relative;border:0;border-radius:7px}
+.fleet-tabs>.glide-marker{border-radius:7px;background:rgba(127,214,190,.16);box-shadow:inset 0 0 0 1px rgba(127,214,190,.45)}
+@media(max-width:600px){.fleet-page .fleet-tabs{width:auto;flex-wrap:nowrap}}
+
+/* A button that is working */
+button:has(>.button-progress){position:relative;isolation:isolate;overflow:hidden}
+.button-progress{position:absolute;inset:0;z-index:-1;background:rgba(255,255,255,.34);transform-origin:0 50%;transition:transform .15s linear}
+.button-progress.is-open-ended{right:55%;transform:translateX(-100%);animation:button-sweep 1.4s ease-in-out infinite}
+.fleet-button>.button-progress{background:rgba(127,214,190,.28)}
+.fleet-actions button:disabled:has(>.button-progress){opacity:1;cursor:progress}
+.busy-spin{animation:busy-spin 1s linear infinite}
+@keyframes button-sweep{to{transform:translateX(230%)}}
+@keyframes busy-spin{to{transform:rotate(1turn)}}
+
+/* Skeletons */
+.skeleton{display:block;border-radius:10px;background:rgba(196,190,214,.12);animation:skeleton-breathe 1.6s ease-in-out infinite}
+.skeleton.is-title{width:min(420px,80%);height:36px;margin-bottom:14px}
+.skeleton.is-line{width:min(560px,95%);height:16px;margin-bottom:28px}
+.skeleton.is-card{height:220px}
+.skeleton.is-tile{height:78px;border-radius:14px}
+.page-skeleton{animation:hand-off .2s .15s both}
+.hand-off{animation:hand-off .3s ease-out}
+/* Moves without fading, so text is at full contrast from its first frame. */
+.is-handing-off>.page{animation:settle-in .3s var(--settle)}
+@keyframes skeleton-breathe{50%{opacity:.5}}
+@keyframes settle-in{from{transform:translateY(12px)}}
+@keyframes hand-off{from{opacity:0}}
+
+/* Menus grow out of the button that opened them. */
+.mobile-nav-panel.is-open{transform-origin:var(--menu-x,100%) 0;animation:menu-open .2s var(--settle)}
+.page-finder-results{transform-origin:0 0;animation:menu-open .16s var(--settle)}
+@keyframes menu-open{from{opacity:0;transform:scale(.86)}}
+
+/* Page finder */
+.page-finder{position:relative;display:flex;align-items:center;width:33px;height:31px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.03);transition:width .28s var(--settle),border-color .2s}
+.page-finder:hover{border-color:rgba(127,214,190,.42)}
+.page-finder.is-open{width:210px;border-color:var(--cyan);background:#0b0f26}
+.page-finder>button{flex:none;display:grid;place-items:center;width:31px;height:29px;padding:0;border:0;border-radius:7px;background:none;color:var(--muted)}
+.page-finder>button:hover,.page-finder.is-open>button{color:var(--cyan)}
+.page-finder>input{flex:1;min-width:0;height:29px;padding:0 9px 0 2px;border:0;outline:0;background:none;color:#fff;font:14px var(--font-ui)}
+.page-finder>input::placeholder{color:#aba8bd}
+.page-finder-results{position:absolute;top:calc(100% + 8px);left:0;width:260px;max-height:min(60vh,380px);overflow-y:auto;padding:6px;border:1px solid var(--line);border-radius:12px;background:rgba(14,18,43,.98);box-shadow:0 20px 60px #000c}
+.page-finder-results ul{margin:0;padding:0;list-style:none}
+.page-finder-results p{margin:0;padding:9px 10px;color:var(--muted);font-size:14px}
+.page-finder-results li{display:flex;align-items:center;gap:9px;min-height:38px;padding:0 10px;border-radius:8px;color:var(--ivory);font-size:14px;cursor:pointer}
+.page-finder-results li[aria-selected=true]{background:rgba(127,214,190,.12);color:#fff}
+.page-finder-results li[aria-selected=true] svg{color:var(--cyan)}
+@media(max-width:800px){.page-finder{display:none}}
+
+/* Save disk */
+.save-level{transform:translateY(24px);transition:transform .7s var(--settle)}
+.save-wave{fill:var(--brass);fill-opacity:.75}
+.is-saved .save-level{transform:none}
+.is-saved .save-wave{animation:save-wave .9s ease-out}
+@keyframes save-wave{from{transform:translateX(24px)}}
+
+/* Below the width where its shortcuts fit, the simulation header has nothing else to push these to the right. */
+.simulation-active .topbar-actions{margin-left:auto}
