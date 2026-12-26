@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { activityIndex, atmosphericDensity, MEDIUM_ACTIVITY, propagatePerturbed } from '../src/orbitalLabDynamics';
-import { chosenActivity, createSpaceWeatherLoader, describeDensity, type SpaceWeather, type SpaceWeatherState } from '../src/spaceWeather';
+import { chosenActivity, createSpaceWeatherLoader, describeDensity, parseSpaceWeather, type SpaceWeather, type SpaceWeatherState } from '../src/spaceWeather';
 
 const reading: SpaceWeather = { date: '2026-12-25', f107: 95.6, f107Average: 105.5, ap: 40, apAverage: 10, source: 'CelesTrak', stale: false };
 const live: SpaceWeatherState = { status: 'live', data: reading };
@@ -74,23 +75,81 @@ describe('which conditions a page uses', () => {
     expect(chosenActivity(missing, 'live', 'day')).toBeUndefined();
     expect(describeDensity({ status: 'loading', data: null }, 'live', 'day', 550)).toMatch(/^Loading/);
   });
+});
 
-  it('shares one request, and asks again 15 minutes after a failure', async () => {
-    let clock = 0, answer = new Response('{}', { status: 502 });
-    const fetchImpl = vi.fn(async () => answer), load = createSpaceWeatherLoader(fetchImpl as unknown as typeof fetch, () => clock);
-    expect(await Promise.all([load(), load()])).toEqual([null, null]);
-    expect(await load()).toBeNull();
+describe('space weather feed', () => {
+  const csv = readFileSync('tests/fixtures/space-weather.csv', 'utf8');
+  const START = Date.UTC(2026, 11, 26, 13), MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
+  /** A browser with a clock, a network that can fail and storage that outlives a reload. */
+  function browser(kept = new Map<string, string>()) {
+    const world = { clock: START, body: csv, status: 200 };
+    const fetchImpl = vi.fn(async () => new Response(world.body, { status: world.status }));
+    const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, value); } };
+    const open = () => createSpaceWeatherLoader(fetchImpl as unknown as typeof fetch, () => world.clock, storage);
+    return { world, fetchImpl, open, kept };
+  }
+
+  it('takes the latest measured day and leaves forecasts out', () => {
+    // 26 December onwards is marked PRD (predicted) in this file.
+    expect(parseSpaceWeather(csv, START)).toMatchObject({ date: '2026-12-25', f107: 95.6, f107Average: 105.5, ap: 13 });
+    const days = csv.trim().split(/\r?\n/).map(line => line.split(',')).filter(row => row[0] > '2026-10-05' && row[0] <= '2026-12-25');
+    expect(days).toHaveLength(81);
+    expect(parseSpaceWeather(csv, START).apAverage).toBeCloseTo(days.reduce((sum, row) => sum + Number(row[20]), 0) / 81, 1);
+  });
+
+  it('refuses old, damaged or impossible data', () => {
+    expect(() => parseSpaceWeather(csv, START + 8 * DAY)).toThrow('out of date');
+    expect(() => parseSpaceWeather('<html>Busy</html>', START)).toThrow('no measured day');
+    expect(() => parseSpaceWeather('', START)).toThrow('no measured day');
+    expect(() => parseSpaceWeather(csv.replace(/95\.6,92\.5,OBS/, '0.0,0.0,OBS'), START)).toThrow('unexpected values');
+  });
+
+  it('downloads once per update, also for pages opened together and after a reload', async () => {
+    const { world, fetchImpl, open } = browser(), load = open();
+    const [first] = await Promise.all([load(), load()]);
+    expect(first).toMatchObject({ date: '2026-12-25', source: 'CelesTrak', stale: false });
+    world.clock += 3 * HOUR - 1;
+    expect(await load()).toEqual(first);
+    const reloaded = open();
+    expect(await reloaded()).toEqual(first);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    clock += 15 * 60_000;
-    answer = new Response(JSON.stringify(reading));
-    expect(await load()).toEqual(reading);
-    expect(await load()).toEqual(reading);
+    world.clock += 1;
+    await reloaded();
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  it('treats a malformed answer as no reading', async () => {
-    for (const body of ['null', '{}', JSON.stringify({ ...reading, f107: null }), JSON.stringify({ ...reading, date: 'soon' })]) {
-      expect(await createSpaceWeatherLoader((async () => new Response(body)) as unknown as typeof fetch)()).toBeNull();
+  it('keeps the last reading for a week when updates fail, and waits 15 minutes between tries', async () => {
+    const { world, fetchImpl, open } = browser(), load = open();
+    await load();
+    world.status = 503;
+    world.clock += 3 * HOUR;
+    expect(await load()).toMatchObject({ date: '2026-12-25', stale: true });
+    world.clock += 14 * MINUTE;
+    await load();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    world.clock += 8 * DAY;
+    expect(await load()).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('says there is no reading after a failure, and recovers 15 minutes later', async () => {
+    const { world, fetchImpl, open } = browser(), load = open();
+    world.status = 502;
+    expect(await Promise.all([load(), load()])).toEqual([null, null]);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    world.clock += 15 * MINUTE;
+    world.status = 200;
+    expect(await load()).toMatchObject({ date: '2026-12-25', stale: false });
+  });
+
+  it('ignores a damaged saved reading, and works without storage', async () => {
+    const good = { date: '2026-12-25', f107: 95, f107Average: 100, ap: 5, apAverage: 5 };
+    for (const saved of ['{', 'null', '{}', JSON.stringify({ reading: { ...good, f107: '95' }, fetchedAt: START }), JSON.stringify({ reading: { ...good, date: 'soon' }, fetchedAt: START }), JSON.stringify({ reading: good, fetchedAt: START + DAY })]) {
+      const { fetchImpl, open } = browser(new Map([['orbital-lab-space-weather', saved]]));
+      expect(await open()()).toMatchObject({ f107: 95.6 });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
     }
+    const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+    expect(await createSpaceWeatherLoader((async () => new Response(csv)) as unknown as typeof fetch, () => START, blocked)()).toMatchObject({ f107: 95.6 });
   });
 });

@@ -1,6 +1,6 @@
 # Operations & Resources workspace
 
-Code: `src/missionOperations.ts` (calculations), `src/MissionOperationsView.tsx` and `src/mission-operations.css` (page), `tests/missionOperations.test.ts` and `tests/e2e/mission-operations.spec.ts` (tests). Everything runs in the browser; the only API route used is `/api/live/space-weather`.
+Code: `src/missionOperations.ts` (calculations), `src/MissionOperationsView.tsx` and `src/mission-operations.css` (page), `tests/missionOperations.test.ts` and `tests/e2e/mission-operations.spec.ts` (tests). Everything runs in the browser, which reads space weather from CelesTrak directly; no API route is used.
 
 ## Scope
 
