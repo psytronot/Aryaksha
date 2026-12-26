@@ -2,6 +2,7 @@ import { Component, StrictMode } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { whenAwake } from './backend';
 import '@fontsource-variable/anek-latin/wdth.css';
 import './index.css';
 import './landing.css';
@@ -14,6 +15,9 @@ document.documentElement.classList.add('aryaksha-app-active');
 if (window.location.search) {
   window.history.replaceState(window.history.state, '', window.location.pathname + window.location.hash);
 }
+
+// Start a sleeping backend now, so it is ready by the time a page needs it. Those pages report any failure.
+whenAwake().catch(() => {});
 
 type RootErrorBoundaryProps = { children: ReactNode };
 type RootErrorBoundaryState = { hasError: boolean; error: Error | null };
