@@ -42,3 +42,13 @@ The home page shows the still image first and swaps in the live scene once it ha
 | three.js | npm `three` | MIT |
 
 A distinctive identity makes copying easier to spot, but does not prevent it. Trademark registration is what protects a name and logo, and needs a clearance search first.
+
+## Motion
+
+Motion shows cause and effect: what was pressed, what is selected, what is still working. The shared pieces are in `src/interfaceMotion.tsx` and `src/interface-motion.css`, with no added library.
+
+- Use a switch (`className="switch"` on a checkbox) for an on/off setting. Keep plain checkboxes for choosing several items from a list.
+- A button's progress fill shows a fraction only when the work reports one. Otherwise it sweeps.
+- Only the home page follows the mouse. In a workspace, controls and figures stay where they are.
+- Skeletons never contain figures.
+- Holding to confirm always has a second way that needs no holding.

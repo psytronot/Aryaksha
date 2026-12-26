@@ -8,6 +8,7 @@ import type { SolvedValue } from './orbitDetermination/estimate';
 import { MEASUREMENT_KINDS, observationsToCsv, parseObservationsCsv, parseStations } from './orbitDetermination/observations';
 import { FilterPlot, formatMetres, KIND_LABELS, ResidualPlot } from './orbitDetermination/plots';
 import type { SolveReply, SolveRequest, SolveResult } from './orbitDetermination/solve';
+import { ButtonProgress } from './interfaceMotion';
 import './orbit-determination.css';
 
 const DEFAULT_STATIONS = 'Bengaluru, 13.034, 77.512, 840\nSvalbard, 78.230, 15.390, 450\nSantiago, -33.150, -70.670, 730';
@@ -55,8 +56,8 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
     <input value={form[key]} onChange={event => setForm(current => ({ ...current, [key]: event.target.value }))} />{hint && <small>{hint}</small>}
   </label>;
   const forceChoice = (legend: string, value: typeof model, set: typeof setModel) => <fieldset className="od-checks"><legend>{legend}</legend>
-    <label><input type="checkbox" checked={value.j2} onChange={event => set({ ...value, j2: event.target.checked })} />Earth’s oblateness (J2)</label>
-    <label><input type="checkbox" checked={value.drag} onChange={event => set({ ...value, drag: event.target.checked })} />Air drag</label>
+    <label><input type="checkbox" className="switch" checked={value.j2} onChange={event => set({ ...value, j2: event.target.checked })} />Earth’s oblateness (J2)</label>
+    <label><input type="checkbox" className="switch" checked={value.drag} onChange={event => set({ ...value, drag: event.target.checked })} />Air drag</label>
   </fieldset>;
   const burnField = (key: 'satelliteBurns' | 'burns', label: string, hint: string) => <div className="od-fields"><label className="od-field">{label}
     <textarea rows={2} spellCheck={false} placeholder={BURN_EXAMPLE} value={form[key]} onChange={event => setForm(current => ({ ...current, [key]: event.target.value }))} /><small>{hint}</small>
@@ -159,17 +160,17 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
       {forceChoice('The estimator models', model, setModel)}
       {burnField('burns', 'Manoeuvres the estimator knows about, optional', 'Same format. The time alone is enough when the size is estimated')}
       <fieldset className="od-checks"><legend>Also estimate</legend>
-        <label><input type="checkbox" checked={solveFor.stationBias} onChange={event => setSolveFor({ ...solveFor, stationBias: event.target.checked })} />Station biases</label>
-        <label><input type="checkbox" disabled={!model.drag} checked={solveFor.drag && model.drag} onChange={event => setSolveFor({ ...solveFor, drag: event.target.checked })} />Drag coefficient{!model.drag && ' (needs air drag above)'}</label>
-        <label><input type="checkbox" checked={solveFor.push} onChange={event => setSolveFor({ ...solveFor, push: event.target.checked })} />Steady push, such as a leak</label>
-        <label><input type="checkbox" disabled={!form.burns.trim()} checked={solveFor.burns && !!form.burns.trim()} onChange={event => setSolveFor({ ...solveFor, burns: event.target.checked })} />Manoeuvre size{!form.burns.trim() && ' (needs a manoeuvre above)'}</label>
+        <label><input type="checkbox" className="switch" checked={solveFor.stationBias} onChange={event => setSolveFor({ ...solveFor, stationBias: event.target.checked })} />Station biases</label>
+        <label><input type="checkbox" className="switch" disabled={!model.drag} checked={solveFor.drag && model.drag} onChange={event => setSolveFor({ ...solveFor, drag: event.target.checked })} />Drag coefficient{!model.drag && ' (needs air drag above)'}</label>
+        <label><input type="checkbox" className="switch" checked={solveFor.push} onChange={event => setSolveFor({ ...solveFor, push: event.target.checked })} />Steady push, such as a leak</label>
+        <label><input type="checkbox" className="switch" disabled={!form.burns.trim()} checked={solveFor.burns && !!form.burns.trim()} onChange={event => setSolveFor({ ...solveFor, burns: event.target.checked })} />Manoeuvre size{!form.burns.trim() && ' (needs a manoeuvre above)'}</label>
       </fieldset>
       <fieldset className="od-checks"><legend>Signals</legend>
-        <label><input type="checkbox" checked={signalEffects} onChange={event => setSignalEffects(event.target.checked)} />Include travel time and the effect of the air</label>
+        <label><input type="checkbox" className="switch" checked={signalEffects} onChange={event => setSignalEffects(event.target.checked)} />Include travel time and the effect of the air</label>
       </fieldset>
       {usesDrag && <div className="od-fields">{source === 'simulated' && satellite.drag && field('satelliteCd', 'Satellite’s drag coefficient', 'The true value')}{model.drag && field('cd', 'Drag coefficient in the estimator', solveFor.drag ? 'Starting value for the estimate' : undefined)}{field('area', 'Area facing the flow (m²)')}{field('mass', 'Mass (kg)')}</div>}
       <div className="od-actions" style={{ marginTop: 18 }}>
-        <button type="button" className="od-primary" onClick={run} disabled={busy}>{busy ? <RefreshCw size={16} /> : <Satellite size={16} />}{busy ? 'Estimating…' : 'Estimate orbit'}</button>
+        <button type="button" className="od-primary" onClick={run} disabled={busy}>{busy && <ButtonProgress />}{busy ? <RefreshCw size={16} className="busy-spin" /> : <Satellite size={16} />}{busy ? 'Estimating…' : 'Estimate orbit'}</button>
         {busy && <button type="button" className="od-secondary" onClick={cancel}>Cancel</button>}
       </div>
     </section>

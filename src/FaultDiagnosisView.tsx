@@ -5,6 +5,7 @@ import FaultScoreChart from "./FaultScoreChart";
 import { DEFAULT_SETTINGS, diagnoseTelemetryCsv, type Candidate, type Diagnosis, type RelationResult, type SubsystemStatus } from "./faultDiagnosis";
 import { CHANNELS, FAULTS, SUBSYSTEMS } from "./faultLibrary";
 import { sampleTelemetryCsv } from "./faultSampleData";
+import { ButtonProgress } from "./interfaceMotion";
 
 const panel:React.CSSProperties={background:"rgba(25,31,68,.8)",border:"1px solid rgba(196,190,214,.18)",borderRadius:14,padding:20,minWidth:0};
 const label:React.CSSProperties={display:"block",color:"#b5b1c6",fontSize:12,letterSpacing:".08em",marginBottom:7};
@@ -104,7 +105,7 @@ export default function FaultDiagnosisView(){
       <div style={{display:"flex",gap:10,alignItems:"center",minWidth:0}}><Stethoscope size={22} style={{flex:"none"}}/><div style={{minWidth:0}}><strong style={{overflowWrap:"anywhere"}}>{csv?sourceName:"No telemetry loaded"}</strong><p style={{...muted,fontSize:13}}>{simulated?"Simulated fault: "+simulated.name+", after 5 hours":sample==="healthy"?"Simulated spacecraft with no fault":csv?"Ready to diagnose":"Choose a sample or upload a file to start."}</p></div></div>
       <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
         {sample&&<button type="button" style={quietButton} onClick={()=>save(csv,"text/csv",sourceName)}><Download size={15}/> Download sample CSV</button>}
-        <button type="button" style={{...buttonStyle,opacity:csv?1:.55}} disabled={!csv||busy} onClick={diagnose}><Stethoscope size={16}/>{busy?"Diagnosing…":"Diagnose"}</button>
+        <button type="button" style={{...buttonStyle,opacity:csv?1:.55}} disabled={!csv||busy} onClick={diagnose}>{busy&&<ButtonProgress/>}<Stethoscope size={16}/>{busy?"Diagnosing…":"Diagnose"}</button>
       </div>
     </section>
     {error&&<div role="alert" style={{...panel,borderColor:"#b45353",color:"#fecaca",display:"flex",gap:10}}><AlertTriangle size={18} style={{flex:"none"}}/>{error}</div>}
