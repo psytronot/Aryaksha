@@ -25,8 +25,22 @@ export type OpsSettings = {
   maxContactGapH: number;
 };
 
-/** `holdLocalTime` counts the fuel a Sun-synchronous orbit needs to keep crossing the equator at the same time of day. */
-export type LifetimeSettings = { avoidanceMsPerYear: number; disposalPerigeeKm: number; reservePct: number; holdLocalTime: boolean };
+export type LifetimeSettings = {
+  avoidanceMsPerYear: number; disposalPerigeeKm: number; reservePct: number;
+  /** Counts the fuel a Sun-synchronous orbit needs to keep crossing the equator at the same time of day. */
+  holdLocalTime: boolean;
+  /** ΔV spent before the work starts: correcting the launcher's error and reaching the first orbit. */
+  arrivalMs: number;
+  /** Panels that turn with the Sun meet the wind at every angle. `false` holds them flat to it, the worst case. */
+  panelsTurn: boolean;
+  /** Tank pressure when full divided by when empty. 1 means the pressure is held constant. */
+  pressureRatio: number;
+  /** Share of a burn for which the average thruster is on. Thrusters that also steer switch off part of the time. */
+  thrusterOnPct: number;
+};
+export const LIFETIME_DEFAULTS: LifetimeSettings = {
+  avoidanceMsPerYear: 2, disposalPerigeeKm: 200, reservePct: 10, holdLocalTime: true, arrivalMs: 0, panelsTurn: true, pressureRatio: 3, thrusterOnPct: 100
+};
 
 /** Approximate locations of well-known ground-station sites. Listing one does not mean it can be booked. */
 export const STATION_PRESETS: Station[] = [
@@ -360,6 +374,10 @@ export type SunSynchronous = {
 };
 
 const SUN_DEG_PER_DAY = 360 / 365.2422;
+/** k₂: how strongly the solid Earth's own gravity answers a tide (IERS Conventions 2010: 0.30). */
+export const EARTH_LOVE_NUMBER = 0.3;
+/** The poles are this much closer to Earth's centre than the equator. */
+const POLE_DROP_KM = 21.385;
 /** The Sun's mean direction along the equator at the start of the simulation, in degrees. Local time follows it. */
 const MEAN_SUN_DEG = 280.46646 + 0.98564736 * (Date.parse(SIMULATION_EPOCH) / 86400000 + 2440587.5 - 2451545);
 /** The node that makes an orbit cross the equator going north at this local time. */
@@ -368,15 +386,17 @@ export const raanForAscendingHour = (hour: number) => ((MEAN_SUN_DEG + (hour - 1
 /**
  * A Sun-synchronous orbit turns with the Sun, so the Sun always pulls on it from the same side and slowly tilts it.
  * The tilt then lets the local time drift. The Sun's torque, averaged over one orbit and then over one year, gives
- * di/dt = ¾·(n☉²/n)·cos⁴(ε/2)·sin i·sin 2(node − Sun). The Moon is not locked to the orbit in this way, so it
- * mostly averages out and is left out. Null when the orbit does not turn within 5% of the Sun's rate.
+ * di/dt = ¾·(n☉²/n)·cos⁴(ε/2)·sin i·sin 2(node − Sun)·(1 + k₂·(R/a)⁵). The last factor is the bulge the Sun raises
+ * in the solid Earth: its pull has the same shape as the Sun's own, k₂·(R/a)⁵ times the size. McKinley (ISSFD 2007)
+ * shows it matters for Sun-synchronous orbits. Ocean tides are left out. The Moon is not locked to the orbit in this
+ * way, so it mostly averages out and is left out. Null when the orbit does not turn within 5% of the Sun's rate.
  */
 export function sunSynchronous(orbit: OrbitDesign): SunSynchronous | null {
   const meanMotion = Math.sqrt(MU / orbit.a ** 3), i = orbit.i * Math.PI / 180, day = 86400, degrees = 180 / Math.PI;
   const nodeDegPerDay = -1.5 * meanMotion * EARTH_J2 * (EARTH_RADIUS / (orbit.a * (1 - orbit.e ** 2))) ** 2 * Math.cos(i) * day * degrees;
   if (!(Math.abs(nodeDegPerDay / SUN_DEG_PER_DAY - 1) <= 0.05)) return null;
   const ahead = (orbit.raan - MEAN_SUN_DEG) / degrees, sunMotion = SUN_DEG_PER_DAY / degrees / day, tilt = 23.439 / degrees;
-  const perYear = 0.75 * sunMotion ** 2 / meanMotion * Math.cos(tilt / 2) ** 4 * Math.sin(i) * Math.sin(2 * ahead) * YEAR_S;
+  const perYear = 0.75 * sunMotion ** 2 / meanMotion * Math.cos(tilt / 2) ** 4 * Math.sin(i) * Math.sin(2 * ahead) * (1 + EARTH_LOVE_NUMBER * (EARTH_RADIUS / orbit.a) ** 5) * YEAR_S;
   return {
     ascendingHour: ((12 + ahead * degrees / 15) % 24 + 24) % 24,
     inclinationDegPerYear: perYear * degrees,
@@ -385,25 +405,29 @@ export function sunSynchronous(orbit: OrbitDesign): SunSynchronous | null {
 }
 
 export type LifetimeBudget = {
-  availableMs: number; dragMsPerYear: number; dragAreaM2: number; dragMs: number; avoidanceMs: number;
+  availableMs: number; arrivalMs: number; dragMsPerYear: number; dragAreaM2: number; dragMs: number; avoidanceMs: number;
   /** Null when the orbit is not Sun-synchronous. `planeMs` is 0 when the local time is left to drift. */
   sunSynchronous: SunSynchronous | null; planeMs: number;
   disposalMs: number; disposalKind: 'lower' | 'raise'; reserveMs: number; requiredMs: number; marginMs: number; supportedYears: number;
 };
 
 /**
- * Splits the available ΔV over drag make-up, avoidance manoeuvres, disposal and a reserve. `activity` is the
+ * Splits the available ΔV over reaching the first orbit, drag make-up, avoidance manoeuvres, disposal and a reserve. `activity` is the
  * activity index to hold for the whole mission; left out, air density is for medium solar activity.
  */
 export function lifetimeBudget(mission: Mission, payload: Payload, spacecraft: Spacecraft, orbit: OrbitDesign, settings: LifetimeSettings, activity?: number): LifetimeBudget {
   const propulsion = propulsionAnalysis(spacecraft, payload.massKg);
   const perigeeKm = orbit.a * (1 - orbit.e) - EARTH_RADIUS, apogeeRadius = orbit.a * (1 + orbit.e);
   const faces = [spacecraft.busWidthM * spacecraft.busHeightM, spacecraft.busWidthM * spacecraft.busDepthM, spacecraft.busHeightM * spacecraft.busDepthM];
-  const dragAreaM2 = Math.max(0, spacecraft.panelAreaM2) + Math.max(0, ...faces);
+  // A panel that faces the Sun turns once per orbit against the wind, so it shows 2/π of its area on average. That is
+  // for the Sun in the orbit plane; at any other angle it shows less.
+  const dragAreaM2 = Math.max(0, spacecraft.panelAreaM2) * (settings.panelsTurn ? 2 / Math.PI : 1) + Math.max(0, ...faces);
+  // Air density depends on the height above the ground, and the ground is lower away from the equator.
+  const airHeightKm = perigeeKm + POLE_DROP_KM * Math.sin(orbit.i * Math.PI / 180) ** 2 / 2;
   const speedMs = Math.sqrt(MU / (perigeeKm + EARTH_RADIUS)) * 1000;
   // Perigee density for the whole orbit and the lighter end-of-life mass both overestimate drag.
   const dragMsPerYear = perigeeKm > DRAG_CEILING_KM || propulsion.dryPlusPayloadKg <= 0 ? 0
-    : 0.5 * atmosphericDensity(perigeeKm, activity) * speedMs ** 2 * DRAG_COEFFICIENT * dragAreaM2 / propulsion.dryPlusPayloadKg * YEAR_S;
+    : 0.5 * atmosphericDensity(airHeightKm, activity) * speedMs ** 2 * DRAG_COEFFICIENT * dragAreaM2 / propulsion.dryPlusPayloadKg * YEAR_S;
   const speed = (radius: number, a: number) => Math.sqrt(MU * (2 / radius - 1 / a)) * 1000;
   const disposalKind = perigeeKm <= LOW_ORBIT_CEILING_KM ? 'lower' : 'raise';
   let disposalMs: number;
@@ -417,19 +441,34 @@ export function lifetimeBudget(mission: Mission, payload: Payload, spacecraft: S
   const synchronous = sunSynchronous(orbit), planeMsPerYear = settings.holdLocalTime && synchronous ? synchronous.upkeepMsPerYear : 0;
   const years = Math.max(0, mission.lifetimeYears), yearly = dragMsPerYear + settings.avoidanceMsPerYear + planeMsPerYear, factor = 1 + settings.reservePct / 100;
   const dragMs = dragMsPerYear * years, avoidanceMs = settings.avoidanceMsPerYear * years, planeMs = planeMsPerYear * years;
-  const reserveMs = (dragMs + avoidanceMs + planeMs + disposalMs) * settings.reservePct / 100;
-  const requiredMs = dragMs + avoidanceMs + planeMs + disposalMs + reserveMs;
-  const forUpkeep = propulsion.deltaVms / factor - disposalMs;
+  const arrivalMs = settings.arrivalMs;
+  const reserveMs = (arrivalMs + dragMs + avoidanceMs + planeMs + disposalMs) * settings.reservePct / 100;
+  const requiredMs = arrivalMs + dragMs + avoidanceMs + planeMs + disposalMs + reserveMs;
+  const forUpkeep = propulsion.deltaVms / factor - disposalMs - arrivalMs;
   return {
-    availableMs: propulsion.deltaVms, dragMsPerYear, dragAreaM2, dragMs, avoidanceMs, sunSynchronous: synchronous, planeMs, disposalMs, disposalKind, reserveMs, requiredMs,
+    availableMs: propulsion.deltaVms, arrivalMs, dragMsPerYear, dragAreaM2, dragMs, avoidanceMs, sunSynchronous: synchronous, planeMs, disposalMs, disposalKind, reserveMs, requiredMs,
     marginMs: propulsion.deltaVms - requiredMs, supportedYears: forUpkeep <= 0 ? 0 : yearly > 0 ? forUpkeep / yearly : Infinity
   };
+}
+
+/**
+ * Seconds of burning to use the first `usedKg` of propellant. In a simple tank the gas behind the propellant expands
+ * as it empties (p·V constant), and flow falls with the pressure: flow = full-tank flow ÷ (1 + (ratio − 1)·used/total).
+ * `thrustN` is the thrust with a full tank. Specific impulse is held constant.
+ */
+export function thrusterTimeS(spacecraft: Spacecraft, usedKg: number, { pressureRatio, thrusterOnPct }: Pick<LifetimeSettings, 'pressureRatio' | 'thrusterOnPct'>): number {
+  const { massFlowKgs } = propulsionAnalysis(spacecraft, 0);
+  if (!(massFlowKgs > 0) || !(usedKg > 0)) return 0;
+  return usedKg / (massFlowKgs * thrusterOnPct / 100) * (1 + (pressureRatio - 1) * usedKg / spacecraft.propellantKg / 2);
 }
 
 export function lifetimeInputError(settings: LifetimeSettings): string | null {
   if (!Number.isFinite(settings.avoidanceMsPerYear) || settings.avoidanceMsPerYear < 0) return 'The avoidance allowance cannot be negative.';
   if (!Number.isFinite(settings.disposalPerigeeKm) || settings.disposalPerigeeKm < 0) return 'The disposal perigee cannot be negative.';
   if (!Number.isFinite(settings.reservePct) || settings.reservePct < 0) return 'The reserve cannot be negative.';
+  if (!Number.isFinite(settings.arrivalMs) || settings.arrivalMs < 0) return 'The ΔV for reaching the first orbit cannot be negative.';
+  if (!Number.isFinite(settings.pressureRatio) || settings.pressureRatio < 1) return 'The tank pressure drop must be 1 or more.';
+  if (!(settings.thrusterOnPct > 0 && settings.thrusterOnPct <= 100)) return 'Thruster on-time must be above 0% and at most 100%.';
   return null;
 }
 

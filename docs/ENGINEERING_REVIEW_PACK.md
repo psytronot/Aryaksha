@@ -8,13 +8,13 @@ For an aerospace engineer who has been asked to check Aryaksha's methods. It say
 
 In our view these are the places where an error would mislead a user most:
 
-1. **Solar power** (section 12). One factor, 0.72, stands for heat, angle and wiring. EO-1 points to about 0.56. Should the default change, or should it become an input?
-2. **Drag area** (sections 4 and 16). The propellant budget puts the full panels and the largest body side into the wind. That gave 59% too much height loss for EO-1. Is that much caution right for a first budget?
+1. **Solar power** (section 12). One factor, 0.72, stands for heat, angle and wiring, and the result is the most the panels can make. EO-1 gave 22% less, at a voltage we had to assume. Should the factor become an input, and should panels joined straight to the battery get their own loss?
+2. **Drag area** (sections 4 and 16). The propellant budget now uses the average area of panels that turn with the Sun (2/π of it) plus the largest body side. It used to hold the panels flat to the wind, which gave 59% too much height loss for EO-1. It is now 4% too little. Is the average the right default, with the worst case as a choice?
 3. **Pointing check** (section 11). It passes only if the ground error is under half a pixel. EO-1 would fail it by a factor of 16. Should it test stability during an exposure instead of pointing accuracy?
-4. **Sun-synchronous upkeep** (section 9). This is new. It is about 12% low against EO-1. Is leaving out the Moon and tides acceptable here?
+4. **Sun-synchronous upkeep** (section 9). It now includes the tide the Sun raises in the solid Earth, and is about 3% high against EO-1. Is leaving out ocean tides and the Moon acceptable here?
 5. **Thermal** (section 13). One average temperature with fixed view factors. We have compared it with no real satellite. Is it useful enough to keep as a pass or fail check?
 6. **Radio link** (section 14). Fixed 10 dB requirement and a room-temperature noise floor, with no coding gain or pointing loss.
-7. **Burn time.** Propellant divided by full thrust. EO-1's planned burns took about 2.5 times longer.
+7. **Burn time.** The Spacecraft page gives propellant divided by full thrust. Operations & Resources adds falling tank pressure and thrusters that switch off to steer. EO-1's planned burns still took 1.5 times longer, because its real thrust is not published. Is a warning about nameplate thrust enough?
 
 ## How to check it
 
@@ -34,7 +34,7 @@ In our view these are the places where an error would mislead a user most:
 
 Published examples were checked against copies other than the original book: [REFERENCE_VALUES.md](REFERENCE_VALUES.md).
 
-**A real mission.** NASA's EO-1 was rebuilt and compared with 13 published figures. Seven match within 5%, two are within 20% and four miss (drag, burn time, fuel life, new solar panel output). Details and sources: [REAL_MISSION_COMPARISON.md](REAL_MISSION_COMPARISON.md).
+**A real mission.** NASA's EO-1 was rebuilt and compared with 14 published figures. Ten match within 5%, two are within 20% and two miss (burn time and new solar panel output). Details and sources: [REAL_MISSION_COMPARISON.md](REAL_MISSION_COMPARISON.md).
 
 ## The calculations
 
@@ -142,7 +142,7 @@ How much does thin air slow the satellite?
 
 **Good for:** Comparing designs at any altitude, and first drag estimates.
 
-**Not good for:** Predicting when a satellite comes down. For NASA’s EO-1 the drag budget gave 59% more height loss than tracking showed over 15 years. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.
+**Not good for:** Predicting when a satellite comes down. For NASA’s EO-1 the drag budget came within 4% of the height tracking showed it lost over 15 years, but it was given the solar activity that was measured. Nobody has that in advance. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.
 
 **Used in:** Advanced Orbital Dynamics, Operations & Resources. **Sources:** Vallado, Fundamentals of Astrodynamics and Applications, section 8.6 and Table 8-4; NRLMSISE-00, for the change with solar activity and the comparison; CelesTrak space weather data, for the live readings.
 
@@ -271,27 +271,27 @@ v₂ speed in the final orbit, Δi change of inclination.
 What does it cost to pass overhead at the same time every day?
 
 ```text
-di/dt = ¾·(n☉²/n)·cos⁴(ε/2)·sin i·sin 2(Ω − α☉)     ΔV = v·Δi
+di/dt = ¾·(n☉²/n)·cos⁴(ε/2)·sin i·sin 2(Ω − α☉)·(1 + k₂·(R/a)⁵)     ΔV = v·Δi
 ```
 
-i inclination, n☉ Earth’s rate around the Sun, n orbit rate, ε tilt of Earth’s axis, Ω orbit node, α☉ mean direction of the Sun, v orbit speed.
+i inclination, n☉ Earth’s rate around the Sun, n orbit rate, ε tilt of Earth’s axis, Ω orbit node, α☉ mean direction of the Sun, k₂ = 0.30 how strongly the solid Earth answers a tide, R Earth’s radius, a orbit size, v orbit speed.
 
 **Assumes**
 
 - The Sun’s pull is averaged over a year
 - The local time is held, so the Sun always pulls from the same side
-- The Moon, tides and small wobbles are left out
+- The tide the Sun raises in the solid Earth is counted. The Moon, ocean tides and small wobbles are left out
 - Each burn is instant and turns only the plane
 
 **Good for:** A yearly propellant allowance for a Sun-synchronous orbit.
 
-**Not good for:** Planning real burns. NASA’s EO-1 tilted about 12% faster than this once its fuel had run out.
+**Not good for:** Planning real burns. NASA’s EO-1 tilted about 3% slower than this once its fuel had run out.
 
-**Used in:** Operations & Resources. **Sources:** The Sun’s torque on a circular orbit, averaged by us; Checked against EO-1’s tracked orbit and Landsat 7’s published local times: docs/REAL_MISSION_COMPARISON.md.
+**Used in:** Operations & Resources. **Sources:** The Sun’s torque on a circular orbit, averaged by us; McKinley, ISSFD 2007, for the tide in the solid Earth; Checked against EO-1’s tracked orbit and Landsat 7’s published local times: docs/REAL_MISSION_COMPARISON.md.
 
 | Check | What is compared | Evidence | Reference | Aryaksha | Result and limit |
 |---|---|---|---|---|---|
-| `SSO-TILT` | Tilt of a Sun-synchronous orbit in a year: 705 km, 98.2°, crossing the equator at 22:15 local time going north | exact: The Sun’s torque added up day by day, with the Sun’s true position | −0.0365° | −0.03664° | agrees, limit 3% |
+| `SSO-TILT` | Tilt of a Sun-synchronous orbit in a year: 705 km, 98.2°, crossing the equator at 22:15 local time going north, with the tide the Sun raises | exact: The Sun’s torque added up day by day, with the Sun’s true position | −0.04298° | −0.04315° | agrees, limit 3% |
 
 ### 10. Rocket equation
 
@@ -364,7 +364,7 @@ S sunlight at 1361 W/m², A panel area, η cell efficiency, d loss by end of lif
 
 **Good for:** First sizing of panels and battery.
 
-**Not good for:** Final panel area. NASA’s EO-1 produced about 619 W where this model gives 794 W, so allow extra. Satellites whose panels do not face the Sun, unless the 0.72 factor is reconsidered.
+**Not good for:** Final panel area. This is the most the panels can make at their best voltage. Panels joined straight to a battery give less: NASA’s EO-1 produced about 619 W where this model gives 794 W, though its voltage is not published. Satellites whose panels do not face the Sun, unless the 0.72 factor is reconsidered.
 
 **Used in:** Spacecraft, Engineering Analysis. **Sources:** Wertz, Everett and Puschell, Space Mission Engineering: The New SMAD, spacecraft power.
 
@@ -453,18 +453,20 @@ x one reading. A score of 4.5 or more is flagged.
 
 ### 16. Lifetime propellant budget
 
-In Operations & Resources (`lifetimeBudget` in `src/missionOperations.ts`). It adds up ΔV for air drag, collision avoidance, holding the local time (section 9), disposal and a reserve, and compares the sum with the rocket equation.
+In Operations & Resources (`lifetimeBudget` in `src/missionOperations.ts`). It adds up ΔV for reaching the first orbit, air drag, collision avoidance, holding the local time (section 9), disposal and a reserve, and compares the sum with the rocket equation.
 
 **Assumes**
 
-- Drag at the lowest point of the orbit applies all the way round, on the lighter end-of-life mass, with Cd 2.2 and panels plus the largest body side facing the wind
+- Drag at the lowest point of the orbit applies all the way round, on the lighter end-of-life mass, with Cd 2.2, the largest body side and 2/π of the panel area. The full panel area can be chosen as the worst case
+- Height for air density is the average above the flattened Earth
 - One solar activity level for the whole mission: medium, or the live 81-day average if higher
-- Avoidance 2 m/s a year, disposal by one burn to 200 km, 10% reserve. All three can be changed
+- Reaching the first orbit 0 m/s until the user enters it, avoidance 2 m/s a year, disposal by one burn to 200 km, 10% reserve. All four can be changed
+- Burning time: tank pressure falls 3 times from full to empty, thrusters are on all the time. Both can be changed. Specific impulse stays constant
 - Above 2,000 km, disposal is a 300 km raise instead
 
-**Not good for:** fuel for reaching the first orbit, formation flying, attitude control or launch errors. None of these is included.
+**Not good for:** formation flying or attitude control. Neither is included.
 
-**Evidence:** EO-1, 14.1 years against about 10.2.
+**Evidence:** EO-1, 11.1 years against about 10.2. Fuel flow over its first seven burns fell 29.1% against 28.4%, but burning time was 35% too short.
 
 ### 17. Verification checks
 
@@ -479,7 +481,7 @@ Ten pass or fail checks in `systemVerification`: valid inputs, mass, revisit, im
 | Operations planning | Schedules images, contacts, battery and recorder over 1 to 7 days | Unit tests | Two-body orbit with no J2, so real pass times drift within days | [MISSION_OPERATIONS.md](MISSION_OPERATIONS.md) |
 | Orbit determination | Fits an orbit, biases, drag and burns to tracking | Vallado examples, a separate SciPy solution, real W3B tracking, NASA space station orbits | No Sun, Moon or gravity beyond J2: about 1 km in low orbit | [ORBIT_DETERMINATION.md](ORBIT_DETERMINATION.md) |
 | Fleet & Constellation | Walker patterns, coverage, plane finding | Brute-force comparison, known GPS and Iridium coverage | Ideal geometry only | [FLEET_CONSTELLATION.md](FLEET_CONSTELLATION.md) |
-| Fault Diagnosis | Names the part that explains broken relations | Its own simulator only | Not yet tested on a full log from a real spacecraft | [FAULT_DIAGNOSIS.md](FAULT_DIAGNOSIS.md) |
+| Fault Diagnosis | Names the part that explains broken relations | Its own simulator, and real power logs from four BIRDS CubeSats | Only one stand-in check ran on real data. It can notice 8 of the 39 faults | [FAULT_DIAGNOSIS.md](FAULT_DIAGNOSIS.md) |
 | Telemetry anomalies | Flags unusual readings | Labelled ESA OPS-SAT data: 77% of faulty stretches found, 7% false alarms | Weak on light sensors | [TELEMETRY_DETECTOR.md](TELEMETRY_DETECTOR.md) |
 | Mission Analysis | Orekit service, numerical orbit | Orekit's own library, Java tests | Central gravity only, no J2 or drag | [README](../README.md) |
 

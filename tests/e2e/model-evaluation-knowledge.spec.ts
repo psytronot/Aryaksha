@@ -23,7 +23,8 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('region', { name: 'Detector results on real telemetry by threshold' }).getByRole('row', { name: /in use/ })).toContainText('77%');
     await expect(page.getByRole('region', { name: 'Faults added to real recordings' }).getByRole('row', { name: 'Array A current sensor reads zero' })).toContainText('15 of 16');
     await expect(page.getByTestId('RM-GSD')).toContainText('MATCHES');
-    await expect(page.getByTestId('RM-FALL')).toContainText('MISSES');
+    await expect(page.getByTestId('RM-FALL')).toContainText('MATCHES');
+    await expect(page.getByTestId('RM-BURNTIME')).toContainText('MISSES');
     await page.getByText('Show the heights as a table').click();
     await expect(page.getByRole('region', { name: 'EO-1 height by date' }).getByRole('rowheader', { name: '25 December 2026' })).toBeVisible();
     await fits();
