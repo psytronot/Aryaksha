@@ -54,6 +54,15 @@ export type RelationSpec = {
   floor: number;
   /** A single sample is enough, because the quantity is an event and not a level. */
   event?: boolean;
+  /**
+   * The relation bends, and its scatter grows, as this quantity goes from zero to full. The healthy period must show both ends,
+   * because a guess beyond what was seen raises false alarms. The bend is learned only if the middle was seen too.
+   */
+  range?: { of: (s: Sample) => number; needs: string };
+  /** Weaker check, used only when the named relation lacks a channel and this one does not. */
+  insteadOf?: string;
+  /** Channels that also explain the measured side. Each one is used if the log has it. */
+  optional?: string[];
 };
 
 const col = (id: string) => (s: Sample) => s.v[id];
@@ -61,6 +70,8 @@ const rate = (id: string) => (s: Sample) => s.prev && s.dt > 0 ? (s.v[id] - s.pr
 const before = (id: string) => (s: Sample) => s.prev ? s.prev[id] : NaN;
 /** A nearly full battery makes the regulator shed array power, so array output no longer follows sunlight. */
 const unlessFull = (id: string) => (s: Sample) => s.v.battery_soc_pct >= 98 ? NaN : s.v[id];
+
+const arrays = (s: Sample) => s.v.array_a_current_a + s.v.array_b_current_a;
 
 export const RELATIONS: RelationSpec[] = [
   { id: 'P1', name: 'Bus current balance', subsystem: 'Power', unit: 'A', floor: 0.005, channels: ['array_a_current_a', 'array_b_current_a', 'load_current_a', 'battery_current_a'],
@@ -75,6 +86,10 @@ export const RELATIONS: RelationSpec[] = [
     rule: 'Bus voltage stays at its regulated level', y: col('bus_voltage_v'), x: [] },
   { id: 'P6', name: 'Load demand', subsystem: 'Power', unit: 'A', floor: 0.005, channels: ['load_current_a', 'payload_on', 'tx_on', 'heater_on'],
     rule: 'Load current follows the equipment switched on', y: col('load_current_a'), x: [col('payload_on'), col('tx_on'), col('heater_on')] },
+  { id: 'P7', name: 'Battery current without a load reading', subsystem: 'Power', unit: 'A', floor: 0.005, insteadOf: 'P1', channels: ['array_a_current_a', 'array_b_current_a', 'battery_current_a'], optional: ['payload_on', 'tx_on', 'heater_on'],
+    rule: 'Battery current follows array A + array B while the load stays the same', y: col('battery_current_a'),
+    // The charger loses more at high current. A turning spacecraft makes the array readings noisier in sunlight.
+    x: [arrays], range: { of: arrays, needs: 'both sunlight and eclipse' } },
   { id: 'T1', name: 'Heater current', subsystem: 'Thermal', unit: 'A', floor: 0.002, channels: ['heater_current_a', 'heater_on', 'bus_voltage_v'],
     rule: 'Heater current = bus voltage ÷ heater resistance when switched on', y: col('heater_current_a'), x: [s => s.v.heater_on * s.v.bus_voltage_v] },
   { id: 'T2', name: 'Battery temperature agreement', subsystem: 'Thermal', unit: '°C', floor: 0.02, channels: ['battery_temp_a_c', 'battery_temp_b_c'],
@@ -121,17 +136,17 @@ const SENSOR_EFFECT = 'The equipment may be healthy. Control loops and limits th
 export const FAULTS: FaultSpec[] = [
   { id: 'array-a-loss', name: 'Solar array A losing output', subsystem: 'Power', kind: 'equipment', signature: { P2: '-' }, effect: 'Less charging in sunlight and a deeper battery discharge in eclipse.', nextCheck: 'Compare array A with array B at the same Sun angle, then check its string currents and pointing.' },
   { id: 'array-b-loss', name: 'Solar array B losing output', subsystem: 'Power', kind: 'equipment', signature: { P3: '-' }, effect: 'Less charging in sunlight and a deeper battery discharge in eclipse.', nextCheck: 'Compare array B with array A at the same Sun angle, then check its string currents and pointing.' },
-  { id: 'array-a-sensor', name: 'Array A current sensor', subsystem: 'Power', kind: 'sensor', signature: { P1: '±', P2: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Read the sensor in eclipse, when the true current is zero.' },
-  { id: 'array-b-sensor', name: 'Array B current sensor', subsystem: 'Power', kind: 'sensor', signature: { P1: '±', P3: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Read the sensor in eclipse, when the true current is zero.' },
+  { id: 'array-a-sensor', name: 'Array A current sensor', subsystem: 'Power', kind: 'sensor', signature: { P1: '±', P2: '±', P7: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Read the sensor in eclipse, when the true current is zero.' },
+  { id: 'array-b-sensor', name: 'Array B current sensor', subsystem: 'Power', kind: 'sensor', signature: { P1: '±', P3: '±', P7: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Read the sensor in eclipse, when the true current is zero.' },
   { id: 'battery-cell', name: 'Battery cell failure', subsystem: 'Power', kind: 'equipment', signature: { P4: '-', T3: '+?', T4: '+?' }, effect: 'Lower voltage and less stored energy for eclipse.', nextCheck: 'Compare individual cell voltages, if available. A drop that grows with discharge current points to the cell, not the sensor.' },
   { id: 'battery-voltage-sensor', name: 'Battery voltage sensor', subsystem: 'Power', kind: 'sensor', signature: { P4: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Compare with a second voltage reading or the charge regulator input.' },
-  { id: 'battery-current-sensor', name: 'Battery current sensor', subsystem: 'Power', kind: 'sensor', signature: { P1: '±', P4: '±?' }, effect: 'State of charge based on this sensor will drift.', nextCheck: 'Compare with array current minus load current over a full orbit.' },
+  { id: 'battery-current-sensor', name: 'Battery current sensor', subsystem: 'Power', kind: 'sensor', signature: { P1: '±', P4: '±?', P7: '±' }, effect: 'State of charge based on this sensor will drift.', nextCheck: 'Compare with array current minus load current over a full orbit.' },
   { id: 'load-sensor', name: 'Load current sensor', subsystem: 'Power', kind: 'sensor', signature: { P1: '±', P6: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Compare with array current minus battery current.' },
-  { id: 'unexpected-load', name: 'Unexpected load or partial short', subsystem: 'Power', kind: 'equipment', signature: { P6: '+' }, effect: 'The battery drains faster than planned.', nextCheck: 'Switch off non-essential circuits one at a time and watch the load current.' },
-  { id: 'bus-regulator', name: 'Bus voltage regulator', subsystem: 'Power', kind: 'equipment', signature: { P5: '±', P6: '±?' }, effect: 'All equipment on the bus runs outside its normal voltage.', nextCheck: 'Turn the heater on. If its current changes with the bus reading, the voltage change is real.' },
+  { id: 'unexpected-load', name: 'Unexpected load or partial short', subsystem: 'Power', kind: 'equipment', signature: { P6: '+', P7: '-' }, effect: 'The battery drains faster than planned.', nextCheck: 'Switch off non-essential circuits one at a time and watch the load current.' },
+  { id: 'bus-regulator', name: 'Bus voltage regulator', subsystem: 'Power', kind: 'equipment', signature: { P5: '±', P6: '±?', P7: '±?' }, effect: 'All equipment on the bus runs outside its normal voltage.', nextCheck: 'Turn the heater on. If its current changes with the bus reading, the voltage change is real.' },
   { id: 'bus-voltage-sensor', name: 'Bus voltage sensor', subsystem: 'Power', kind: 'sensor', signature: { P5: '±', T1: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Turn the heater on. If its current stays normal, the bus voltage has not changed.' },
-  { id: 'heater-off', name: 'Heater not drawing current', subsystem: 'Thermal', kind: 'equipment', signature: { T1: '-', P6: '-' }, effect: 'The battery can fall below its lower temperature limit in eclipse.', nextCheck: 'Command the backup heater or the other heater switch.' },
-  { id: 'heater-stuck-on', name: 'Heater stuck on', subsystem: 'Thermal', kind: 'equipment', signature: { T1: '+', P6: '+' }, effect: 'Wasted power and a battery that runs too warm.', nextCheck: 'Send the heater off command again, then open its upstream switch.' },
+  { id: 'heater-off', name: 'Heater not drawing current', subsystem: 'Thermal', kind: 'equipment', signature: { T1: '-', P6: '-', P7: '+' }, effect: 'The battery can fall below its lower temperature limit in eclipse.', nextCheck: 'Command the backup heater or the other heater switch.' },
+  { id: 'heater-stuck-on', name: 'Heater stuck on', subsystem: 'Thermal', kind: 'equipment', signature: { T1: '+', P6: '+', P7: '-' }, effect: 'Wasted power and a battery that runs too warm.', nextCheck: 'Send the heater off command again, then open its upstream switch.' },
   { id: 'heater-sensor', name: 'Heater current sensor', subsystem: 'Thermal', kind: 'sensor', signature: { T1: '±', T3: '±?', T4: '±?' }, effect: SENSOR_EFFECT, nextCheck: 'Check whether the load current changes when the heater switches.' },
   { id: 'battery-temp-a', name: 'Battery temperature sensor A', subsystem: 'Thermal', kind: 'sensor', signature: { T2: '±', T3: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Use sensor B for heater control and keep comparing.' },
   { id: 'battery-temp-b', name: 'Battery temperature sensor B', subsystem: 'Thermal', kind: 'sensor', signature: { T2: '±', T4: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Use sensor A for heater control and keep comparing.' },
@@ -144,11 +159,11 @@ export const FAULTS: FaultSpec[] = [
   { id: 'wheel-friction', name: 'Wheel bearing friction', subsystem: 'Attitude', kind: 'equipment', signature: { A4: '+' }, effect: 'Higher power use and less torque. The bearing may be wearing out.', nextCheck: 'Run the wheel at several speeds. Friction rises with speed, while a sensor offset does not.' },
   { id: 'wheel-current-sensor', name: 'Wheel current sensor', subsystem: 'Attitude', kind: 'sensor', signature: { A4: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Read the sensor with the wheel off, when the true current is zero.' },
   { id: 'external-torque', name: 'Unplanned external torque', subsystem: 'Attitude', kind: 'equipment', signature: { A2: '±', A3: '±' }, effect: 'The wheel gains momentum and will reach its speed limit.', nextCheck: 'Check tank pressure for a leak, then the magnetorquer commands and residual magnetic moment.' },
-  { id: 'tx-amplifier', name: 'Transmitter amplifier', subsystem: 'Communications', kind: 'equipment', signature: { C1: '-', P6: '±?' }, effect: 'A weaker downlink, or none at all.', nextCheck: 'Change to the backup transmitter, or lower the data rate.' },
+  { id: 'tx-amplifier', name: 'Transmitter amplifier', subsystem: 'Communications', kind: 'equipment', signature: { C1: '-', P6: '±?', P7: '±?' }, effect: 'A weaker downlink, or none at all.', nextCheck: 'Change to the backup transmitter, or lower the data rate.' },
   { id: 'tx-power-sensor', name: 'Transmitter power sensor', subsystem: 'Communications', kind: 'sensor', signature: { C1: '±', C2: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Trust the received signal level during the next pass.' },
   { id: 'downlink-loss', name: 'Extra loss in the downlink path', subsystem: 'Communications', kind: 'equipment', signature: { C2: '-' }, effect: 'Less data returned in each pass.', nextCheck: 'Repeat the pass with another ground station. If the loss remains, check the spacecraft antenna and its pointing.' },
-  { id: 'payload-overcurrent', name: 'Payload drawing too much current', subsystem: 'Payload', kind: 'equipment', signature: { Y1: '+', P6: '+' }, effect: 'Extra battery drain and possible damage to the payload.', nextCheck: 'Turn the payload off and confirm that the load current returns to normal.' },
-  { id: 'payload-off', name: 'Payload not starting', subsystem: 'Payload', kind: 'equipment', signature: { Y1: '-', P6: '-', D1: '-?' }, effect: 'No payload data is collected.', nextCheck: 'Send the payload on command again and check its power switch.' },
+  { id: 'payload-overcurrent', name: 'Payload drawing too much current', subsystem: 'Payload', kind: 'equipment', signature: { Y1: '+', P6: '+', P7: '-' }, effect: 'Extra battery drain and possible damage to the payload.', nextCheck: 'Turn the payload off and confirm that the load current returns to normal.' },
+  { id: 'payload-off', name: 'Payload not starting', subsystem: 'Payload', kind: 'equipment', signature: { Y1: '-', P6: '-', D1: '-?', P7: '+' }, effect: 'No payload data is collected.', nextCheck: 'Send the payload on command again and check its power switch.' },
   { id: 'payload-current-sensor', name: 'Payload current sensor', subsystem: 'Payload', kind: 'sensor', signature: { Y1: '±' }, effect: SENSOR_EFFECT, nextCheck: 'Compare with the step in load current when the payload switches on.' },
   { id: 'data-not-recorded', name: 'Payload data not reaching the recorder', subsystem: 'Data handling', kind: 'equipment', signature: { D1: '-' }, effect: 'Observations are lost although the payload is running.', nextCheck: 'Check the payload data link counters and the recorder write errors.' },
   { id: 'recorder-not-emptying', name: 'Downlink not emptying the recorder', subsystem: 'Data handling', kind: 'equipment', signature: { D1: '+' }, effect: 'Storage fills up and new data is lost.', nextCheck: 'Check that files are released after the ground station confirms them.' },

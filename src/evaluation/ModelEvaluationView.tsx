@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, Download, Orbit, Ruler, Satellite, TriangleAlert } from 'lucide-react';
+import { Activity, Download, Orbit, Ruler, Satellite, Stethoscope, TriangleAlert } from 'lucide-react';
 import type { Mission, OrbitDesign, Payload, Spacecraft } from '../engineering';
 import { modelCards } from '../knowledge/modelCards';
 import { benchmarks, runBenchmarks } from './benchmarks';
 import { DEFAULT_THRESHOLD, evaluateDetector, FAULTS, type DetectorEvaluation, type Fault } from './detectorEvaluation';
 import { missionChecks } from './missionChecks';
+import type { RealPowerLogResults } from './realPowerLog';
+import realPowerLog from './realPowerLogResults.json';
 import type { Count, RealTelemetryResults } from './realTelemetry';
 import realTelemetry from './realTelemetryResults.json';
 import type { BenchmarkResult, Evidence } from './types';
@@ -14,6 +16,9 @@ import './evaluation.css';
 const FAULT_LABELS: Record<Fault, string> = { spike: 'Spikes', step: 'Sudden shift', drift: 'Slow drift', stuck: 'Frozen sensor' };
 const REAL: RealTelemetryResults = realTelemetry;
 const REAL_USED = REAL.scores.find(score => score.threshold === DEFAULT_THRESHOLD)!;
+// JSON imports widen '+' and [number, number], so the type is stated here.
+const POWER = realPowerLog as RealPowerLogResults;
+const POWER_HEALTHY = POWER.added[0].recordings;
 const alertsReal = ({ found, falseAlarms }: Count) => found + falseAlarms ? formatPercent(found / (found + falseAlarms)) : 'No alerts';
 const VERDICTS = { AGREES: 'AGREES', OUTSIDE: 'OUTSIDE', ERROR: 'DID NOT RUN' } as const;
 const modelName = (id: string) => modelCards.find(card => card.id === id)?.name ?? id;
@@ -57,7 +62,7 @@ export default function ModelEvaluationView({ mission, payload, spacecraft, orbi
   const used = detector?.scores.find(score => score.threshold === DEFAULT_THRESHOLD);
 
   const exportResults = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ benchmarks: results, detector, realTelemetry: REAL }, null, 2)], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ benchmarks: results, detector, realTelemetry: REAL, realPowerLog: POWER }, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'aryaksha-model-evaluation.json';
@@ -139,8 +144,21 @@ export default function ModelEvaluationView({ mission, payload, spacecraft, orbi
         </tr>)}</tbody>
       </table></div>
       <p className="eval-text">It does well on the magnetic field sensors, with {REAL.byGroup.magnetometers.found} of {REAL.byGroup.magnetometers.faulty} faulty stretches found and {REAL.byGroup.magnetometers.falseAlarms} false alarms in {REAL.byGroup.magnetometers.healthy}. It is weak on the light sensors: {REAL.byGroup.photodiodes.found} of {REAL.byGroup.photodiodes.faulty} found, and {REAL.byGroup.photodiodes.falseAlarms} false alarms in {REAL.byGroup.photodiodes.healthy}. Check any alert on a sensor like that by eye.</p>
-      <p className="eval-text">This test also led to a fix. Before it, the detector found only 10 of the {REAL_USED.faulty}, because it missed sudden breaks that stay inside a sensor’s normal range. This is one small satellite and two kinds of sensor, so another spacecraft will give different figures. Fault Diagnosis could not be tested on this data, because it needs power, temperature or other channels that the data does not have.</p>
+      <p className="eval-text">This test also led to a fix. Before it, the detector found only 10 of the {REAL_USED.faulty}, because it missed sudden breaks that stay inside a sensor’s normal range. This is one small satellite and two kinds of sensor, so another spacecraft will give different figures.</p>
       <p className="eval-text">Data: Ruszczak and others, <a href="https://zenodo.org/records/15108715" target="_blank" rel="noreferrer">OPSSAT-AD</a>, version 2, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. The test runs whenever the app’s code is checked, not in your browser.</p>
+    </Card>
+
+    <Card title="Fault Diagnosis: how does it do on real satellites?" icon={<Stethoscope size={17} />}>
+      <p className="eval-text">Fault Diagnosis was run on {POWER.recordings} recordings of the power system of {POWER.satellites} small BIRDS satellites. They have solar panel and battery readings, but no load current, charge level or sunlight reading. So only {POWER.relationsTested} of its checks could run: whether the battery current follows the panel current. That check can notice {POWER.faultsVisible} of the {POWER.faults} faults in the library. The rest are untested on real data.</p>
+      <p className="eval-text">Each recording was compared with the one before it. Of the {POWER.test.recordings} recordings kept aside, {POWER_HEALTHY} raised no alert, {POWER.test.alerts.length} raised one, and {POWER.test.notTested} could not be tested because the recording before had no eclipse or was not steady. In all {POWER.test.alerts.length} alerts the satellite’s power use in eclipse had changed by 0.06 to 0.1 A, and one of them also had a minute of readings at zero. The data does not say whether the changes were planned, so check any such alert against the command log. In the {POWER.tuning.recordings} recordings used to design the check there were {POWER.tuning.alerts.length} alerts, one of them without a visible cause.</p>
+      <p className="eval-text">The data does not say when any part failed, so faults were added by calculation to the {POWER_HEALTHY} recordings without an alert. For scale, the battery normally gives about 0.25 A in eclipse.</p>
+      <div className="eval-scroll" tabIndex={0} role="region" aria-label="Faults added to real recordings"><table className="eval-table" style={{ minWidth: 0 }}>
+        <thead><tr><th scope="col">Added fault</th><th scope="col">Found</th></tr></thead>
+        <tbody>{POWER.added.map(fault => <tr key={fault.name + fault.size}><th scope="row" style={{ whiteSpace: 'normal' }}>{fault.name}{fault.size && `, ${fault.size}`}</th><td style={{ whiteSpace: 'nowrap' }}>{fault.named} of {fault.recordings}</td></tr>)}</tbody>
+      </table></div>
+      <p className="eval-text">Small faults are missed, and a found fault is narrowed to a short list, not to one cause. Two of the satellites also have a dead solar panel. Fault Diagnosis cannot see it, because the panel gave almost no current from the first recording on and there is no sunlight reading to compare it with.</p>
+      <p className="eval-text">This test led to two changes: a check that works without a load reading, and a rule that the healthy period must include both sunlight and eclipse. The second was added after the first score, when 8 of the {POWER.test.recordings} recordings raised an alert.</p>
+      <p className="eval-text">Data: Jara, Lepcha and others, <a href="https://doi.org/10.1016/j.dib.2022.108697" target="_blank" rel="noreferrer">On-orbit electrical power system dataset of 1U CubeSat constellation</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. The test runs whenever the app’s code is checked, not in your browser.</p>
     </Card>
   </div>;
 }

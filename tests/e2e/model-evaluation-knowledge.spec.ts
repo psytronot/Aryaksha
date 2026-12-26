@@ -21,6 +21,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId('ATM-800')).toContainText('AGREES');
     await expect(page.getByRole('region', { name: 'Detector results by threshold' }).getByRole('rowheader', { name: '4.5 (in use)' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Detector results on real telemetry by threshold' }).getByRole('row', { name: /in use/ })).toContainText('77%');
+    await expect(page.getByRole('region', { name: 'Faults added to real recordings' }).getByRole('row', { name: 'Array A current sensor reads zero' })).toContainText('15 of 16');
     await fits();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export results' }).click();
