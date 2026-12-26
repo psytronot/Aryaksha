@@ -12,3 +12,6 @@ export function csvCell(value: string | number): string {
   const safe = /^[=+\-@\t\r]/.test(text) && !Number.isFinite(Number(text)) ? `'${text}` : text;
   return `"${safe.replace(/"/g, '""')}"`;
 }
+
+/** A name typed by a person, made safe to use as a file name on any system. */
+export const fileName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[.\s]+/, '').trim().slice(0, 80) || 'mission';

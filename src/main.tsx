@@ -7,6 +7,7 @@ import '@fontsource-variable/anek-latin/wdth.css';
 import './index.css';
 import './landing.css';
 import './reduced-motion.css';
+import './print.css';
 
 // AppDeploy's injected install host can span the viewport; the app owns pointer input.
 document.documentElement.classList.add('aryaksha-app-active');

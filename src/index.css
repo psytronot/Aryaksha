@@ -133,3 +133,12 @@ html.aryaksha-app-active pwa-install {
   .orbit-input-alert>span{flex-basis:calc(100% - 26px)}
   .orbit-input-alert>button{margin-left:26px;min-height:40px}
 }
+
+.report-actions{display:flex;flex-wrap:wrap;gap:8px}
+.report-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;white-space:nowrap}
+.report-section{margin:10px 0}
+.report-inputs{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
+.report-inputs .report-row{gap:16px}
+.report-inputs .report-row b{min-width:0;text-align:right;overflow-wrap:anywhere}
+@media(max-width:800px){.report-inputs{grid-template-columns:1fr}.report-actions{margin-top:14px}}
+.report-actions button:not(.primary){padding:0 12px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.04);color:var(--text);font:11px var(--font-data)}
