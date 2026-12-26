@@ -1,5 +1,6 @@
-import { EARTH_RADIUS_KM, MU_EARTH_KM3_S2, type DynamicsConfig, type OrbitState, type Vec3 } from '../orbitalLabDynamics';
+import { EARTH_RADIUS_KM, MU_EARTH_KM3_S2, type OrbitState, type Vec3 } from '../orbitalLabDynamics';
 import { fitBatch, reducedChiSquareLimits, type BatchFit, type EstimationSetup } from './batch';
+import type { Motion } from './burns';
 import { runFilter, type FilterRun } from './filter';
 import { initialOrbit } from './initialOrbit';
 import { congruence, type Matrix } from './linalg';
@@ -8,7 +9,7 @@ import { cross, type MeasurementKind, dot, MAX_ARC_HOURS, norm, Tracker, type No
 import { positionDifferenceM, positionSigmasM, propagate, propagateWithTransition } from './trajectory';
 
 export type EstimationInput = {
-  observations: Observation[]; stations: Station[]; forces: DynamicsConfig; noise: Noise;
+  observations: Observation[]; stations: Station[]; forces: Motion; noise: Noise;
   rejectSigma: number; processNoiseUmS2: number;
   /** Used instead of the three-position method. Applies at the first observation. */
   startState?: OrbitState;
@@ -16,17 +17,19 @@ export type EstimationInput = {
   solveFor?: SolveFor;
   /** Allow for signal travel time and the bending and delay in the air. */
   signalEffects?: boolean;
-  truth?: { state: OrbitState; epochMs: number; forces: DynamicsConfig; biases?: Biases };
+  truth?: { state: OrbitState; epochMs: number; forces: Motion; biases?: Biases };
 };
-/** Units: Cd has none, push is m/s², biases are km, degrees or km/s. */
+/** Units: Cd has none, push is m/s², burns are m/s (radial, along, across), biases are km, degrees or km/s. */
 export type SolvedValue = { value: number; sigma: number; truth?: number; determined: boolean } & (
-  { type: 'bias'; station: string; kind: MeasurementKind } | { type: 'drag' } | { type: 'push'; axis: number }
+  { type: 'bias'; station: string; kind: MeasurementKind } | { type: 'drag' } | { type: 'push'; axis: number } | { type: 'burn'; timeMs: number; axis: number }
 );
 export type OrbitalElements = { semiMajorAxisKm: number; eccentricity: number; inclinationDeg: number; raanDeg: number; periapsisAltitudeKm: number; apoapsisAltitudeKm: number; periodMin: number };
 export type Prediction = { hoursAfterLast: number; sigmasM: [number, number, number]; errorM?: [number, number, number] };
 export type Consistency = 'consistent' | 'larger' | 'smaller';
 export type Estimate = {
   solved: SolvedValue[];
+  /** Manoeuvres that were to be estimated but have no tracking on both sides. */
+  unseenBurnsMs: number[];
   epochMs: number; startMethod: 'Gibbs' | 'Herrick-Gibbs' | 'Entered state'; startStation?: string;
   batch: BatchFit; chiSquareLimits: [number, number]; consistency: Consistency; elements: OrbitalElements;
   sigmasM: [number, number, number]; truthErrorM?: [number, number, number];
@@ -52,6 +55,12 @@ function solvedValues({ unknowns, values, fullCovariance, forces }: BatchFit, tr
       // Only Cd × area ÷ mass matters, so the true value is put in the estimator's area and mass.
       return { type: 'drag', value: cd, sigma: cd * sigma, determined, truth: truth && (real ? real.cd * real.areaM2 / real.massKg * model.massKg / model.areaM2 : 0) };
     }
+    if (unknown.type === 'burn') {
+      const { timeMs, axis } = unknown, whole = forces.burns!.find(b => b.timeMs === timeMs)!.deltaVMS[axis];
+      // The time entered may differ a little from the true one, so the nearest true burn is compared.
+      const real = [...truth?.forces.burns ?? []].sort((a, b) => Math.abs(a.timeMs - timeMs) - Math.abs(b.timeMs - timeMs))[0];
+      return { type: 'burn', timeMs, axis, value: whole, sigma, determined, truth: truth && (real && Math.abs(real.timeMs - timeMs) <= PASS_GAP_MS ? real.deltaVMS[axis] : 0) };
+    }
     if (unknown.type !== 'bias') return { type: 'push', axis: unknown.axis, value: values[i], sigma, determined, truth: truth && (truth.forces.constantAccelerationMS2?.[unknown.axis] ?? 0) };
     return { type: 'bias', station: unknown.station, kind: unknown.kind, value: values[i], sigma, determined, truth: truth && (truth.biases?.[unknown.station]?.[unknown.kind] ?? 0) };
   });
@@ -71,9 +80,9 @@ function fitGrowing(start: OrbitState, startMs: number, fromMs: number, toMs: nu
   for (;;) {
     const window = all.filter(o => o.timeMs >= low && o.timeMs <= high), whole = window.length === all.length;
     const fit: BatchFit = fitBatch(
-      propagate(start, (window[0].timeMs - startMs) / 1000, setup.forces),
+      propagate(start, (window[0].timeMs - startMs) / 1000, setup.forces, startMs),
       { ...setup, observations: window, tracker: setup.tracker.startingAt(window[0].timeMs), cautious: !whole },
-      earlier && { ...earlier.fit, state: propagate(earlier.fit.state, (window[0].timeMs - earlier.atMs) / 1000, earlier.fit.forces) });
+      earlier && { ...earlier.fit, state: propagate(earlier.fit.state, (window[0].timeMs - earlier.atMs) / 1000, earlier.fit.forces, earlier.atMs) });
     if (whole) return fit;
     earlier = { fit, atMs: window[0].timeMs };
     if (window.filter((o, i) => i > 0 && o.timeMs - window[i - 1].timeMs > PASS_GAP_MS).length + 1 < CLOSE_PASSES) {
@@ -118,7 +127,7 @@ export function estimateOrbit(input: EstimationInput): Estimate {
   // The filter only follows the orbit, so it is given the forces and biases the full fit found.
   const filter = runFilter(filterStart, filterStartS, { ...setup, observations: removeBiases(observations, batch.biases), forces: batch.forces, solveFor: undefined }, input.processNoiseUmS2);
 
-  const truthAt = (timeMs: number) => propagate(input.truth!.state, (timeMs - input.truth!.epochMs) / 1000, input.truth!.forces);
+  const truthAt = (timeMs: number) => propagate(input.truth!.state, (timeMs - input.truth!.epochMs) / 1000, input.truth!.forces, input.truth!.epochMs);
   const chiSquareLimits = reducedChiSquareLimits(batch.degreesOfFreedom);
 
   const predictions: Prediction[] = [];
@@ -131,7 +140,7 @@ export function estimateOrbit(input: EstimationInput): Estimate {
   let covariance: Matrix = keep.map(i => keep.map(j => batch.fullCovariance[i][j]));
   for (const hoursAfterLast of [0, 6, 24]) {
     const target = lastMs + hoursAfterLast * 3_600_000;
-    const moved = propagateWithTransition(state, (target - atMs) / 1000, batch.forces, parameters);
+    const moved = propagateWithTransition(state, (target - atMs) / 1000, batch.forces, parameters, atMs);
     state = moved.state; covariance = congruence(moved.transition, covariance); atMs = target;
     if (hoursAfterLast === 0) atLast = state;
     predictions.push({ hoursAfterLast, sigmasM: positionSigmasM(state, covariance), errorM: input.truth && positionDifferenceM(state, truthAt(target)) });
@@ -141,7 +150,7 @@ export function estimateOrbit(input: EstimationInput): Estimate {
   if (input.truth) {
     let truth = truthAt(filter.points[0].timeMs), truthMs = filter.points[0].timeMs;
     filterErrorsM = filter.points.map(point => {
-      truth = propagate(truth, (point.timeMs - truthMs) / 1000, input.truth!.forces);
+      truth = propagate(truth, (point.timeMs - truthMs) / 1000, input.truth!.forces, truthMs);
       truthMs = point.timeMs;
       return norm(positionDifferenceM(point.state, truth));
     });
@@ -150,6 +159,7 @@ export function estimateOrbit(input: EstimationInput): Estimate {
   return {
     epochMs, startMethod: first?.method ?? 'Entered state', startStation: first?.pass.station,
     batch, chiSquareLimits, solved: solvedValues(batch, input.truth),
+    unseenBurnsMs: input.solveFor?.burns ? (input.forces.burns ?? []).map(b => b.timeMs).filter(timeMs => timeMs <= epochMs || timeMs > lastMs) : [],
     consistency: batch.reducedChiSquare > chiSquareLimits[1] ? 'larger' : batch.reducedChiSquare < chiSquareLimits[0] ? 'smaller' : 'consistent',
     elements: elementsOf(batch.state), sigmasM: positionSigmasM(batch.state, batch.covariance),
     truthErrorM: input.truth && positionDifferenceM(batch.state, truthAt(epochMs)),

@@ -44,10 +44,10 @@ function openingFit(start: OrbitState, startS: number, setup: EstimationSetup): 
     try {
       const fit = fitBatch(state, { ...setup, observations: opening, tracker: tracker.startingAt(startMs) });
       state = fit.state;
-      const lastMs = opening[opening.length - 1].timeMs, atLast = propagateWithTransition(fit.state, (lastMs - startMs) / 1000, forces);
+      const lastMs = opening[opening.length - 1].timeMs, atLast = propagateWithTransition(fit.state, (lastMs - startMs) / 1000, forces, [], startMs);
       const covariance = congruence(atLast.transition, fit.covariance);
       best = { state: atLast.state, covariance, timeS: (lastMs - tracker.epochMs) / 1000, observations: available.slice(count) };
-      const ahead = propagateWithTransition(atLast.state, (available[count].timeMs - lastMs) / 1000, forces);
+      const ahead = propagateWithTransition(atLast.state, (available[count].timeMs - lastMs) / 1000, forces, [], lastMs);
       if (positionSigmaM(congruence(ahead.transition, covariance)) <= HANDOVER_SIGMA_M && fit.reducedChiSquare <= reducedChiSquareLimits(fit.degreesOfFreedom)[1]) break;
     } catch {
       // Not enough to fix an orbit yet; the next pass may be.
@@ -74,7 +74,7 @@ export function runFilter(start: OrbitState, startS: number, setup: EstimationSe
   for (const [timeMs, group] of groups) {
     const target = (timeMs - tracker.epochMs) / 1000;
     while (target - t > 1e-9) {
-      const dt = Math.min(MAX_STEP_S, target - t), moved = propagateWithTransition(state, dt, forces);
+      const dt = Math.min(MAX_STEP_S, target - t), moved = propagateWithTransition(state, dt, forces, [], tracker.epochMs + t * 1000);
       const process = Array.from({ length: 6 }, (_, i) => Array.from({ length: 6 }, (_, j) => (i % 3 !== j % 3 ? 0
         : density * (i < 3 && j < 3 ? dt ** 3 / 3 : i >= 3 && j >= 3 ? dt : dt ** 2 / 2))));
       state = moved.state;

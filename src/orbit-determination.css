@@ -10,6 +10,7 @@
 .od-fields+.od-fields,.od-checks+.od-fields,.od-fields+.od-checks,.od-checks+.od-checks,.od-fields+label,.od-choice+*{margin-top:16px}
 .od-field{display:grid;align-content:start;gap:7px;min-width:0;color:#cbc7d6;font-size:13px}
 .od-field input,.od-field textarea{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #3a4178;border-radius:8px;background:#0f1433;color:var(--ivory);font-size:14px}
+.od-field textarea[rows]{min-height:0}
 .od-field textarea{min-height:88px;line-height:1.5;resize:vertical}
 .od-field small{color:#aba8bd;font-size:12px;line-height:1.45}
 .od-checks,.od-choice{display:flex;flex-wrap:wrap;gap:10px 22px;margin:0;padding:0;border:0;color:#ddd8e2;font-size:14px}
