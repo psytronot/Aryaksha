@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const issTle = [
   'ISS (ZARYA)',
-  '1 25544U 98067A   24001.50000000  .00016717  00000+0  30163-3 0  9990',
-  '2 25544  51.6416  17.0426 0004105  61.5794  53.7712 15.50000000432109'
+  '1 25544U 98067A   24001.50000000  .00016717  00000+0  30163-3 0  9999',
+  '2 25544  51.6416  17.0426 0004105  61.5794  53.7712 15.50000000432103'
 ].join('\n') + '\n';
 
 async function stubCelesTrak(page: Page) {
@@ -46,6 +46,21 @@ test('primary engineering workflow connects design, simulation, analysis, verifi
   expect(download.suggestedFilename()).toMatch(/engineering-report\.txt$/);
 });
 
+test('regional coverage workspace accepts WGS84 polygons and surfaces invalid geometry', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('orbital-lab-coach-enabled', 'false'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Regional Coverage', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Measure coverage across an area, not just its centre.' })).toBeVisible();
+  await expect(page.getByLabel('WGS84 polygon JSON')).toHaveValue(/Polygon/);
+  await expect(page.getByText('maximum instantaneous area coverage')).toBeVisible();
+  await expect(page.getByText('Area samples')).toBeVisible();
+
+  await page.getByLabel('WGS84 polygon JSON').fill('{ invalid json');
+  // Assert the surfaced calculation error, not a parser-specific message;
+  // the anchored prefix avoids strict-mode collisions with the JSON field label.
+  await expect(page.getByText(/^Calculation unavailable:/)).toBeVisible();
+});
+
 test('satellite tracking validates TLEs and exposes SGP4 look angles and Doppler estimates', async ({ page }) => {
   await page.clock.install({ time: new Date('2024-01-01T12:00:00.000Z') });
   await stubCelesTrak(page);
@@ -84,7 +99,8 @@ test('mobile tracking supports catalogue groups, name filtering and pass CSV exp
   await expect(page.getByText('Live data loaded · 1 objects · Active satellites')).toBeVisible();
 
   await page.getByPlaceholder('Filter by satellite name').fill('ISS');
-  await expect(page.locator('.sat-track-field').filter({ hasText: 'SELECTED OBJECT' }).locator('select option')).toHaveCount(1);
+  await expect(page.locator('.sat-track-field').filter({ hasText: 'SELECTED OBJECT' }).locator('select option')).toHaveCount(2);
+  await expect(page.locator('.sat-track-field').filter({ hasText: 'SELECTED OBJECT' }).locator('select option').last()).toHaveText('ISS (ZARYA)');
 
   await page.getByLabel('LATITUDE · DEG').fill('0');
   await page.getByLabel('LONGITUDE · DEG').fill('0');
@@ -107,4 +123,31 @@ test('mobile tracking supports catalogue groups, name filtering and pass CSV exp
   await page.getByRole('button', { name: 'Export pass predictions as CSV' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('orbital-lab-pass-predictions.csv');
+});
+
+test('spacecraft dimensions preserve invalid entered values and fail engineering verification', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('orbital-lab-coach-enabled', 'false'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Spacecraft', exact: true }).click();
+
+  const width = page.getByLabel('BUS WIDTH', { exact: true });
+  await width.fill('0');
+  await expect(width).toHaveValue('0');
+
+  await page.getByRole('button', { name: 'Verification', exact: true }).click();
+  const inputCheck = page.locator('.verification-row').filter({ hasText: 'Engineering inputs valid' });
+  await expect(inputCheck).toContainText('FAIL');
+});
+
+
+test('mission analysis preserves invalid imported orbit values and rejects them', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('orbital-lab-coach-enabled', 'false'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Orbit & Maneuver', exact: true }).click();
+  await page.getByLabel('ECCENTRICITY', { exact: true }).fill('1.2');
+  await page.getByRole('button', { name: 'Mission Analysis', exact: true }).click();
+  const eccentricity = page.getByLabel('Orbit eccentricity', { exact: true });
+  await expect(eccentricity).toHaveValue('1.2');
+  await page.getByRole('button', { name: 'Run analysis', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('eccentricity from 0 to less than 1');
 });
