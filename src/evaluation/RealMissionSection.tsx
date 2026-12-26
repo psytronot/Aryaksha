@@ -72,7 +72,7 @@ export default function RealMissionSection({ onOpen }: { onOpen: (design: Missio
   const count = (verdict: Comparison['verdict']) => rows.filter(row => row.verdict === verdict).length;
 
   return <Card title="A real mission: NASA’s EO-1" icon={<Satellite size={17} />}>
-    <p className="eval-text">EO-1 photographed Earth from 2000 to 2017. We rebuilt it here from its published figures and compared the results. Of {rows.length} results, {count('MATCHES')} match within {formatPercent(MATCH_LIMIT)}, {count('CLOSE')} are within {formatPercent(CLOSE_LIMIT)} and {count('MISSES')} miss. Orbit, camera, total ΔV and ground contact come out well. Propellant life, burn time, drag and solar power do not, so leave extra margin there.</p>
+    <p className="eval-text">EO-1 photographed Earth from 2000 to 2017. We rebuilt it here from its published figures and compared the results. Of {rows.length} results, {count('MATCHES')} match within {formatPercent(MATCH_LIMIT)}, {count('CLOSE')} are within {formatPercent(CLOSE_LIMIT)} and {count('MISSES')} miss. Orbit, air drag, camera, total ΔV and ground contact come out well. Burn time and the output of new solar panels do not, so leave extra margin there.</p>
     <div className="know-links real-open"><button type="button" onClick={() => onOpen(EO1)}>Open EO-1 in the app</button></div>
 
     {[...new Set(rows.map(row => row.group))].map(group => <section key={group} className="eval-group" aria-label={`EO-1: ${group}`}>

@@ -3,7 +3,7 @@ import { EARTH_RADIUS, MU } from '../src/orbit';
 import { orbitFromAltitude, type Mission, type Payload, type Spacecraft } from '../src/engineering';
 import { elevationDeg, findWindows, siteOnEllipsoid } from '../src/access';
 import {
-  STATION_PRESETS, assessPlan, computeAccess, lifetimeBudget, offNadirDeg, opsInputError, planCsv, planOperations,
+  LIFETIME_DEFAULTS, STATION_PRESETS, assessPlan, computeAccess, lifetimeBudget, lifetimeInputError, thrusterTimeS, offNadirDeg, opsInputError, planCsv, planOperations,
   resourceAt, simulateResources, subtractWindows, suggestRaan, type Access, type OpsSettings, type ResourceModel
 } from '../src/missionOperations';
 
@@ -186,13 +186,48 @@ describe('activity plan', () => {
 });
 
 describe('propellant budget', () => {
-  const lifetime = { avoidanceMsPerYear: 2, disposalPerigeeKm: 200, reservePct: 10, holdLocalTime: true };
+  const lifetime = LIFETIME_DEFAULTS;
 
   it('adds up, and supports exactly the lifetime its margin allows', () => {
-    const budget = lifetimeBudget(mission, payload, spacecraft, sample, lifetime);
-    expect(budget.dragMs + budget.avoidanceMs + budget.planeMs + budget.disposalMs + budget.reserveMs).toBeCloseTo(budget.requiredMs, 9);
+    const lifetime = { ...LIFETIME_DEFAULTS, arrivalMs: 5 }, budget = lifetimeBudget(mission, payload, spacecraft, sample, lifetime);
+    expect(budget.arrivalMs + budget.dragMs + budget.avoidanceMs + budget.planeMs + budget.disposalMs + budget.reserveMs).toBeCloseTo(budget.requiredMs, 9);
     const atLimit = lifetimeBudget({ ...mission, lifetimeYears: budget.supportedYears }, payload, spacecraft, sample, lifetime);
     expect(atLimit.marginMs).toBeCloseTo(0, 6);
+  });
+
+  it('gives panels that follow the Sun their average area in the wind', () => {
+    const area = (panelsTurn: boolean) => lifetimeBudget(mission, payload, spacecraft, sample, { ...lifetime, panelsTurn }).dragAreaM2;
+    const body = area(false) - spacecraft.panelAreaM2;
+    // Averaged round the orbit, step by step, with the Sun in the orbit plane.
+    let sum = 0;
+    for (let k = 0; k < 3600; k++) sum += Math.abs(Math.cos((k + 0.5) / 3600 * 2 * Math.PI)) / 3600;
+    expect(area(true) - body).toBeCloseTo(spacecraft.panelAreaM2 * sum, 6);
+  });
+
+  it('counts the drag height from the flattened Earth', () => {
+    const drag = (i: number) => lifetimeBudget(mission, payload, spacecraft, orbitFromAltitude(550, i), lifetime).dragMsPerYear;
+    // A polar orbit flies 10.7 km higher above the ground on average than one over the equator.
+    expect(drag(90)).toBeCloseTo(lifetimeBudget(mission, payload, spacecraft, orbitFromAltitude(560.6925, 0), lifetime).dragMsPerYear, 1);
+    expect(drag(90)).toBeLessThan(drag(0));
+  });
+
+  it('takes longer to burn as the tank pressure falls and thrusters switch off', () => {
+    const flow = spacecraft.thrustN / (spacecraft.ispS * 9.80665), kg = spacecraft.propellantKg;
+    const time = (used: number, pressureRatio: number, thrusterOnPct: number) => thrusterTimeS(spacecraft, used, { pressureRatio, thrusterOnPct });
+    expect(time(kg, 1, 100)).toBeCloseTo(kg / flow, 6);
+    expect(time(kg, 1, 50)).toBeCloseTo(2 * kg / flow, 6);
+    // The same tank emptied in small steps, with gas pressure × gas volume held constant.
+    let seconds = 0; const steps = 20000, step = kg / 2 / steps;
+    for (let k = 0; k < steps; k++) { const gas = 1 + 2.5 * (k + 0.5) * step / kg; seconds += step / (flow / gas); }
+    expect(time(kg / 2, 3.5, 100)).toBeCloseTo(seconds, 4);
+    expect(thrusterTimeS({ ...spacecraft, thrustN: 0 }, kg, lifetime)).toBe(0);
+  });
+
+  it('explains unusable settings', () => {
+    expect(lifetimeInputError(lifetime)).toBeNull();
+    expect(lifetimeInputError({ ...lifetime, arrivalMs: -1 })).toMatch(/first orbit/);
+    expect(lifetimeInputError({ ...lifetime, pressureRatio: 0.5 })).toMatch(/pressure/);
+    expect(lifetimeInputError({ ...lifetime, thrusterOnPct: 0 })).toMatch(/on-time/);
   });
 
   it('uses vis-viva for a single perigee-lowering burn', () => {

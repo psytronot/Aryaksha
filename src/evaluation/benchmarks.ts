@@ -270,7 +270,7 @@ export const benchmarks: Benchmark[] = [
     })
   },
   {
-    id: 'SSO-TILT', model: 'sun-sync', quantity: 'Tilt of a Sun-synchronous orbit in a year', setup: '705 km, 98.2°, crossing the equator at 22:15 local time going north',
+    id: 'SSO-TILT', model: 'sun-sync', quantity: 'Tilt of a Sun-synchronous orbit in a year', setup: '705 km, 98.2°, crossing the equator at 22:15 local time going north, with the tide the Sun raises',
     evidence: 'EXACT', source: 'The Sun’s torque added up day by day, with the Sun’s true position', unit: '°',
     tolerance: { kind: 'relative', value: 0.03 }, ifOutside: 'The yearly propellant for holding the local time would be wrong.',
     compute: () => {
@@ -282,7 +282,7 @@ export const benchmarks: Benchmark[] = [
         const onNormal = Math.sin(i) * (Math.sin(node) * sun.x - Math.cos(node) * sun.y) + Math.cos(i) * sun.z;
         tilt += 1.5 * sunRate ** 2 / n * onNormal * (Math.cos(node) * sun.x + Math.sin(node) * sun.y) * 86400;
       }
-      return { reference: [tilt * 180 / Math.PI], model: [sunSynchronous(orbit)!.inclinationDegPerYear] };
+      return { reference: [tilt * (1 + 0.3 * (6378.137 / orbit.a) ** 5) * 180 / Math.PI], model: [sunSynchronous(orbit)!.inclinationDegPerYear] };
     }
   },
   {

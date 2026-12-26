@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { orbitFromAltitude, systemVerification } from '../src/engineering';
 import { compareRealMission, EO1, heightHistory, TRACKED } from '../src/evaluation/realMission';
 import { decodeMission, encodeMission } from '../src/missionFile';
-import { lifetimeBudget, raanForAscendingHour, sunSynchronous } from '../src/missionOperations';
+import { LIFETIME_DEFAULTS, lifetimeBudget, raanForAscendingHour, sunSynchronous } from '../src/missionOperations';
 
 describe('EO-1 against its published figures', () => {
   const history = heightHistory(), { rows, checksFailed } = compareRealMission(history);
@@ -11,9 +11,9 @@ describe('EO-1 against its published figures', () => {
   // If a model changes, this list shows which results moved. Update docs/REAL_MISSION_COMPARISON.md with it.
   it('reports the same matches and misses as the written record', () => {
     expect(Object.fromEntries(rows.map(item => [item.id, `${item.verdict} ${(item.difference * 100).toFixed(1)}%`]))).toEqual({
-      'RM-ORBITS': 'MATCHES -0.2%', 'RM-PLANE': 'MATCHES 0.4%', 'RM-TILT': 'CLOSE -12.3%', 'RM-FALL': 'MISSES 59.4%',
+      'RM-ORBITS': 'MATCHES -0.2%', 'RM-PLANE': 'MATCHES 0.4%', 'RM-TILT': 'MATCHES 3.5%', 'RM-FALL': 'MATCHES -3.7%',
       'RM-GSD': 'MATCHES -0.7%', 'RM-SWATH': 'MATCHES -0.2%', 'RM-DV': 'MATCHES -2.1%', 'RM-BURN': 'MATCHES 3.4%',
-      'RM-BURNTIME': 'MISSES -59.7%', 'RM-FUELLIFE': 'MISSES 38.6%', 'RM-POWER': 'MISSES 28.4%', 'RM-POWEREOL': 'CLOSE 12.5%', 'RM-CONTACT': 'MATCHES 3.7%'
+      'RM-FLOW': 'MATCHES 2.6%', 'RM-BURNTIME': 'MISSES -34.7%', 'RM-FUELLIFE': 'CLOSE 8.7%', 'RM-POWER': 'MISSES 28.4%', 'RM-POWEREOL': 'CLOSE 12.5%', 'RM-CONTACT': 'MATCHES 3.7%'
     });
     expect(checksFailed).toEqual(['MIS-REV', 'ADCS-POINT', 'COMMS-LINK']);
   });
@@ -24,9 +24,11 @@ describe('EO-1 against its published figures', () => {
   });
 
   it('has a difference sign that says whether the app is higher or lower', () => {
-    expect(row('RM-FALL').app).toBeGreaterThan(row('RM-FALL').published);
-    // Both tilts are negative, and the app's is the smaller change.
-    expect(row('RM-TILT').difference).toBeLessThan(0);
+    expect(row('RM-FALL').app).toBeLessThan(row('RM-FALL').published);
+    expect(row('RM-FALL').difference).toBeLessThan(0);
+    // Both tilts are negative, and the app's is the larger change.
+    expect(row('RM-TILT').app).toBeLessThan(row('RM-TILT').published);
+    expect(row('RM-TILT').difference).toBeGreaterThan(0);
   });
 
   it('opens as a normal mission', () => {
@@ -37,12 +39,12 @@ describe('EO-1 against its published figures', () => {
 
 describe('holding a Sun-synchronous orbit', () => {
   const at = (hour: number) => sunSynchronous({ ...orbitFromAltitude(705, 98.2), raan: raanForAscendingHour(hour) })!;
-  const settings = { avoidanceMsPerYear: 0, disposalPerigeeKm: 200, reservePct: 0, holdLocalTime: true };
+  const settings = { ...LIFETIME_DEFAULTS, avoidanceMsPerYear: 0, reservePct: 0 };
   const budget = (orbit = EO1.orbit, change = {}) => lifetimeBudget(EO1.mission, EO1.payload, EO1.spacecraft, orbit, { ...settings, ...change });
 
   it('costs nothing at noon and at dawn or dusk, and most half way between', () => {
     for (const hour of [0, 6, 12, 18]) expect(at(hour).upkeepMsPerYear).toBeCloseTo(0, 6);
-    expect(at(21).upkeepMsPerYear).toBeCloseTo(6.05, 1);
+    expect(at(21).upkeepMsPerYear).toBeCloseTo(7.12, 1);
     expect(at(22.25).ascendingHour).toBeCloseTo(22.25, 6);
     // Morning descending orbits lose tilt, afternoon ones gain it.
     expect(at(22.25).inclinationDegPerYear).toBeLessThan(0);
@@ -59,6 +61,6 @@ describe('holding a Sun-synchronous orbit', () => {
     const held = budget(), drifting = budget(EO1.orbit, { holdLocalTime: false });
     expect(drifting.planeMs).toBe(0);
     expect(held.requiredMs - drifting.requiredMs).toBeCloseTo(held.planeMs, 9);
-    expect(held.planeMs / EO1.mission.lifetimeYears).toBeCloseTo(4.8, 1);
+    expect(held.planeMs / EO1.mission.lifetimeYears).toBeCloseTo(5.65, 1);
   });
 });

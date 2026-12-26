@@ -6,53 +6,64 @@ Code: `src/evaluation/realMission.ts`. Page: Model Evaluation, "A real mission: 
 
 ## Result
 
-Of 13 results, 7 match within 5%, 2 are within 20% and 4 miss. The limits are the same for every row. No constant in the app was changed to fit EO-1.
+Of 14 results, 10 match within 5%, 2 are within 20% and 2 miss. The limits are the same for every row. No constant in the app was chosen to fit EO-1. The first version of this record had 13 results: 7, 2 and 4. The change in fuel flow is new, and the section on the misses says what changed.
 
 | Result | EO-1 | Aryaksha | Difference | | Sources |
 |---|---|---|---|---|---|
 | Orbits per day | 14.60 | 14.56 | 0.2% lower | Matches | [NASA, EO-1 decommissioning overview, 2017](https://ntrs.nasa.gov/api/citations/20170005649/downloads/20170005649.pdf) |
 | Turn of the orbit plane | 0.9856° per day | 0.99° per day | 0.4% higher | Matches | [eoPortal, EO-1](https://www.eoportal.org/satellite-missions/eo-1) |
-| Tilt change with no fuel, 2011 to 2013 | -0.04736° per year | -0.04152° per year | 12.3% lower | Close | [NORAD tracking of object 26619, CelesTrak](https://celestrak.org/satcat/search.php) |
-| Height lost to air drag, 2011 to 2026 | 23.12 km | 36.85 km | 59.4% higher | Misses | [NORAD tracking of object 26619, CelesTrak](https://celestrak.org/satcat/search.php), [CelesTrak space weather data](https://celestrak.org/SpaceData/) |
+| Tilt change with no fuel, 2011 to 2013 | -0.04736° per year | -0.04900° per year | 3.5% higher | Matches | [NORAD tracking of object 26619, CelesTrak](https://celestrak.org/satcat/search.php) |
+| Height lost to air drag, 2011 to 2026 | 23.12 km | 22.27 km | 3.7% lower | Matches | [NORAD tracking of object 26619, CelesTrak](https://celestrak.org/satcat/search.php), [CelesTrak space weather data](https://celestrak.org/SpaceData/) |
 | Size of one image pixel on the ground | 30 m | 29.78 m | 0.7% lower | Matches | [Lencioni and others, Lincoln Laboratory Journal 15-2, 2005](https://archive.ll.mit.edu/publications/journal/pdf/vol15_no2/15_2-02.pdf), [eoPortal, EO-1](https://www.eoportal.org/satellite-missions/eo-1) |
 | Width of the strip it images | 37 km | 36.92 km | 0.2% lower | Matches | [Lencioni and others, Lincoln Laboratory Journal 15-2, 2005](https://archive.ll.mit.edu/publications/journal/pdf/vol15_no2/15_2-02.pdf) |
 | Total ΔV | 85 m/s | 83.21 m/s | 2.1% lower | Matches | [eoPortal, EO-1](https://www.eoportal.org/satellite-missions/eo-1), [DeFazio and others, AAS 01-450, 2001](https://ntrs.nasa.gov/api/citations/20010095418/downloads/20010095418.pdf), [L3Harris thruster data sheet (MR-103G)](https://www.l3harris.com/sites/default/files/2023-07/AJRD-LHX_Monopropellant_Rocket_Engines_SpecSheet_CMYK_061423_APPROVED.pdf) |
 | Fuel for the first 60-second burn | 0.056 kg | 0.0579 kg | 3.4% higher | Matches | [DeFazio and others, AAS 01-450, 2001](https://ntrs.nasa.gov/api/citations/20010095418/downloads/20010095418.pdf) |
-| Burn time to use 3.695 kg | 4788 s | 1930 s | 59.7% lower | Misses | [DeFazio and others, AAS 01-450, 2001](https://ntrs.nasa.gov/api/citations/20010095418/downloads/20010095418.pdf) |
-| Years of orbit upkeep from the fuel | 10.2 years | 14.14 years | 38.6% higher | Misses | [NASA, EO-1 mission history, 2016](https://ntrs.nasa.gov/api/citations/20160011565/downloads/20160011565.pdf), [NASA, EO-1 decommissioning overview, 2017](https://ntrs.nasa.gov/api/citations/20170005649/downloads/20170005649.pdf) |
+| Change in fuel flow, first burn to seventh | -28.4% | -29.1% | 2.6% higher | Matches | [DeFazio and others, AAS 01-450, 2001](https://ntrs.nasa.gov/api/citations/20010095418/downloads/20010095418.pdf), [Northrop Grumman tank list (80225-1)](https://www.northropgrumman.com/what-we-do/space/mission-enabling-products/diaphragm-tanks-data-sheets-sorted-by-part-number) |
+| Burn time to use 3.695 kg | 4789 s | 3129 s | 34.7% lower | Misses | [DeFazio and others, AAS 01-450, 2001](https://ntrs.nasa.gov/api/citations/20010095418/downloads/20010095418.pdf), [Northrop Grumman tank list (80225-1)](https://www.northropgrumman.com/what-we-do/space/mission-enabling-products/diaphragm-tanks-data-sheets-sorted-by-part-number), [eoPortal, EO-1](https://www.eoportal.org/satellite-missions/eo-1) |
+| Years of orbit upkeep from the fuel | 10.2 years | 11.09 years | 8.7% higher | Close | [NASA, EO-1 mission history, 2016](https://ntrs.nasa.gov/api/citations/20160011565/downloads/20160011565.pdf), [NASA, EO-1 decommissioning overview, 2017](https://ntrs.nasa.gov/api/citations/20170005649/downloads/20170005649.pdf), [DeFazio and others, AAS 01-450, 2001](https://ntrs.nasa.gov/api/citations/20010095418/downloads/20010095418.pdf) |
 | Solar panel output when new | 618.8 W | 794.5 W | 28.4% higher | Misses | [EO-1 spacecraft bus report](https://corpora.tika.apache.org/base/docs/govdocs1/111/111134.pdf), [eoPortal, EO-1](https://www.eoportal.org/satellite-missions/eo-1) |
 | Solar panel output at end of life | 600 W | 675.3 W | 12.5% higher | Close | [eoPortal, EO-1](https://www.eoportal.org/satellite-missions/eo-1) |
 | Contact with one Alaska station | 92.86 min per day | 96.33 min per day | 3.7% higher | Matches | [Ingram and others, 2005](https://ntrs.nasa.gov/api/citations/20050210122/downloads/20050210122.pdf) |
 
 The app's pointing check is a fifth disagreement. It allows an error of half a pixel, 15 m or 0.0012° for EO-1. EO-1 was specified at 0.02° (246 m), so the app would fail a satellite that worked for 16 years.
 
-## Why the misses happen
+## The four that missed, and what was done
 
-- **Height lost to drag (59% too much).** The app adds the full panel area to the largest side of the body, 8.2 m² for EO-1, and always faces that into the wind. With the panel area alone (5.4 m²) the same calculation gives 21.6 km against 23.1 km tracked, so the air density is reasonable over a full solar cycle and the area is what is too large. The rule was left alone: it is on the safe side for a propellant budget, and one satellite is not enough evidence for a new one.
-- **Burn time (60% too short).** The app divides propellant by full thrust. The mission's plan for its first seven burns was 3.695 kg in about 4,788 s, where four 1 N thrusters at full thrust need 1,930 s. We did not find out how much of this comes from pulsing and how much from lower tank pressure.
-- **Years of fuel (39% too long, after a fix).** See below.
-- **Solar panels (28% too much when new).** The app multiplies by one factor, 0.72, for heat, angle and wiring. EO-1's 22.1 A at 28 V means about 0.56. The panels were partly gallium arsenide (22%) and the app was given 15% for all of them, so the real gap is larger. The voltage at the panel is not published, and a higher one would narrow the gap.
+The first version (PR 166) missed on four results. Each cause was looked for in the published reports, and the app's method was changed only where the physics is general and the inputs are published.
 
-## The defect this found, and the fix
+| Result | First version | Now | |
+|---|---|---|---|
+| Height lost to drag | 59% too much | 3.7% too little | Fixed |
+| Years of fuel | 39% too long | 8.7% too long | Mostly fixed |
+| Burn time | 60% too short | 35% too short | Partly fixed, still misses |
+| New solar panel output | 28% too much | 28% too much | Not fixed |
 
-The propellant budget in Operations & Resources left out a whole kind of upkeep. A Sun-synchronous orbit turns with the Sun, so the Sun's gravity always pulls on it from the same side and tilts it. Undoing that costs up to 6 m/s a year. Without it the app said EO-1's fuel would last 76 years. With it, 14. The fuel really lasted about 10.
+**Drag.** The app held the full panel area flat to the wind all the time. EO-1's panels followed the Sun, so they turned through the wind once an orbit. Averaged round the orbit, such a panel shows 2/π (64%) of its area when the Sun is in the orbit plane, and less otherwise. The app also measured height above the equator, but the ground is up to 21 km lower towards the poles, so a polar orbit flies about 10.7 km higher on average. With the height alone corrected the result was 29.9 km, and with both 22.3 km, against 23.1 km tracked. The old rule can still be chosen as the worst case. A match this close is partly luck: the drag coefficient (2.2), the largest body side and the air density are each uncertain by more than 4%.
 
-The new term is general physics, not a fit: the Sun's torque on a circular orbit, averaged over an orbit and then a year.
+**Years of fuel.** Three things were wrong. The drag was too high. The Sun's tide was missing (below). And there was no place for the fuel used to reach the working orbit, which was 3.4 kg for EO-1, or 12.5 m/s. That is now an input, "Reaching the first orbit". It starts at zero, because only the user knows the launcher. What is still left out is flying in formation with Landsat 7, which would shorten the life further.
 
-`di/dt = ¾ · (n☉²/n) · cos⁴(ε/2) · sin i · sin 2(Ω − α☉)`
+**Burn time.** The app divided propellant by full thrust. The flight paper says two thrusters were on "about 50% of the time while the other 2 are on almost all of the time", which is 75% on average. EO-1's tank held 30.6 litres, of which 22.1 was hydrazine, so the pressure fell 3.6 times from full to empty. The app now has both as inputs. The predicted fall in fuel flow over the seven planned burns, 29.1%, agrees with the 28.4% in the paper, and it does not depend on the thrust. The time still misses because the app is given 1 N per thruster, the size in the thruster's name. The burns fit about 0.65 N with a full tank. The data sheet allows 0.19 to 1.13 N, but we found no published tank pressure or thrust for EO-1, so 0.65 was not used: it would come from the answer.
 
-Evidence:
+**Solar panels.** This was not changed. The published figure is 22.1 A with no voltage, and 618.8 W is our own multiplication by 28 V. The battery worked between 24 and 34 V, and the first readings reached 24 A, so the true output was somewhere between about 530 and 820 W. The app's 794 W is inside that range, near the top. EO-1 also connected its panels straight to the battery, which cannot draw their full power, while the app gives the most the panels can make. Changing the app's 0.72 factor to fit would be tuning to a number we made ourselves. The reports give no cell layout, temperature or voltage that would let us do better. Users should allow extra panel area.
 
-| Check | Result |
-|---|---|
-| Against the torque added up daily for a year (`SSO-TILT` in Model Evaluation) | 0.4% apart |
-| EO-1's tracked tilt, 2011 to 2013, with no fuel | App 12% smaller |
-| EO-1 stepped forward from 2011 by a separate script, `tools/sun-sync/tilt.py` | March 2017: 97.879° against 97.849° tracked. December 2026: 98.053° against 98.145° |
-| Landsat 7 with the same script, after its last tilt burn in 2017 | 9:17 am at the end of 2021. Its handbook expected 9:00 am |
+## The Sun's pull on the orbit
 
-It is somewhat low against both EO-1 dates and Landsat 7. The Moon and tides are left out, and we have not tested whether they explain the gap.
+A Sun-synchronous orbit turns with the Sun, so the Sun's gravity always pulls on it from the same side and tilts it. Undoing that costs up to about 7 m/s a year. The app first left this out and said EO-1's fuel would last 76 years. PR 166 added the direct pull. This version adds the tide.
 
-The 14 years is still generous. It leaves out fuel used to reach the first orbit (3.4 kg, about 15%) and to fly in formation with Landsat 7. It also sets the collision, disposal and reserve allowances to zero, because EO-1 spent its fuel on upkeep. With the app's normal allowances, including lowering the orbit to 200 km at the end, EO-1's fuel would not be enough at all. In fact it could not lower its orbit that far, and NASA expects it to re-enter around 2056.
+`di/dt = ¾ · (n☉²/n) · cos⁴(ε/2) · sin i · sin 2(Ω − α☉) · (1 + k₂·(R/a)⁵)`
+
+The Sun also raises a small bulge in the solid Earth. Its pull on the satellite has the same shape as the Sun's own and is k₂·(R/a)⁵ times the size, 18% at 705 km. k₂ = 0.30 is the standard value from the IERS Conventions. McKinley, [Long Term Mean Local Time of the Ascending Node Prediction](https://www.issfd.org/ISSFD_2007/11-2.pdf) (ISSFD 2007), found the same effect on NASA's Aqua: adding the solid-Earth tide cut the error in its local time from about 30 seconds a year to under 5.
+
+| Check | Without the tide | With the tide |
+|---|---|---|
+| Against the torque added up daily for a year (`SSO-TILT` in Model Evaluation) | 0.4% apart | 0.4% apart |
+| EO-1's tracked tilt change, 2011 to 2013 | 12.3% too small | 3.5% too large |
+| EO-1 stepped from 2011 by a separate script, `tools/sun-sync/tilt.py`, to March 2017. Tracked: 97.849° | 97.879° | 97.834° |
+| The same, February 2020. Tracked: 97.820° | 97.808° | 97.793° |
+| The same, December 2026. Tracked: 98.145° | 98.053° | 98.127° |
+| Landsat 7 with the same script, at the end of 2021. Its handbook expected 9:00 am | 9:17 am | 9:05 am |
+
+The tide makes five of the six checks better or equal, and one worse (2020). It now slightly overstates the tilt. Ocean tides and the Moon are left out, and we have not tested whether they explain the rest.
 
 ## How it was set up
 
@@ -60,6 +71,9 @@ The 14 years is still generous. It leaves out fuel used to reach the first orbit
 |---|---|---|
 | Launch mass, payload, propellant | 571, 90, 22.3 kg | Bus report, eoPortal, DeFazio |
 | Thrust, Isp | 4 × 1 N, 213 s (middle of 202 to 224 s) | eoPortal, thruster data sheet |
+| Tank | 30.6 litres in all (part 80225-1), hydrazine at 1.008 kg a litre | Bus report, Northrop Grumman |
+| Thruster on-time in a burn | 75%, from "about 50%" and "almost all" for two thrusters each | DeFazio |
+| Fuel to reach the working orbit | 3.4 kg | DeFazio |
 | Orbit | 705 km, 98.2°, crossing the equator at 10:15 going south | eoPortal |
 | Camera | 937.5 mm focal length (12.5 cm, f/7.5), 39.6 µm detector, 3° field | Lencioni, eoPortal |
 | Solar panels | 5.405 m², 15% | eoPortal |
@@ -74,7 +88,7 @@ The 14 years is still generous. It leaves out fuel used to reach the first orbit
 
 **Tracked orbit.** Mean semi-major axis and inclination were worked out from NORAD element sets: the latest from CelesTrak, older ones from public archives of the same sets. There are none between February 2020 and August 2026, so the chart shows that stretch dashed. Only the derived values are stored.
 
-**Solar activity.** Monthly means of the measured F10.7 and Ap from CelesTrak, to 25 December 2026, in `src/evaluation/realMissionSolar.json`. The app's own drag function is stepped month by month. Stepping day by day gave 35.7 km instead of 36.9 km.
+**Solar activity.** Monthly means of the measured F10.7 and Ap from CelesTrak, to 25 December 2026, in `src/evaluation/realMissionSolar.json`. The app's own drag function is stepped month by month. With the first version's area, stepping day by day changed the result by about 3%.
 
 ## EO-1 on the Verification page
 
