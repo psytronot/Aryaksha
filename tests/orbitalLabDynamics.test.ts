@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  atmosphericDensityExponential, compareTwoBodyPerturbed, inCylindricalEclipse,
-  j2Acceleration, MU_EARTH_KM3_S2, propagatePerturbed, thirdBodyAcceleration
+  altitudeAboveEllipsoidKm, atmosphericDensity, compareTwoBodyPerturbed, inCylindricalEclipse,
+  j2Acceleration, MU_EARTH_KM3_S2, propagateBackwards, propagatePerturbed, thirdBodyAcceleration
 } from "../src/orbitalLabDynamics";
 
 const circularState = { positionKm: [7000,0,0] as [number,number,number], velocityKmS: [0,Math.sqrt(MU_EARTH_KM3_S2/7000),0] as [number,number,number] };
@@ -13,8 +13,26 @@ describe("Orbital Lab dynamics integration", () => {
     expect(a[0]).toBeLessThan(0);
     expect(Math.abs(a[1])).toBeLessThan(1e-15);
   });
-  it("decreases exponential atmospheric density with altitude", () => {
-    expect(atmosphericDensityExponential(500)).toBeLessThan(atmosphericDensityExponential(400));
+  it("returns to the start when it goes back and then forward, with every force on", () => {
+    const low={positionKm:[6728,0,0] as [number,number,number],velocityKmS:[0,1,7.63] as [number,number,number]};
+    const forces={j2:true,drag:{cd:3,areaM2:2,massKg:500},constantAccelerationMS2:[1e-6,0,0] as [number,number,number]};
+    const again=propagatePerturbed(propagateBackwards(low,20000,forces,1e-12),20000,forces,1e-12).finalState;
+    expect(Math.hypot(...again.positionKm.map((x,i)=>x-low.positionKm[i]))).toBeLessThan(1e-4);
+  });
+  it("matches the published standard atmosphere and never jumps or rises with altitude", () => {
+    // Values as printed in NASA GMAT's EarthExponentialAtmosphereData.txt.
+    for (const [altitude, density] of [[100,5.297e-7],[200,2.789e-10],[400,3.725e-12],[600,1.454e-13],[800,1.170e-14],[1000,3.019e-15]]) {
+      expect(atmosphericDensity(altitude)/density).toBeCloseTo(1,9);
+      expect(atmosphericDensity(altitude-1e-6)/density).toBeCloseTo(1,5);
+    }
+    // Between table altitudes the published formula applies: 7.248e-11*exp(-25/45.546).
+    expect(atmosphericDensity(275)/(7.248e-11*Math.exp(-25/45.546))).toBeCloseTo(1,2);
+    for (let h=0; h<1500; h+=7) expect(atmosphericDensity(h+7)).toBeLessThan(atmosphericDensity(h));
+    expect(() => atmosphericDensity(-1)).toThrow(/altitude/);
+  });
+  it("measures altitude for drag from the flattened Earth", () => {
+    expect(altitudeAboveEllipsoidKm([6778.137,0,0])).toBeCloseTo(400,6);
+    expect(altitudeAboveEllipsoidKm([0,0,6756.752])).toBeCloseTo(400,2);
   });
   it("detects cylindrical eclipse behind Earth and rejects invalid Sun vectors", () => {
     expect(inCylindricalEclipse([-7000,0,0],[149597870.7,0,0])).toBe(true);

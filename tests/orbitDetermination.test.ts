@@ -4,7 +4,7 @@ import { propagate as sgp4, twoline2satrec } from 'satellite.js';
 import { estimateOrbit, type EstimationInput } from '../src/orbitDetermination/estimate';
 import { gibbs, herrickGibbs } from '../src/orbitDetermination/initialOrbit';
 import { invertSpd, multiply } from '../src/orbitDetermination/linalg';
-import { observationsToCsv, parseObservationsCsv, parseStations, Tracker, type Observation } from '../src/orbitDetermination/observations';
+import { airDelayKm, observationsToCsv, refractionDeg, parseObservationsCsv, parseStations, Tracker, type Observation } from '../src/orbitDetermination/observations';
 import { simulateTracking, truthState, type Scenario } from '../src/orbitDetermination/simulate';
 import { propagate } from '../src/orbitDetermination/trajectory';
 import type { OrbitState, Vec3 } from '../src/orbitalLabDynamics';
@@ -16,7 +16,7 @@ const j2 = { j2: true };
 
 function run(change: Partial<Scenario> = {}, extra: Partial<EstimationInput> = {}, truthForces: EstimationInput['forces'] = j2) {
   const s = { ...scenario, ...change }, simulated = simulateTracking(s, stations, truthForces, noise);
-  return { simulated, estimate: estimateOrbit({ observations: simulated.observations, stations, forces: j2, noise, rejectSigma: 5, processNoiseUmS2: 0.1, truth: { state: simulated.truthAtEpoch, epochMs: s.epochMs, forces: truthForces }, ...extra }) };
+  return { simulated, estimate: estimateOrbit({ observations: simulated.observations, stations, forces: j2, noise, rejectSigma: 5, processNoiseUmS2: 0.1, truth: { state: simulated.truthAtEpoch, epochMs: s.epochMs, forces: truthForces, biases: simulated.biases }, ...extra }) };
 }
 const size = (v: number[]) => Math.hypot(...v);
 
@@ -102,6 +102,88 @@ describe('orbit estimation', { timeout: 30_000 }, () => {
     const { simulated } = run();
     const observations = simulated.observations.slice(0, 10).map(({ timeMs, station, elevation }) => ({ timeMs, station, elevation }));
     expect(() => estimateOrbit({ observations, stations, forces: j2, noise, rejectSigma: 5, processNoiseUmS2: 0.1, startState: simulated.truthAtEpoch })).toThrow();
+  });
+});
+
+describe('estimating more than the orbit', { timeout: 60_000 }, () => {
+  const biased = { biasRangeM: 300, biasAngleDeg: 0.1, arcHours: 12, intervalS: 60 };
+  const dragOn = (cd: number) => ({ j2: true, drag: { cd, areaM2: 2, massKg: 500 } });
+
+  it('finds the bias of every station, which would otherwise spoil the orbit', () => {
+    const without = run(biased).estimate, { estimate } = run(biased, { solveFor: { stationBias: true } });
+    expect(without.consistency).toBe('larger');
+    expect(estimate.consistency).toBe('consistent');
+    expect(estimate.solved).toHaveLength(12);
+    // Squared error over variance averages 1 per value when the uncertainties are honest.
+    const score = estimate.solved.reduce((sum, s) => sum + ((s.value - s.truth!) / s.sigma) ** 2, 0) / estimate.solved.length;
+    expect(score).toBeLessThan(2.5);
+    expect(estimate.solved.every(s => s.determined)).toBe(true);
+    expect(size(estimate.truthErrorM!)).toBeLessThan(4 * size(estimate.sigmasM));
+    expect(size(estimate.truthErrorM!)).toBeLessThan(size(without.truthErrorM!) / 3);
+    expect(estimate.filter.lost).toBe(false);
+  });
+
+  it('finds the drag coefficient and predicts better with it', () => {
+    const low = { altitudeKm: 350, arcHours: 12, intervalS: 60 };
+    const fixed = run(low, { forces: dragOn(1.5) }, dragOn(3)).estimate, { estimate } = run(low, { forces: dragOn(1.5), solveFor: { drag: true } }, dragOn(3));
+    const [drag] = estimate.solved;
+    expect(drag).toMatchObject({ type: 'drag', truth: 3, determined: true });
+    expect(Math.abs(drag.value - 3)).toBeLessThan(4 * drag.sigma);
+    expect(drag.sigma).toBeLessThan(0.1);
+    const day = (e: typeof estimate) => size(e.predictions[2].errorM!);
+    expect(day(estimate)).toBeLessThan(day(fixed) / 5);
+    expect(day(estimate)).toBeLessThan(4 * size(estimate.predictions[2].sigmasM));
+  });
+
+  it('says when the data cannot show drag, and keeps the orbit', () => {
+    const { estimate } = run({ altitudeKm: 1500, arcHours: 6, intervalS: 60 }, { forces: dragOn(2.2), solveFor: { drag: true } }, dragOn(2.2));
+    expect(estimate.solved[0].determined).toBe(false);
+    expect(estimate.consistency).toBe('consistent');
+    expect(size(estimate.truthErrorM!)).toBeLessThan(4 * size(estimate.sigmasM));
+  });
+
+  it('finds a steady push', () => {
+    const push: Vec3 = [3e-6, -2e-6, 1e-6];
+    const { estimate } = run({ arcHours: 12, intervalS: 60 }, { solveFor: { push: true } }, { j2: true, constantAccelerationMS2: push });
+    // The page gets the estimate from a worker, which can only send plain data.
+    expect(structuredClone(estimate)).toEqual(estimate);
+    estimate.solved.forEach((s, i) => expect(Math.abs(s.value - push[i])).toBeLessThan(4 * s.sigma));
+    expect(estimate.consistency).toBe('consistent');
+    // The three values of the push each add to the uncertainty ahead.
+    for (const p of estimate.predictions) {
+      expect(size(p.sigmasM)).toBeGreaterThan(0);
+      expect(size(p.errorM!)).toBeLessThan(4 * size(p.sigmasM));
+    }
+  });
+
+  it('refuses to estimate drag that the estimator does not model', () => {
+    expect(() => run({}, { solveFor: { drag: true } })).toThrow(/turn on air drag/);
+  });
+});
+
+describe('signal effects', { timeout: 30_000 }, () => {
+  it('bend and delay the signal by the published amounts', () => {
+    // About half a degree at the horizon and one arcminute at 45°; about 2.4 m overhead and 25 m at 5° (Chao).
+    expect(refractionDeg(0) * 60).toBeCloseTo(29, 0);
+    expect(refractionDeg(45) * 60).toBeCloseTo(1, 1);
+    expect(airDelayKm(90) * 1000).toBeCloseTo(2.4, 1);
+    expect(airDelayKm(5) * 1000).toBeGreaterThan(22);
+    expect(airDelayKm(5) * 1000).toBeLessThan(28);
+  });
+  it('move the measured satellite back by the travel time', () => {
+    const state = truthState(scenario), tracker = new Tracker(scenario.epochMs, stations, true), plain = new Tracker(scenario.epochMs, stations);
+    const t = 600, at = propagate(state, t, j2), m = tracker.measure(at, 'Bengaluru', t), g = plain.measure(at, 'Bengaluru', t);
+    // To first order the range is short by travel time × range rate, before the air delay.
+    expect(m.range - g.range - airDelayKm(g.elevation)).toBeCloseTo(-g.range / 299792.458 * g.rangeRate, 3);
+    const range = (s: number) => tracker.measure(propagate(state, s, j2), 'Bengaluru', s).range;
+    expect(m.rangeRate).toBeCloseTo(range(t + 0.5) - range(t - 0.5), 5);
+  });
+  it('are recovered when simulated, and noticed when left out', () => {
+    const precise = { rangeM: 2, angleDeg: 0.002, rangeRateMS: 0.005 };
+    const { observations, truthAtEpoch } = simulateTracking({ ...scenario, signalEffects: true }, stations, j2, precise);
+    const fit = (signalEffects: boolean) => estimateOrbit({ observations, stations, forces: j2, noise: precise, rejectSigma: 5, processNoiseUmS2: 0.1, signalEffects, truth: { state: truthAtEpoch, epochMs: scenario.epochMs, forces: j2 } });
+    expect(fit(true).consistency).toBe('consistent');
+    expect(fit(false).consistency).toBe('larger');
   });
 });
 

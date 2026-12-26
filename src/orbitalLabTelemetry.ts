@@ -1,11 +1,15 @@
+import { median, screenChannel, type AnomalyKind } from './telemetryDetector';
+
 export type TelemetryValue = string | number | null;
 export type TelemetryRow = Record<string, TelemetryValue>;
-export type ChannelReport = { channel:string; validCount:number; missingCount:number; missingFraction:number; median:number; scale:number };
-export type TelemetryAnomaly = { timestamp:string; channel:string; value:number; robustScore:number; subsystem:string; severity:'MEDIUM'|'HIGH'|'CRITICAL' };
+export type ChannelReport = { channel:string; validCount:number; missingCount:number; missingFraction:number; median:number; scale:number; cycleSeconds:number|null };
+export type TelemetryAnomaly = { timestamp:string; channel:string; kind:AnomalyKind; value:number; robustScore:number; subsystem:string; severity:'MEDIUM'|'HIGH'|'CRITICAL' };
+/** Neighbouring anomalous readings of one kind in one channel. */
+export type TelemetryEvent = { channel:string; kind:AnomalyKind; start:string; end:string; readings:number; peakScore:number; severity:'MEDIUM'|'HIGH'|'CRITICAL' };
 export type TelemetryAnalysis = {
   sourceName:string; rowCount:number; timestampColumn:string; duplicateTimestamps:number; outOfOrderTimestamps:number;
   cadenceSeconds:number|null; jitterSeconds:number|null; channelReports:ChannelReport[];
-  anomalies:TelemetryAnomaly[]; subsystemRanking:{subsystem:string;score:number;severity:string;eventCount:number}[];
+  anomalies:TelemetryAnomaly[]; events:TelemetryEvent[]; subsystemRanking:{subsystem:string;score:number;severity:string;eventCount:number}[];
   operatingSegments:{mode:string;start:string;end:string;rowCount:number}[]; warnings:string[];
   provenance:{sha256:string;rowCount:number;sourceName:string;timestampColumn:string};
 };
@@ -40,11 +44,6 @@ export function parseUtcTimestamp(value:string):number {
   return parsed;
 }
 
-const median=(values:number[]):number=>{
-  if(!values.length)return 0;
-  const sorted=[...values].sort((a,b)=>a-b),m=Math.floor(sorted.length/2);
-  return sorted.length%2?sorted[m]:(sorted[m-1]+sorted[m])/2;
-};
 const subsystemFor=(channel:string,registry:Record<string,string>):string=>registry[channel]||(/temp|thermal/i.test(channel)?'Thermal':/volt|current|battery|power/i.test(channel)?'Power':/gyro|wheel|adcs|attitude/i.test(channel)?'ADCS':'Unclassified');
 const severityFor=(score:number):'MEDIUM'|'HIGH'|'CRITICAL'=>score>=8?'CRITICAL':score>=6?'HIGH':'MEDIUM';
 
@@ -117,16 +116,24 @@ export async function analyzeTelemetryCsv(csvText:string,sourceName='telemetry.c
   const diffs:number[]=[];for(let i=1;i<sortedTimes.length;i++)if(sortedTimes[i]>sortedTimes[i-1])diffs.push((sortedTimes[i]-sortedTimes[i-1])/1000);
   const cadence=diffs.length?median(diffs):null,jitter=cadence===null?null:median(diffs.map(value=>Math.abs(value-cadence)));
   const numericChannels=headers.filter((header,index)=>index!==timeIndex&&!['operating_mode','mode','satellite','satellite_id'].includes(header.toLowerCase())&&rows.some(row=>typeof row[header]==='number'));
-  const channelReports:ChannelReport[]=[],anomalies:TelemetryAnomaly[]=[],subsystems=new Map<string,{score:number;eventCount:number}>();
+  const channelReports:ChannelReport[]=[],anomalies:TelemetryAnomaly[]=[],events:TelemetryEvent[]=[],subsystems=new Map<string,{score:number;eventCount:number}>();
   const registry=options.subsystemRegistry??{};
+  // Drift and frozen values only show in time order, so a file with rows out of order is read by its timestamps.
+  const order=epochMs.map((_,index)=>index).sort((a,b)=>epochMs[a]-epochMs[b]||a-b);
   for(const channel of numericChannels){
-    const values=rows.map(row=>row[channel]).filter((value):value is number=>typeof value==='number'&&Number.isFinite(value));
-    const missing=rows.length-values.length,center=median(values),deviations=values.map(value=>Math.abs(value-center));
-    let scale=1.4826*median(deviations);
-    if(scale===0&&values.length>1){const mean=values.reduce((sum,value)=>sum+value,0)/values.length;scale=Math.sqrt(values.reduce((sum,value)=>sum+(value-mean)**2,0)/values.length);}
-    channelReports.push({channel,validCount:values.length,missingCount:missing,missingFraction:missing/rows.length,median:center,scale});
-    if(scale>0){
-      for(const row of rows){const value=row[channel];if(typeof value!=='number')continue;const score=Math.abs((value-center)/scale);if(score>=threshold){const subsystem=subsystemFor(channel,registry),severity=severityFor(score);anomalies.push({timestamp:String(row.timestamp),channel,value,robustScore:score,subsystem,severity});const prior=subsystems.get(subsystem)||{score:0,eventCount:0};subsystems.set(subsystem,{score:Math.max(prior.score,score),eventCount:prior.eventCount+1});}}
+    const used=order.filter(index=>typeof rows[index][channel]==='number'),values=used.map(index=>rows[index][channel] as number);
+    const missing=rows.length-values.length,subsystem=subsystemFor(channel,registry);
+    const {center,scale,cycleSeconds,findings}=screenChannel(used.map(index=>epochMs[index]/1000),values,threshold);
+    channelReports.push({channel,validCount:values.length,missingCount:missing,missingFraction:missing/rows.length,median:center,scale,cycleSeconds});
+    let open:TelemetryEvent|undefined,lastIndex=-2;
+    for(const {index,kind,score} of findings){
+      const timestamp=String(rows[used[index]].timestamp),severity=severityFor(score);
+      anomalies.push({timestamp,channel,kind,value:values[index],robustScore:score,subsystem,severity});
+      if(open&&open.kind===kind&&index===lastIndex+1){open.end=timestamp;open.readings++;if(score>open.peakScore){open.peakScore=score;open.severity=severity;}}
+      else events.push(open={channel,kind,start:timestamp,end:timestamp,readings:1,peakScore:score,severity});
+      lastIndex=index;
+      const prior=subsystems.get(subsystem)||{score:0,eventCount:0};
+      subsystems.set(subsystem,{score:Math.max(prior.score,score),eventCount:prior.eventCount+1});
     }
   }
   const modeColumn=headers.find(value=>value.toLowerCase()==='operating_mode'||value.toLowerCase()==='mode');
@@ -138,5 +145,5 @@ export async function analyzeTelemetryCsv(csvText:string,sourceName='telemetry.c
   for(const report of channelReports)if(report.missingFraction>maxMissing)warnings.push(report.channel+' exceeds the configured missing-data threshold.');
   const subsystemRanking=[...subsystems.entries()].map(([subsystem,value])=>({subsystem,score:value.score,severity:severityFor(value.score),eventCount:value.eventCount})).sort((a,b)=>b.score-a.score);
   const provenance={sha256:await sha256(csvText),rowCount:rows.length,sourceName,timestampColumn};
-  return {sourceName,rowCount:rows.length,timestampColumn,duplicateTimestamps:duplicates,outOfOrderTimestamps:outOfOrder,cadenceSeconds:cadence,jitterSeconds:jitter,channelReports,anomalies,subsystemRanking,operatingSegments,warnings,provenance};
+  return {sourceName,rowCount:rows.length,timestampColumn,duplicateTimestamps:duplicates,outOfOrderTimestamps:outOfOrder,cadenceSeconds:cadence,jitterSeconds:jitter,channelReports,anomalies,events,subsystemRanking,operatingSegments,warnings,provenance};
 }

@@ -6,7 +6,7 @@ import {
 import { greenwichMeanSiderealAngle, solarSubpoint } from '../daynight';
 import { ecefToLla, elementsToState, MU, EARTH_RADIUS, propagateState } from '../orbit';
 import {
-  atmosphericDensityExponential, EARTH_J2, inCylindricalEclipse, j2Acceleration, propagatePerturbed, type Vec3
+  atmosphericDensity, EARTH_J2, inCylindricalEclipse, j2Acceleration, propagatePerturbed, type Vec3
 } from '../orbitalLabDynamics';
 import { parseTle, propagateSgp4 } from '../tracking';
 import { contactWindows, countAccessPasses, type Station } from './accessSampling';
@@ -67,11 +67,11 @@ function j2Potential(p: number[]) {
 function densityBenchmark(altitudeKm: number, reference: number): Benchmark {
   return {
     id: `ATM-${altitudeKm}`, model: 'atmosphere', quantity: `Air density at ${altitudeKm} km`,
-    setup: 'One exponential curve, anchored at 400 km with a 58.5 km scale height',
-    evidence: 'PUBLISHED', source: `${VALLADO}, Table 8-4 (CIRA-72)`, unit: 'kg/m³',
+    setup: 'Standard density table against a world and season average at moderate solar activity (F10.7 = 140)',
+    evidence: 'CROSS-CHECK', source: 'NRLMSISE-00, run with pymsis (tools/atmosphere/reference.py)', unit: 'kg/m³',
     tolerance: { kind: 'relative', value: 0.25 },
-    ifOutside: 'Drag is wrong by about the same fraction at this altitude. Use drag results only between about 300 and 600 km.',
-    compute: () => ({ reference: [reference], model: [atmosphericDensityExponential(altitudeKm)] })
+    ifOutside: 'Drag is wrong by about the same fraction at this altitude.',
+    compute: () => ({ reference: [reference], model: [atmosphericDensity(altitudeKm)] })
   };
 }
 
@@ -176,11 +176,12 @@ export const benchmarks: Benchmark[] = [
     }
   },
   // 400 km is left out: the curve is anchored there, so it agrees by construction.
-  densityBenchmark(200, 2.789e-10),
-  densityBenchmark(300, 2.418e-11),
-  densityBenchmark(500, 6.967e-13),
-  densityBenchmark(600, 1.454e-13),
-  densityBenchmark(800, 1.17e-14),
+  densityBenchmark(200, 2.78e-10),
+  densityBenchmark(300, 2.38e-11),
+  densityBenchmark(400, 3.62e-12),
+  densityBenchmark(500, 7.08e-13),
+  densityBenchmark(600, 1.62e-13),
+  densityBenchmark(800, 1.45e-14),
   ...([[0, [7022.46529266, -1400.08296755, 0.03995155]], [360, [-7154.03120202, -3783.17682504, -3536.19412294]],
     [1080, [5568.53901181, 4492.06992591, 3863.87641983]]] as const).map(([minutes, reference]): Benchmark => ({
     id: `SGP4-${minutes}`, model: 'sgp4', quantity: `Position ${minutes} min after epoch`,
