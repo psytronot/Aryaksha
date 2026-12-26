@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { orekitHealthUrl } from './orekitClient.mjs';
 
 const DEFAULT_WINDOW_MS = 60_000;
@@ -51,6 +52,17 @@ export function createCors(allowedOrigins = '') {
   };
 }
 
+/**
+ * The address a visitor is counted by. Render serves every site through Cloudflare, so req.ip there is
+ * one of Cloudflare's changing addresses, shared by many visitors. Cloudflare puts the visitor's own
+ * address in CF-Connecting-IP and refuses requests that already carry it. Elsewhere anyone could send
+ * that header, so it counts only on Render, which sets RENDER.
+ */
+export function visitorAddress(req, onRender = process.env.RENDER === 'true') {
+  const address = onRender ? req.headers?.['cf-connecting-ip'] : undefined;
+  return String((address && isIP(address) && address) || req.ip || req.socket?.remoteAddress || 'unknown');
+}
+
 export function createRateLimiter({
   windowMs = DEFAULT_WINDOW_MS,
   maxRequests = DEFAULT_MAX_REQUESTS,
@@ -65,7 +77,7 @@ export function createRateLimiter({
 
   return (req, res, next) => {
     const currentTime = now();
-    const key = String(req.ip || req.socket?.remoteAddress || 'unknown');
+    const key = visitorAddress(req);
 
     if (clients.size >= maxClients && !clients.has(key)) {
       for (const [clientKey, entry] of clients) {
