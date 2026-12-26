@@ -84,7 +84,8 @@ h1,h2,h3,h4{font-weight:700;letter-spacing:-.01em}
 
 /* Release-gate layout hardening: keep document scroll available and constrain grid overflow. */
 .earth3d-canvas{touch-action:none;overscroll-behavior:contain}
-.earth3d-canvas canvas{display:block;touch-action:none}
+/* Out of the page flow, so the drawing's resolution can never change the panel's size. */
+.earth3d-canvas canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 html,body{min-width:320px;overflow-x:clip}
 #root,.app-shell,.shell,.main,.sidebar,.page{min-width:0}
 #root,.app-shell{min-height:100vh;min-height:100dvh}

@@ -6,6 +6,8 @@ export type Payload={name:string;massKg:number;powerW:number;dataRateMbps:number
 export type Spacecraft={busWidthM:number;busHeightM:number;busDepthM:number;dryMassKg:number;panelAreaM2:number;solarEfficiency:number;batteryWh:number;basePowerW:number;txPowerW:number;frequencyMHz:number;bandwidthMHz:number;txGainDb:number;rxGainDb:number;downlinkMbps:number;dataStorageGb:number;thrustN:number;ispS:number;propellantKg:number;inertiaX:number;inertiaY:number;inertiaZ:number;pointingAccuracyDeg:number;settlingTimeS:number;thermalAreaM2:number;absorptivity:number;emissivity:number;batteryEfficiencyPct:number;batteryDoDPct:number;solarDegradationPct:number;thermalHotFactor:number;thermalColdFactor:number};
 export type OrbitDesign=Elements&{altitudeKm:number};
 export const G0=9.80665, SOLAR_CONSTANT=1361, SIGMA=5.670374419e-8, LIGHT_SPEED=299792458, BOLTZMANN_DBM_HZ=-174;
+/** The largest pointing error that passes, as a share of the camera's field of view. Our own choice, not a published standard. */
+export const POINTING_SHARE_OF_VIEW=0.1;
 
 export function orbitFromAltitude(altitudeKm:number,inclinationDeg:number,e=0.001):OrbitDesign{return{altitudeKm,a:EARTH_RADIUS+altitudeKm,e,i:inclinationDeg,raan:0,argp:0,nu:0};}
 /** Explains why an orbit cannot be propagated, or returns null when it can. */
@@ -70,9 +72,12 @@ export function adcsAnalysis(spacecraft:Spacecraft,payload:Payload,orbit:OrbitDe
   const requiredTorqueNm=maxInertia*4*angleRad/(settlingTime**2);
   const assumedActuatorTorqueNm=0.002;
   const pointingGroundErrorM=Math.tan(angleRad)*altitudeM;
-  const allowedGroundErrorM=Math.max(0.5,payload.resolutionM*0.5);
-  const requiredPointingDeg=Math.atan2(allowedGroundErrorM,altitudeM)*180/Math.PI;
-  return{requiredTorqueNm,actuatorMarginNm:assumedActuatorTorqueNm-requiredTorqueNm,pointingMarginDeg:requiredPointingDeg-spacecraft.pointingAccuracyDeg,pointingGroundErrorM,allowedGroundErrorM,requiredPointingDeg,pointingPass:pointingGroundErrorM<=allowedGroundErrorM,altitudeKm:orbit.altitudeKm};
+  // The target has to land well inside the picture, so the aim may be off by a tenth of the field of view.
+  const requiredPointingDeg=POINTING_SHARE_OF_VIEW*Math.max(0,payload.fovDeg);
+  // Sharpness depends on how fast the aim drifts, not on where it points: half a pixel while one line is taken, the time to cross one pixel.
+  const groundSpeedMs=Math.sqrt(MU/orbit.a)*EARTH_RADIUS/orbit.a*1000;
+  const steadinessDegPerS=0.5*groundSpeedMs/altitudeM*180/Math.PI;
+  return{requiredTorqueNm,actuatorMarginNm:assumedActuatorTorqueNm-requiredTorqueNm,pointingMarginDeg:requiredPointingDeg-spacecraft.pointingAccuracyDeg,pointingGroundErrorM,requiredPointingDeg,steadinessDegPerS,pointingPass:spacecraft.pointingAccuracyDeg<=requiredPointingDeg,altitudeKm:orbit.altitudeKm};
 }
 export function powerAnalysis(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign){
   const periodMin=2*Math.PI*Math.sqrt(orbit.a**3/MU)/60;
@@ -141,7 +146,7 @@ export function systemVerification(mission:Mission,payload:Payload,spacecraft:Sp
     {id:'SYS-MASS',name:'Spacecraft mass limit',value:massKg,limit:mission.maxMassKg,unit:'kg',pass:massKg<=mission.maxMassKg},
     {id:'MIS-REV',name:'Target revisit',value:geometry.revisitDays,limit:mission.revisitDays,unit:'days',pass:geometry.passesWithinRequirement&&geometry.valid},
     {id:'PAY-GSD',name:'Payload GSD',value:gsdM,limit:payload.resolutionM,unit:'m',pass:gsdPass},
-    {id:'ADCS-POINT',name:'Pointing ground error',value:adcs.pointingGroundErrorM,limit:adcs.allowedGroundErrorM,unit:'m',pass:adcs.pointingPass},
+    {id:'ADCS-POINT',name:'Pointing error against field of view',value:spacecraft.pointingAccuracyDeg,limit:adcs.requiredPointingDeg,unit:'deg',pass:adcs.pointingPass},
     // Report whichever half of the power balance is failing, so a FAIL never sits beside a healthy number.
     power.marginW>=0&&power.batteryMarginWh<0
       ?{id:'EPS-MARGIN',name:'Battery margin in eclipse',value:power.batteryMarginWh,limit:0,unit:'Wh',pass:false}

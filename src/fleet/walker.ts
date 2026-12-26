@@ -58,6 +58,7 @@ export function secularRates(semiMajorKm: number, inclinationRad: number, eccent
   return {
     meanMotion: n,
     raan: -k * Math.cos(inclinationRad),
+    argPerigee: k * (2 - 2.5 * sin2),
     /** Rate of argument of perigee plus mean anomaly. */
     argLat: n + k * (2 - 2.5 * sin2) + k * Math.sqrt(eta2) * (1 - 1.5 * sin2)
   };

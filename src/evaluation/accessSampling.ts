@@ -1,4 +1,5 @@
-import { EARTH_E2, EARTH_RADIUS, propagateState, SIMULATION_EPOCH, stateToLla, type Elements } from '../orbit';
+import { EARTH_E2, EARTH_RADIUS, SIMULATION_EPOCH, stateToLla, type Elements } from '../orbit';
+import { driftedState } from '../access';
 
 export type Station = { lat: number; lon: number };
 export type Window = { start: number; end: number };
@@ -14,7 +15,7 @@ export function countAccessPasses(orbit: Elements, targets: Station[], footprint
   }));
   let passes = 0;
   for (let t = 0; t <= durationS; t += stepS) {
-    const { lla } = stateToLla(propagateState(orbit, t).r, new Date(EPOCH_MS + t * 1000));
+    const { lla } = stateToLla(driftedState(orbit, t).r, new Date(EPOCH_MS + t * 1000));
     const c = Math.cos(lla.lat * RAD), x = c * Math.cos(lla.lon * RAD), y = c * Math.sin(lla.lon * RAD), z = Math.sin(lla.lat * RAD);
     for (const site of sites) {
       const inside = x * site.x + y * site.y + z * site.z >= limit;
@@ -35,7 +36,7 @@ export function contactWindows(orbit: Elements, station: Station, minElevationDe
   const windows: Window[] = [];
   let open: Window | null = null;
   for (let t = 0; t <= durationS; t += stepS) {
-    const { ecef } = stateToLla(propagateState(orbit, t).r, new Date(EPOCH_MS + t * 1000));
+    const { ecef } = stateToLla(driftedState(orbit, t).r, new Date(EPOCH_MS + t * 1000));
     const line = ecef.map((value, axis) => value - site[axis]);
     if ((line[0] * up[0] + line[1] * up[1] + line[2] * up[2]) / Math.hypot(...line) >= limit) {
       if (open) open.end = t;
