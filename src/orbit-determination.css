@@ -65,6 +65,7 @@
 .od-key-cross{color:var(--ivory);font-size:16px;line-height:1}
 .od-plot output{min-height:20px;margin-left:auto}
 @media(max-width:600px){
+  .od-scroll tbody th{min-width:120px;white-space:normal}
   .od-panel{padding:15px}
   .od-plot output{width:100%;min-height:40px;margin-left:0}
   .od-actions>*{flex:1 1 100%;justify-content:center}

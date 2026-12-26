@@ -19,6 +19,7 @@ const cross = (a: number[], b: number[]) => [
 const length = (v: number[]) => Math.hypot(...v);
 const specificEnergy = (r: number[], v: number[]) => length(v) ** 2 / 2 - MU / length(r);
 
+// The worked examples were checked against published copies. See docs/REFERENCE_VALUES.md.
 const VALLADO = 'Vallado, Fundamentals of Astrodynamics and Applications';
 
 /** A fixed reference design, so results do not move when the user edits their mission. */
