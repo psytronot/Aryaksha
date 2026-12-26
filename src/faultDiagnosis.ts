@@ -104,9 +104,32 @@ function fit(y: number[], regressors: number[][], train: number[], floor: number
   return result;
 }
 
+const highest = (level: number[], rows: number[]) => rows.reduce((top, i) => level[i] > top ? level[i] : top, 0);
+const hasBothEnds = (level: number[], train: number[]) => {
+  const top = highest(level, train);
+  return train.filter(i => level[i] < 0.1 * top).length >= MIN_BASELINE && train.filter(i => level[i] > 0.5 * top).length >= MIN_BASELINE;
+};
+
+/** Learns the scatter apart for rows where `level` is near zero and rows where it is not, and moves smoothly between them. */
+function splitScatter(fitted: Fit, level: number[], train: number[], floor: number): Fit {
+  const rows = train.filter(i => Number.isFinite(fitted.residual[i]) && Number.isFinite(level[i])), edge = 0.1 * highest(level, rows);
+  const scatterOf = (group: number[]) => Math.max(floor, 1.4826 * median(group.map(i => Math.abs(fitted.residual[i]))));
+  const lit = rows.filter(i => level[i] >= edge), quiet = scatterOf(rows.filter(i => level[i] < edge)), noisy = Math.max(quiet, scatterOf(lit));
+  const typical = median(lit.map(i => level[i]));
+  const spread = fitted.spread.map((value, i) => value * (quiet + (noisy - quiet) * Math.min(1, Math.max(0, level[i] / typical))) / noisy);
+  return { ...fitted, scatter: noisy, spread };
+}
+
 function fitRelation(relation: RelationSpec, samples: Sample[], train: number[]): Fit | null {
   const y = samples.map(relation.y), x = relation.x.map(f => samples.map(f));
-  if (!relation.lagged) return fit(y, x, train, relation.floor);
+  if (!relation.lagged) {
+    if (!relation.range) return fit(y, x, train, relation.floor);
+    const level = samples.map(relation.range.of), top = highest(level, train);
+    // With only the two ends to learn from, noise alone would decide the bend.
+    if (train.filter(i => level[i] > 0.2 * top && level[i] < 0.8 * top).length >= MIN_BASELINE) x.push(level.map(v => v * v));
+    const fitted = fit(y, x, train, relation.floor);
+    return fitted && splitScatter(fitted, level, train, relation.floor);
+  }
   const span = samples[train[train.length - 1]].t - samples[0].t, models: Fit[] = [];
   for (let k = 0; k < 48; k++) {
     const tau = span / 100 * 100 ** (k / 47);
@@ -223,10 +246,14 @@ export async function diagnoseTelemetryCsv(csv: string, sourceName = 'telemetry.
 
   const scores = new Map<string, number[]>();
   const onsets = new Map<string, number>();
-  const relations: RelationResult[] = RELATIONS.map(spec => {
+  const complete = (spec: RelationSpec) => spec.channels.every(id => channelsUsed.includes(id));
+  const relations: RelationResult[] = RELATIONS.filter(spec => !spec.insteadOf || (complete(spec) && !complete(RELATIONS.find(r => r.id === spec.insteadOf)!))).map(listed => {
+    const extra = (listed.optional ?? []).filter(id => channelsUsed.includes(id)).map(id => (s: Sample) => s.v[id]);
+    const spec = extra.length ? { ...listed, x: [...listed.x, ...extra] } : listed;
     const result: RelationResult = { id: spec.id, name: spec.name, subsystem: spec.subsystem, rule: spec.rule, unit: spec.unit, state: 'NOT_TESTED', level: null, direction: null, onset: null, scatter: null, reason: null, points: [] };
     const missing = spec.channels.filter(id => !channelsUsed.includes(id));
     if (missing.length) return { ...result, reason: `Missing ${missing.join(', ')}` };
+    if (spec.range && !hasBothEnds(samples.map(spec.range.of), train)) return { ...result, reason: `The healthy period must include ${spec.range.needs}` };
     const fitted = fitRelation(spec, samples, train);
     if (!fitted) return { ...result, reason: 'Too few complete rows in the healthy period' };
     const score = fitted.residual.map((v, i) => v / (fitted.scatter * fitted.spread[i])), length = spec.event ? 1 : settings.persistence;
@@ -255,12 +282,13 @@ export async function diagnoseTelemetryCsv(csv: string, sourceName = 'telemetry.
     }
   }
 
+  const broken = relations.filter(r => r.state === 'BROKEN');
   const unsteady = relations.filter(r => r.reason?.startsWith('The healthy period'));
   if (unsteady.length) warnings.push(`The start of the log is not steady for: ${unsteady.map(r => r.name).join(', ')}. It may already contain a fault.`);
+  if (broken.some(r => r.id === 'P7')) warnings.push('This log has no load current. Equipment that was switched on or off as planned changes the battery current in the same way as a fault, so compare the time with the command log.');
   const frozen = frozenChannels(samples, baseline);
   if (frozen.length) warnings.push(`These channels stopped changing: ${frozen.join(', ')}. Check for frozen telemetry before you trust the diagnosis.`);
 
-  const broken = relations.filter(r => r.state === 'BROKEN');
   const sets = explain(relations);
   const members = [...new Set(sets.flat())];
   const candidates: Candidate[] = members.map(f => ({
