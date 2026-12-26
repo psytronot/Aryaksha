@@ -210,7 +210,7 @@ function strut(from: THREE.Vector3, to: THREE.Vector3, radius: number, material:
 }
 
 /** Box whose faces are gently crumpled, like multi-layer insulation. */
-function foilGeometry(w: number, h: number, d: number) {
+export function foilGeometry(w: number, h: number, d: number) {
   const geometry = new THREE.BoxGeometry(w, h, d, 7, 8, 7);
   const p = geometry.attributes.position;
   const amount = Math.min(w, h, d) * 0.022;

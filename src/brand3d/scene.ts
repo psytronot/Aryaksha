@@ -32,3 +32,9 @@ export const HERO_POSE = {
   cage: 0.5,
   satellite: 0.62,
 };
+
+/** True for software rasterisers (no usable GPU), where heavy effects would only burn CPU. */
+export function usesSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return info ? /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) : false;
+}

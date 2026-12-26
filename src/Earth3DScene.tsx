@@ -2,7 +2,13 @@ import { memo, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Maximize2, Minimize2, Pause, Play } from 'lucide-react';
 import { dayNightSnapshot, greenwichMeanSiderealAngle, solarEciDirection } from './daynight';
-import { applyEarthNightLightMask, createSunDrivenAtmosphereMaterial, EARTH_ATMOSPHERE_MODEL, makeFallbackNightLightsTexture } from './earthVisuals';
+import { applyEarthSurface, applySunlightThroughAir, ATMOSPHERE_TOP, createSunDrivenAtmosphereMaterial, EARTH_ATMOSPHERE_MODEL, makeFallbackNightLightsTexture, makeSeaRoughnessTexture } from './earthVisuals';
+import { usesSoftwareRenderer } from './brand3d/scene';
+import { createSky, STAR_COUNT, sunlitFraction } from './earth3d/sky';
+import { createPartLabels } from './earth3d/partLabels';
+import { createTrail } from './earth3d/trail';
+import { FLY_THROUGH_SECONDS, flyThroughPose, keepAboveGround } from './earth3d/flyThrough';
+import { createEarthshineEnvironment, createSpacecraft, ISS_EXAGGERATION, SPACECRAFT_EXAGGERATION, spacecraftParts, type SpacecraftDesign, type SpacecraftModel } from './earth3d/spacecraft';
 import { EARTH_IMAGERY_SOURCES, loadEarthImagery } from './earthImagery';
 import { loadPlanetaryImagery, PLANETARY_IMAGERY_SOURCES } from './planetaryImagery';
 import { formatIstDateTime } from './time';
@@ -38,6 +44,9 @@ type Earth3DSceneProps = {
   payloadMassKg?: number;
   payloadPowerW?: number;
   spacecraftDryMassKg?: number;
+  batteryWh?: number;
+  txPowerW?: number;
+  propellantKg?: number;
   selectedPreset?: string;
   onApplyPreset?: (name: string, altitudeKm: number, inclinationDeg: number) => void;
   onUpdateOrbit?: (patch: { altitudeKm?: number; i?: number; raan?: number }) => void;
@@ -51,6 +60,7 @@ type Earth3DSceneProps = {
   setSeconds: (value: number) => void;
 };
 
+const SUNLIGHT = 4.6;
 type CameraMode = 'TRACK' | 'EARTH' | 'SATELLITE' | 'MOON' | 'SYSTEM' | 'PLANETS';
 type PlanetaryTarget = PlanetaryBodyName | 'Moon' | 'Overview';
 
@@ -191,9 +201,7 @@ function makeLandMask(width: number, height: number) {
   return ctx.getImageData(0, 0, width, height).data;
 }
 
-function makeEarthTexture() {
-  const width = 768;
-  const height = 384;
+function makeEarthTexture(land: Uint8ClampedArray, width: number, height: number) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -201,7 +209,6 @@ function makeEarthTexture() {
   if (!ctx) throw new Error('Earth texture could not be created.');
   const image = ctx.createImageData(width, height);
   const data = image.data;
-  const land = makeLandMask(width, height);
   for (let y = 0; y < height; y += 1) {
     const lat = (0.5 - y / height) * Math.PI;
     const latNorm = lat / (Math.PI / 2);
@@ -270,66 +277,37 @@ function makeCloudTexture() {
   return texture;
 }
 
-function buildSatellite(busWidthM: number, busHeightM: number, busDepthM: number, panelAreaM2: number) {
-  // The display uses a declared 1,000,000x linear visual exaggeration. All parts
-  // use the same conversion so user-entered dimensions preserve their proportions.
-  const root = new THREE.Group();
-  const displayUnitsPerMetre = (5.15 / 6378.137 / 1000) * 1_000_000;
-  const w = Math.max(0.01, busWidthM) * displayUnitsPerMetre;
-  const h = Math.max(0.01, busHeightM) * displayUnitsPerMetre;
-  const d = Math.max(0.01, busDepthM) * displayUnitsPerMetre;
-  const panelSideM = Math.sqrt(Math.max(0.01, panelAreaM2) / 2);
-  const panelSide = panelSideM * displayUnitsPerMetre;
-  const busMaterial = new THREE.MeshStandardMaterial({ color: 0xb7bdc8, metalness: 0.65, roughness: 0.35 });
-  const panelMaterial = new THREE.MeshStandardMaterial({ color: 0x214a6d, metalness: 0.4, roughness: 0.2, emissive: 0x06243c, emissiveIntensity: 0.5 });
-  const frameMaterial = new THREE.MeshStandardMaterial({ color: 0xc7a85a, metalness: 0.8, roughness: 0.28 });
-  const bus = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), busMaterial);
-  const panelThickness = Math.max(0.008, 0.012 * displayUnitsPerMetre);
-  const panelA = new THREE.Mesh(new THREE.BoxGeometry(panelThickness, panelSide, panelSide), panelMaterial);
-  const panelB = panelA.clone();
-  panelA.position.x = -(w / 2 + panelSide / 2);
-  panelB.position.x = w / 2 + panelSide / 2;
-  const frameA = new THREE.Mesh(new THREE.BoxGeometry(panelThickness * 0.4, panelSide * 1.04, panelSide * 1.04), frameMaterial);
-  const frameB = frameA.clone();
-  frameA.position.copy(panelA.position);
-  frameB.position.copy(panelB.position);
-  const topPanel = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, Math.max(0.008, 0.012 * displayUnitsPerMetre), d * 0.82), new THREE.MeshStandardMaterial({ color: 0x334554, metalness: 0.3, roughness: 0.55 }));
-  topPanel.position.y = h / 2 + 0.006;
-  const antennaStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, Math.max(h * 0.7, 0.06), 10), new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.8, roughness: 0.28 }));
-  antennaStem.position.y = h / 2 + Math.max(h * 0.35, 0.03);
-  const antenna = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.018, w * 0.08), 12, 12), new THREE.MeshStandardMaterial({ color: 0xeeeeee, metalness: 0.15, roughness: 0.45 }));
-  antenna.position.y = antennaStem.position.y + Math.max(h * 0.35, 0.03);
-  const dishRadius = Math.max(0.035, Math.min(w, h, d) * 0.55);
-  const dishStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, Math.max(d * 0.7, 0.05), 10), frameMaterial);
-  dishStem.rotation.x = Math.PI / 2;
-  dishStem.position.z = -(d / 2 + Math.max(d * 0.35, 0.025));
-  const dish = new THREE.Mesh(new THREE.SphereGeometry(dishRadius, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8d959e, metalness: 0.65, roughness: 0.25, side: THREE.DoubleSide }));
-  dish.rotation.x = -Math.PI / 2;
-  dish.position.z = dishStem.position.z - Math.max(d * 0.25, 0.02);
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.012, w * 0.06), 12, 12), new THREE.MeshBasicMaterial({ color: 0x72f1ff }));
-  beacon.position.set(w * 0.28, h * 0.25, d * 0.34);
-  root.add(bus, panelA, panelB, frameA, frameB, topPanel, antennaStem, antenna, dishStem, dish, beacon);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(Math.max(w, h, d) * 1.15, 18, 18), new THREE.MeshBasicMaterial({ color: 0x3cd3fe, transparent: true, opacity: 0.12, depthWrite: false }));
-  root.add(halo);
-  return { root, beacon, halo };
-}
+const REFERENCE_SPACECRAFT: Record<string, SpacecraftDesign> = {
+  cubesat1u: { busWidthM: 0.1, busHeightM: 0.1, busDepthM: 0.1, panelAreaM2: 0.04 },
+  cubesat3u: { busWidthM: 0.1, busHeightM: 0.34, busDepthM: 0.1, panelAreaM2: 0.12 },
+  cubesat6u: { busWidthM: 0.2, busHeightM: 0.34, busDepthM: 0.1, panelAreaM2: 0.24 },
+  microsat: { busWidthM: 0.3, busHeightM: 0.4, busDepthM: 0.3, panelAreaM2: 1.2 },
+};
+/** Seconds the camera takes to move between views. */
+const CAMERA_MOVE_SECONDS = 1.3;
 
 function scenePosition(r: number[], scale: number) {
   return new THREE.Vector3(...eciToScene(r[0], r[1], r[2])).multiplyScalar(scale);
 }
 
-export default function Earth3DScene({ model, current, seconds, name, propagator, objectStatus = 'SIMULATED', footprintAngleDeg = 0.52, busWidthM = 0.1, busHeightM = 0.2, busDepthM = 0.1, altitudeKm = 550, eccentricity = 0, inclinationDeg = 0, raanDeg = 0, argumentOfPerigeeDeg = 0, trueAnomalyDeg = 0, periodMin = 95, panelAreaM2 = 0.6, missionType = 'Earth Observation', missionTarget = '—', payloadName = 'Payload', payloadMassKg = 0, payloadPowerW = 0, spacecraftDryMassKg = 0, selectedPreset = 'Sun-Synchronous Reference', onApplyPreset, onUpdateOrbit, onOpenMissionSetup, onOpenOrbitDesign, running, setRunning, playback, setPlayback, duration, setSeconds }: Earth3DSceneProps) {
+export default function Earth3DScene({ model, current, seconds, name, propagator, objectStatus = 'SIMULATED', footprintAngleDeg = 0.52, busWidthM = 0.1, busHeightM = 0.2, busDepthM = 0.1, altitudeKm = 550, eccentricity = 0, inclinationDeg = 0, raanDeg = 0, argumentOfPerigeeDeg = 0, trueAnomalyDeg = 0, periodMin = 95, panelAreaM2 = 0.6, missionType = 'Earth Observation', missionTarget = '—', payloadName = 'Payload', payloadMassKg = 0, payloadPowerW = 0, spacecraftDryMassKg = 0, batteryWh, txPowerW, propellantKg, selectedPreset = 'Sun-Synchronous Reference', onApplyPreset, onUpdateOrbit, onOpenMissionSetup, onOpenOrbitDesign, running, setRunning, playback, setPlayback, duration, setSeconds }: Earth3DSceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const workspaceRef = useRef<HTMLElement | null>(null);
   const modelRef = useRef(model);
   const currentRef = useRef(current);
-  const designRef = useRef({ busWidthM, busHeightM, busDepthM, panelAreaM2 });
+  const design: SpacecraftDesign = { busWidthM, busHeightM, busDepthM, panelAreaM2, payloadName, payloadMassKg, payloadPowerW, batteryWh, txPowerW, propellantKg };
+  const designRef = useRef(design);
+  const nameRef = useRef(name);
   const secondsRef = useRef(seconds);
   const simulationTimeRef = useRef<string>('2026-01-01T00:00:00.000Z');
   const initialCameraMode: CameraMode = typeof window !== 'undefined' && window.matchMedia('(max-width: 800px)').matches ? 'EARTH' : 'TRACK';
   const cameraModeRef = useRef<CameraMode>(initialCameraMode);
-  const previousCameraModeRef = useRef<CameraMode>('TRACK');  const showFootprintRef = useRef(true);
+  const previousCameraModeRef = useRef<CameraMode>('TRACK');
+  const showFootprintRef = useRef(true);
   const showVectorsRef = useRef(true);
+  const showTrailRef = useRef(true);
+  const apartRef = useRef(false);
+  const flyThroughRef = useRef(false);
   const showAxesRef = useRef(false);
   const showGridRef = useRef(false);
   const showSpaceEnvironmentRef = useRef(true);
@@ -341,6 +319,10 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
   const [cameraMode, setCameraMode] = useState<CameraMode>(initialCameraMode);
   const [showFootprint, setShowFootprint] = useState(true);
   const [showVectors, setShowVectors] = useState(true);
+  const [showTrail, setShowTrail] = useState(true);
+  const [apart, setApart] = useState(false);
+  const aimSatelliteRef = useRef(false);
+  const [flyThrough, setFlyThrough] = useState(false);
   const [showAxes, setShowAxes] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [showSpaceEnvironment, setShowSpaceEnvironment] = useState(true);
@@ -364,7 +346,8 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
   modelRef.current = model;
   currentRef.current = current;
   simulationTimeRef.current = String(current?.time || '2026-01-01T00:00:00.000Z');
-  designRef.current = { busWidthM, busHeightM, busDepthM, panelAreaM2 };
+  designRef.current = design;
+  nameRef.current = name;
 
   useEffect(() => {
     const timer = window.setInterval(() => setWallTime(new Date()), 1000);
@@ -380,6 +363,9 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
   cameraModeRef.current = cameraMode;
   showFootprintRef.current = showFootprint;
   showVectorsRef.current = showVectors;
+  showTrailRef.current = showTrail;
+  apartRef.current = apart;
+  flyThroughRef.current = flyThrough;
   showAxesRef.current = showAxes;
   showGridRef.current = showGrid;
   showSpaceEnvironmentRef.current = showSpaceEnvironment;
@@ -418,7 +404,11 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.15;
-      container.replaceChildren(renderer.domElement);
+      const caption = document.createElement('p');
+      caption.className = 'earth3d-fly-caption';
+      caption.setAttribute('aria-live', 'polite');
+      container.replaceChildren(renderer.domElement, caption);
+      const partLabels = createPartLabels(container);
       renderer.domElement.style.width = '100%';
       renderer.domElement.style.height = '100%';
       renderer.domElement.style.display = 'block';
@@ -435,62 +425,47 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       };
       renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
 
-      const ambient = new THREE.HemisphereLight(0x9fd6ff, 0x06080c, 0.42);
-      const sun = new THREE.DirectionalLight(0xffffff, 4.6);
-      const rim = new THREE.DirectionalLight(0x59bfff, 0.7);
-      scene.add(ambient, sun, rim);
-
-      const starGeometry = new THREE.BufferGeometry();
-      const stars = new Float32Array(900 * 3);
-      for (let i = 0; i < 900; i += 1) {
-        const radius = 40 + Math.random() * 24;
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.acos(2 * Math.random() - 1);
-        stars[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
-        stars[i * 3 + 1] = radius * Math.cos(phi);
-        stars[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
-      }
-      starGeometry.setAttribute('position', new THREE.BufferAttribute(stars, 3));
-      const starMaterial = new THREE.PointsMaterial({ color: 0xbfe8ff, size: 0.045, sizeAttenuation: true, transparent: true, opacity: 0.9 });
-      const starField = new THREE.Points(starGeometry, starMaterial);
-      scene.add(starField);
+      // A faint fill keeps the night side readable. Everything else is lit by the Sun, or by sunlight off Earth.
+      const ambient = new THREE.HemisphereLight(0x8fa6d8, 0x0a0c18, 0.16);
+      const sun = new THREE.DirectionalLight(0xffffff, SUNLIGHT);
+      scene.add(ambient, sun);
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const softwareRenderer = usesSoftwareRenderer(renderer.getContext());
+      const sky = createSky();
+      scene.add(sky.group);
+      container.dataset.starCount = String(STAR_COUNT);
 
       const earthRadius = 5.15;
       const scale = earthRadius / 6378.137;
       const moonRadius = earthRadius * (1737.4 / 6378.137);
       const moonDistance = earthRadius * (384400 / 6378.137);
       const earth = new THREE.Group();
-      let earthTexture: THREE.Texture = makeEarthTexture();
+      const [maskWidth, maskHeight] = [768, 384];
+      let earthTexture: THREE.Texture = makeEarthTexture(makeLandMask(maskWidth, maskHeight), maskWidth, maskHeight);
+      const seaTexture = makeSeaRoughnessTexture(makeLandMask(2048, 1024), 2048, 1024);
       let nightTexture: THREE.Texture = makeFallbackNightLightsTexture();
       let cloudTexture: THREE.Texture = makeCloudTexture();
-      const earthMaterial = new THREE.MeshPhongMaterial({ map: earthTexture, emissive: 0xffffff, emissiveMap: nightTexture, emissiveIntensity: 1.25, specular: 0x5d889c, shininess: 22 });
+      const earthMaterial = new THREE.MeshPhysicalMaterial({ map: earthTexture, emissive: 0xffffff, emissiveMap: nightTexture, emissiveIntensity: 1.25, roughness: 1, roughnessMap: seaTexture, metalness: 0, ior: 1.333 });
       const earthSunUniform = { value: new THREE.Vector3(1, 0, 0) };
-      applyEarthNightLightMask(earthMaterial, earthSunUniform);
+      const seaTime = { value: 0 };
+      applyEarthSurface(earthMaterial, earthSunUniform, seaTime);
       const sphere = new THREE.Mesh(new THREE.SphereGeometry(earthRadius, 128, 96), earthMaterial);
       earth.add(sphere);
-      const cloudMaterial = new THREE.MeshPhongMaterial({ map: cloudTexture, transparent: true, opacity: 0.52, depthWrite: false, side: THREE.DoubleSide });
+      const cloudMaterial = new THREE.MeshLambertMaterial({ map: cloudTexture, transparent: true, opacity: 0.8, depthWrite: false });
+      applySunlightThroughAir(cloudMaterial, earthSunUniform);
       const clouds = new THREE.Mesh(new THREE.SphereGeometry(earthRadius * 1.012, 96, 64), cloudMaterial);
       earth.add(clouds);
       const grid = new THREE.Mesh(new THREE.SphereGeometry(earthRadius * 1.004, 72, 48), new THREE.MeshBasicMaterial({ color: 0x9bdefe, wireframe: true, transparent: true, opacity: 0.035, depthWrite: false }));
       grid.visible = false;
       earth.add(grid);
-      // The atmosphere uses the exact same world-space Sun vector as the
-      // Earth surface terminator and the Black Marble emissive mask. Polar
-      // daylight follows solar declination; no latitude-only glow is invented.
-      const atmosphereCore = new THREE.Mesh(
-        new THREE.SphereGeometry(earthRadius * 1.025, 96, 64),
-        createSunDrivenAtmosphereMaterial(earthSunUniform, 0.42, 2.4)
+      // The air uses the same world-space Sun vector as the surface terminator and the city lights.
+      const atmosphere = new THREE.Mesh(
+        new THREE.SphereGeometry(earthRadius * ATMOSPHERE_TOP * 1.002, 96, 64),
+        createSunDrivenAtmosphereMaterial(earthSunUniform, earthRadius, SUNLIGHT, softwareRenderer ? 8 : 14)
       );
-      atmosphereCore.name = 'earth-atmosphere-inner';
-      atmosphereCore.renderOrder = 3;
-      earth.add(atmosphereCore);
-      const atmosphereOuter = new THREE.Mesh(
-        new THREE.SphereGeometry(earthRadius * 1.07, 96, 64),
-        createSunDrivenAtmosphereMaterial(earthSunUniform, 1, 3.2)
-      );
-      atmosphereOuter.name = 'earth-atmosphere-outer';
-      atmosphereOuter.renderOrder = 4;
-      earth.add(atmosphereOuter);
+      atmosphere.name = 'earth-atmosphere';
+      atmosphere.renderOrder = 3;
+      earth.add(atmosphere);
       container.dataset.earthAtmosphereModel = EARTH_ATMOSPHERE_MODEL;
       container.dataset.earthAtmospherePolarLighting = 'solar-incidence';
       scene.add(earth);
@@ -599,7 +574,22 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       const orbitLine = new THREE.Line(orbitGeometry, new THREE.LineBasicMaterial({ color: 0x62e7ff, transparent: true, opacity: 0.95 }));
       scene.add(orbitGlow, orbitLine);
 
-      let satellite = buildSatellite(busWidthM, busHeightM, busDepthM, panelAreaM2);
+      const earthshine = createEarthshineEnvironment(renderer);
+      const buildSpacecraft = (choice: string): SpacecraftModel => choice === 'iss'
+        ? createSpacecraft('iss', designRef.current, earthshine.texture)
+        : choice === 'design'
+          ? createSpacecraft('design', designRef.current, earthshine.texture)
+          : createSpacecraft('reference', REFERENCE_SPACECRAFT[choice] ?? designRef.current, earthshine.texture);
+      let satellite = buildSpacecraft(selectedSatelliteRef.current);
+      let builtFrom = JSON.stringify(designRef.current);
+      const trail = createTrail(scale);
+      scene.add(trail.points);
+      // Shows where the spacecraft is when the view is too wide to make it out.
+      const marker = new THREE.Mesh(
+        new THREE.RingGeometry(0.0125, 0.015, 40),
+        new THREE.MeshBasicMaterial({ color: 0x7fd6be, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, fog: false })
+      );
+      scene.add(marker);
       let appliedSatellitePreset = selectedSatelliteRef.current;
       scene.add(satellite.root);
 
@@ -630,7 +620,8 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       footprint.frustumCulled = false;
       scene.add(footprint);
 
-      const groundPoint = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffc857 }));
+      const groundPoint = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffc857, toneMapped: false, transparent: true }));
+      groundPoint.renderOrder = 4;
       scene.add(groundPoint);
 
       const velocityArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1.5, 0x64e8ff, 0.22, 0.12);
@@ -711,6 +702,8 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         if (container.dataset.cameraMode !== cameraModeRef.current) container.dataset.cameraMode = cameraModeRef.current;
       };
       const onPointerDown = (event: PointerEvent) => {
+        flyThroughRef.current = false;
+        setFlyThrough(false);
         activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
         dragging = activePointers.size === 1;
         lastX = event.clientX;
@@ -751,6 +744,8 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       };
       const onWheel = (event: WheelEvent) => {
         event.preventDefault();
+        flyThroughRef.current = false;
+        setFlyThrough(false);
         cameraState.current.distance = Math.max(2, Math.min(2600, cameraState.current.distance + event.deltaY * Math.max(0.012, cameraState.current.distance * 0.0012)));
         updateZoomRatio();
       };
@@ -775,6 +770,15 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       // Cap expensive WebGL scene updates at 30 Hz. The UI remains interactive at
       // browser refresh rates while avoiding a continuous 60+ Hz GPU/CPU workload.
       let lastRenderAt = 0;
+      let apartAmount = 0;
+      let flyThroughStart: number | null = null;
+      let shownMode: CameraMode = cameraModeRef.current;
+      let moveStart: number | null = null;
+      let viewBeforeSatellite: { yaw: number; pitch: number } | null = null;
+      const shownCamera = new THREE.Vector3();
+      const shownTarget = new THREE.Vector3();
+      const moveFromCamera = new THREE.Vector3();
+      const moveFromTarget = new THREE.Vector3();
       const animate = (now = performance.now()) => {
         if (!mounted) return;
         if (now - lastRenderAt < 1000 / 30) {
@@ -789,28 +793,23 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         const radial = markerVector.clone().normalize();
         const velocity = scenePosition(state.v, scale);
         const tangent = velocity.lengthSq() > 1e-10 ? velocity.clone().sub(radial.clone().multiplyScalar(velocity.dot(radial))).normalize() : new THREE.Vector3(0, 1, 0);
-        const side = new THREE.Vector3().crossVectors(radial, tangent).normalize();
+        const side = new THREE.Vector3().crossVectors(tangent, radial).normalize();
         const basis = new THREE.Matrix4().makeBasis(side, tangent, radial);
-        if (appliedSatellitePreset !== selectedSatelliteRef.current) {          const preset = selectedSatelliteRef.current;
-          const dimensions: Record<string, [number, number, number, number]> = {
-            design: [busWidthM, busHeightM, busDepthM, panelAreaM2],
-            cubesat1u: [0.1, 0.1, 0.1, 0.04],
-            cubesat3u: [0.1, 0.34, 0.1, 0.12],
-            cubesat6u: [0.2, 0.34, 0.1, 0.24],
-            microsat: [0.3, 0.4, 0.3, 1.2],
-            iss: [73, 20, 109, 2500]
-          };
-          const dims = dimensions[preset] || dimensions.design;
-          disposeObjectResources(satellite.root);
+        const designKey = JSON.stringify(designRef.current);
+        if (appliedSatellitePreset !== selectedSatelliteRef.current || (appliedSatellitePreset === 'design' && builtFrom !== designKey)) {
           scene.remove(satellite.root);
-          satellite = buildSatellite(...dims);
+          satellite.dispose();
+          satellite = buildSpacecraft(selectedSatelliteRef.current);
           scene.add(satellite.root);
-          appliedSatellitePreset = preset;
+          appliedSatellitePreset = selectedSatelliteRef.current;
+          builtFrom = designKey;
         }
         satellite.root.position.copy(markerVector);
         satellite.root.quaternion.setFromRotationMatrix(basis);
-        satellite.root.rotation.y += 0.48 * deltaSeconds;
-        (satellite.beacon.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(performance.now() * 0.008));
+        const apartTarget = apartRef.current ? 1 : 0;
+        apartAmount = reducedMotion.matches ? apartTarget : THREE.MathUtils.damp(apartAmount, apartTarget, 4, deltaSeconds);
+        if (Math.abs(apartAmount - apartTarget) < 0.002) apartAmount = apartTarget;
+        satellite.setApart(THREE.MathUtils.smoothstep(apartAmount, 0, 1));
 
         const ground = radial.clone().multiplyScalar(earthRadius * 1.012);
         groundPoint.position.copy(ground);
@@ -825,8 +824,6 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         nadirArrow.position.copy(markerVector);
         nadirArrow.setDirection(radial.clone().multiplyScalar(-1));
         nadirArrow.setLength(1.55, 0.21, 0.11);
-        velocityArrow.visible = showVectorsRef.current;
-        nadirArrow.visible = showVectorsRef.current;
         axes.visible = showAxesRef.current;
         grid.visible = showGridRef.current;
         container.dataset.gridVisible = String(grid.visible);
@@ -837,13 +834,14 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         const earthRotation = greenwichMeanSiderealAngle(date);
         earth.rotation.y = earthRotation;
         clouds.rotation.y = cloudRelativeRotation(earthRotation);
-        starField.rotation.y += 0.0012 * deltaSeconds;
+        if (!reducedMotion.matches) seaTime.value += deltaSeconds;
 
         const sunVector = solarEciDirection(date);
         // Keep solar illumination in the same scene frame as ECI-to-scene spacecraft coordinates.
         earthSunUniform.value.set(...eciToScene(sunVector.x, sunVector.y, sunVector.z)).normalize();
         sun.position.copy(earthSunUniform.value).multiplyScalar(30);
-        rim.position.copy(earthSunUniform.value).multiplyScalar(-14);
+        satellite.update(earthSunUniform.value, sunlitFraction(markerVector, earthSunUniform.value, earthRadius));
+        trail.update(modelRef.current, simSeconds, renderer.getPixelRatio());
         const mode = cameraModeRef.current;
         spaceEnvironment.update(simSeconds, mode === 'SYSTEM' ? SYSTEM_DISPLAY_DISTANCE_RATIO : 1);
         const moonPhase = (simSeconds / MOON_ORBIT_PERIOD_SECONDS) * Math.PI * 2;
@@ -854,26 +852,41 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         container.dataset.planetarySelectedBody = selectedBodyRef.current;
         earth.visible = !isPlanetaryMode;
         satellite.root.visible = !isPlanetaryMode;
+        trail.points.visible = !isPlanetaryMode && showTrailRef.current;
         orbitGlow.visible = !isPlanetaryMode;
         orbitLine.visible = !isPlanetaryMode;
-        nadir.visible = !isPlanetaryMode;
         footprint.visible = !isPlanetaryMode && showFootprintRef.current;
         groundPoint.visible = !isPlanetaryMode;
-        velocityArrow.visible = !isPlanetaryMode && showVectorsRef.current;
-        nadirArrow.visible = !isPlanetaryMode && showVectorsRef.current;
+        // Arrows and guide lines would cross the close views of the spacecraft.
+        const showVectorsNow = !isPlanetaryMode && showVectorsRef.current && !flyThroughRef.current && !apartRef.current;
+        velocityArrow.visible = showVectorsNow;
+        nadirArrow.visible = showVectorsNow;
+        nadir.visible = !isPlanetaryMode && !flyThroughRef.current && !apartRef.current;
         axes.visible = !isPlanetaryMode && showAxesRef.current;
         grid.visible = !isPlanetaryMode && showGridRef.current;
         sun.visible = !isPlanetaryMode;
-        rim.visible = !isPlanetaryMode;
         syncCameraDiagnostics();
         scene.fog = mode === 'SYSTEM' || mode === 'PLANETS' ? null : sceneFog;
         const s = cameraState.current;
+        if (mode === 'SATELLITE' && (shownMode !== 'SATELLITE' || aimSatelliteRef.current)) {
+          // Start from the sunlit side of the solar arrays, above and to one side, with Earth behind.
+          if (shownMode !== 'SATELLITE') viewBeforeSatellite = { yaw: s.yaw, pitch: s.pitch };
+          aimSatelliteRef.current = false;
+          const facing = earthSunUniform.value.clone().addScaledVector(side, -earthSunUniform.value.dot(side)).normalize();
+          facing.multiplyScalar(0.8).addScaledVector(radial, 0.45).addScaledVector(side, 0.5).addScaledVector(tangent, 0.3).normalize();
+          s.yaw = Math.atan2(facing.x, facing.z);
+          s.pitch = THREE.MathUtils.clamp(Math.asin(facing.y), -1.22, 1.22);
+        } else if (mode !== 'SATELLITE' && shownMode === 'SATELLITE') {
+          if (viewBeforeSatellite && mode !== 'MOON' && mode !== 'PLANETS') Object.assign(s, viewBeforeSatellite);
+          viewBeforeSatellite = null;
+        }
         const origin = new THREE.Vector3();
         let target = origin;
         let distance = s.distance;
         if (mode === 'SATELLITE') {
           target = markerVector.clone();
-          distance = Math.min(s.distance, 6.5);
+          // Fit the spacecraft whatever its size; the wheel still zooms within the same range.
+          distance = Math.min(s.distance, 6.5) / 5.8 * THREE.MathUtils.lerp(satellite.radius * 3.6, satellite.bodyRadius * 3.4, apartAmount);
         } else if (mode === 'MOON') {
           target = spaceEnvironment.moon.position.clone();
           distance = s.distance;
@@ -909,8 +922,51 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         } else {
           delete container.dataset.moonEarthFacingDot;
         }
-        camera.position.set(target.x + Math.sin(cameraYaw) * horizontal, target.y + Math.sin(s.pitch) * distance, target.z + Math.cos(cameraYaw) * horizontal);
+        const goal = new THREE.Vector3(target.x + Math.sin(cameraYaw) * horizontal, target.y + Math.sin(s.pitch) * distance, target.z + Math.cos(cameraYaw) * horizontal);
+        const nowMs = performance.now();
+        const startMove = () => { moveFromCamera.copy(shownCamera); moveFromTarget.copy(shownTarget); moveStart = nowMs; };
+        if (mode !== shownMode) {
+          // The schematic planets use another scale, so there is no meaningful path to or from them.
+          if (mode === 'PLANETS' || shownMode === 'PLANETS' || reducedMotion.matches) moveStart = null; else startMove();
+          shownMode = mode;
+        }
+        if (flyThroughRef.current && !isPlanetaryMode) {
+          if (flyThroughStart === null) { flyThroughStart = nowMs; startMove(); }
+          const elapsed = (nowMs - flyThroughStart) / 1000;
+          const pose = flyThroughPose({ spacecraft: markerVector, velocity: tangent, sun: earthSunUniform.value, earthRadius, spacecraftRadius: satellite.radius, name: nameRef.current || 'the spacecraft' }, elapsed, reducedMotion.matches);
+          goal.copy(pose.camera);
+          target = pose.target;
+          if (pose.caption !== caption.textContent) caption.textContent = pose.caption;
+          if (elapsed >= FLY_THROUGH_SECONDS) { flyThroughRef.current = false; setFlyThrough(false); }
+        } else if (flyThroughStart !== null) {
+          flyThroughStart = null;
+          caption.textContent = '';
+          startMove();
+        }
+        if (moveStart !== null && !reducedMotion.matches) {
+          const f = (nowMs - moveStart) / 1000 / CAMERA_MOVE_SECONDS;
+          if (f >= 1) moveStart = null;
+          else {
+            const eased = THREE.MathUtils.smootherstep(f, 0, 1);
+            goal.lerpVectors(moveFromCamera, goal, eased);
+            target = moveFromTarget.clone().lerp(target, eased);
+            if (mode !== 'MOON') keepAboveGround(goal, earthRadius);
+          }
+        }
+        shownCamera.copy(goal);
+        shownTarget.copy(target);
+        camera.position.copy(goal);
         camera.lookAt(target);
+        container.dataset.flyThrough = String(flyThroughRef.current);
+        sky.update(camera, earthSunUniform.value, earthRadius, !isPlanetaryMode, renderer.getPixelRatio());
+        // Close to the spacecraft the ground marker would look like a ball beside it.
+        groundPoint.scale.setScalar(Math.min(1, camera.position.distanceTo(ground) * 0.08));
+        partLabels.update(satellite.parts, camera, !isPlanetaryMode && mode === 'SATELLITE' && apartAmount > 0.6);
+        const markerDistance = camera.position.distanceTo(markerVector);
+        marker.visible = !isPlanetaryMode && satellite.radius / markerDistance < 0.06;
+        marker.position.copy(markerVector);
+        marker.quaternion.copy(camera.quaternion);
+        marker.scale.setScalar(markerDistance);
         // Start the fog beyond Earth and the orbit, or zooming out fades both to black.
         sceneFog.near = Math.max(24, camera.position.length() + markerVector.length());
         sceneFog.far = sceneFog.near + 28;
@@ -961,17 +1017,22 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         axes.geometry.dispose();
         (axes.material as THREE.Material).dispose();
         disposeObjectResources(earth);
-        disposeObjectResources(satellite.root);
+        partLabels.dispose();
+        satellite.dispose();
+        trail.dispose();
+        sky.dispose();
+        earthshine.dispose();
+        marker.geometry.dispose();
+        marker.material.dispose();
+        seaTexture.dispose();
         earthTexture.dispose();
         nightTexture.dispose();
         cloudTexture.dispose();
         spaceEnvironment.dispose();
-        starGeometry.dispose();
-        starMaterial.dispose();
         scene.clear();
         renderer.forceContextLoss();
         renderer.dispose();
-        if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
+        if (renderer.domElement.parentElement === container) container.replaceChildren();
       };
     } catch (error) {
       setErrorState(error instanceof Error ? error.message : '3D Earth could not be initialized.');
@@ -1055,6 +1116,9 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       cameraState.current.distance = planetCameraDistance(width, height, 'Overview');
     }
 
+    flyThroughRef.current = false;
+    setFlyThrough(false);
+    if (mode !== 'SATELLITE') setApart(false);
     previousCameraModeRef.current = mode;
     cameraModeRef.current = mode;
     setCameraMode(mode);
@@ -1066,10 +1130,10 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
   const maxBusDimensionM = Math.max(0.01, busWidthM, busHeightM, busDepthM);
   const earthDiameterKm = 2 * 6378.137;
   const trueEarthToBusRatio = (earthDiameterKm * 1000) / maxBusDimensionM;
-  const visualExaggeration = 1_000_000;
+  const visualExaggeration = selectedSatellite === 'iss' ? ISS_EXAGGERATION : SPACECRAFT_EXAGGERATION;
   return (
     <div className="page">
-      <div className="page-header earth3d-page-header"><div><small>3D MISSION VIEW</small><h1>Earth 3D</h1><p>A local spacecraft-tracking globe with asynchronous NASA Earth imagery, orbital path, vectors and mission HUD.</p><small className="earth3d-imagery-status" data-testid="earth-imagery-status" data-imagery-state={imageryState} role="status" aria-live="polite">{imageryStatus}</small><small>Scale disclosure: Earth diameter is approximately {Math.round(trueEarthToBusRatio).toLocaleString()} times the maximum bus dimension at true scale. Spacecraft geometry is enlarged by {visualExaggeration.toLocaleString()}× for visibility; dimensions are not shown to physical scale.</small></div></div>
+      <div className="page-header earth3d-page-header"><div><small>3D MISSION VIEW</small><h1>Earth 3D</h1><p>A local spacecraft-tracking globe with asynchronous NASA Earth imagery, orbital path, vectors and mission HUD.</p><small className="earth3d-imagery-status" data-testid="earth-imagery-status" data-imagery-state={imageryState} role="status" aria-live="polite">{imageryStatus}</small><small>Scale disclosure: Earth diameter is approximately {Math.round(trueEarthToBusRatio).toLocaleString()} times the maximum bus dimension at true scale. Spacecraft geometry is enlarged by {visualExaggeration.toLocaleString()}× for visibility; dimensions are not shown to physical scale. The atmosphere is drawn 3× deeper and stars brighter than they are.</small></div></div>
       <article ref={workspaceRef} className="earth3d-workspace glass-panel" data-timeline-open={timelineOpen ? "true" : "false"}>
         <div className="earth3d-canvas" ref={containerRef} role="region" aria-label="Interactive 3D Earth with trackable spacecraft" />
         <div className="earth3d-topbar">
@@ -1082,7 +1146,9 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
           </div>
           <div className="earth-camera-controls" aria-label="Camera modes">
             {(['TRACK', 'EARTH', 'SATELLITE', 'MOON', 'SYSTEM'] as CameraMode[]).map(mode => <button key={mode} type="button" className={`earth-camera-button ${cameraMode === mode ? 'active' : ''}`} onClick={() => { if (mode === 'MOON' || mode === 'SYSTEM') setShowSpaceEnvironment(true); selectCameraMode(mode); }}>{mode}</button>)}
-            <button type="button" className="earth-camera-button" aria-label="Reset camera framing" onClick={() => { const width = containerRef.current?.clientWidth || 1; const height = containerRef.current?.clientHeight || 1; if (cameraMode === 'SYSTEM') systemZoomRatioRef.current = 1; if (cameraMode === 'MOON') moonZoomRatioRef.current = 1; if (cameraMode === 'EARTH') earthZoomRatioRef.current = 1; if (cameraMode === 'PLANETS') planetZoomRatioRef.current = 1; const distance = cameraMode === 'SATELLITE' ? 5.8 : cameraMode === 'EARTH' ? earthCameraDistance(width, height) : cameraMode === 'MOON' ? moonCameraDistance(width, height) : cameraMode === 'SYSTEM' ? systemCameraDistance(width, height) : cameraMode === 'PLANETS' ? planetCameraDistance(width, height, selectedBody) : 11; cameraState.current = { yaw: cameraMode === 'MOON' ? 0 : cameraMode === 'PLANETS' ? 0.55 : 0.65, pitch: cameraMode === 'MOON' ? 0.16 : cameraMode === 'PLANETS' ? 0.62 : 0.26, distance }; }}>RESET</button>
+            <button type="button" className="earth-camera-button" aria-label="Reset camera framing" onClick={() => { const width = containerRef.current?.clientWidth || 1; const height = containerRef.current?.clientHeight || 1; if (cameraMode === 'SYSTEM') systemZoomRatioRef.current = 1; if (cameraMode === 'MOON') moonZoomRatioRef.current = 1; if (cameraMode === 'EARTH') earthZoomRatioRef.current = 1; if (cameraMode === 'PLANETS') planetZoomRatioRef.current = 1; const distance = cameraMode === 'SATELLITE' ? 5.8 : cameraMode === 'EARTH' ? earthCameraDistance(width, height) : cameraMode === 'MOON' ? moonCameraDistance(width, height) : cameraMode === 'SYSTEM' ? systemCameraDistance(width, height) : cameraMode === 'PLANETS' ? planetCameraDistance(width, height, selectedBody) : 11; cameraState.current = { yaw: cameraMode === 'MOON' ? 0 : cameraMode === 'PLANETS' ? 0.55 : 0.65, pitch: cameraMode === 'MOON' ? 0.16 : cameraMode === 'PLANETS' ? 0.62 : 0.26, distance }; aimSatelliteRef.current = cameraMode === 'SATELLITE'; }}>RESET</button>
+            <button type="button" className={`earth-camera-button earth-scene-button ${flyThrough ? 'active' : ''}`} aria-pressed={flyThrough} onClick={() => { if (!flyThrough) { setApart(false); if (cameraMode === 'PLANETS' || cameraMode === 'MOON') selectCameraMode('EARTH'); } setFlyThrough(value => !value); }}>FLY-THROUGH</button>
+            <button type="button" className={`earth-camera-button earth-scene-button ${apart ? 'active' : ''}`} aria-pressed={apart} disabled={selectedSatellite === 'iss'} onClick={() => { if (!apart) selectCameraMode('SATELLITE'); setApart(value => !value); }}>TAKE APART</button>
             <button type='button' className='earth-camera-button earth-fullscreen-button' aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'} onClick={() => void toggleFullscreen()}>{isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}<span>{isFullscreen ? 'EXIT FULL SCREEN' : 'FULL SCREEN'}</span></button>
             <button type="button" className="earth-camera-button earth-mobile-data-toggle" aria-label={mobileHudOpen ? 'Hide mission data panels' : 'Show mission data panels'} aria-expanded={mobileHudOpen} aria-controls="earth3d-left-hud earth3d-right-hud" onClick={() => setMobileHudOpen(value => !value)}>DATA</button>
           </div>
@@ -1144,8 +1210,9 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
             <div className="earth3d-telemetry-row"><span>VX / VY / VZ</span><b>{(current?.v || [0, 0, 0]).map((value:number) => Number(value).toFixed(4)).join(' / ')} km/s</b></div>
             <div className="earth3d-model-box"><small>MODEL FIDELITY</small><b>{propagator === 'SGP4' ? 'SGP4 / TLE' : 'Two-body Keplerian'}</b><span>{propagator === 'SGP4' ? 'Element-set propagation; accuracy depends on TLE age and source.' : 'Transparent analytical model. No J2, drag, SRP or third-body gravity.'}</span></div>
           </div>
-          <div className="earth3d-hud-card"><small>VISUAL LAYERS</small><label><input type="checkbox" checked={showFootprint} onChange={e => setShowFootprint(e.target.checked)} /> <span>Ground footprint</span></label><label><input type="checkbox" checked={showVectors} onChange={e => setShowVectors(e.target.checked)} /> <span>Velocity / nadir vectors</span></label><label><input type="checkbox" checked={showGrid} onChange={e => setShowGrid(e.target.checked)} /> <span>Reference grid</span></label><label><input type="checkbox" checked={showAxes} onChange={e => setShowAxes(e.target.checked)} /> <span>ECI axes</span></label></div>
-          <div className="earth3d-hud-card"><small>EARTH–MOON SYSTEM</small>{cameraMode === 'SYSTEM' && <span className="earth3d-scale-warning">SCHEMATIC VIEW · 44.4× DISTANCE COMPRESSION</span>}<label><input type="checkbox" checked={showSpaceEnvironment} onChange={e => setShowSpaceEnvironment(e.target.checked)} /> <span>Show Moon and lunar orbit</span></label><div className="earth3d-planet-select"><span>SPACECRAFT MODEL</span><select aria-label="Choose spacecraft model" value={selectedSatellite} onChange={e => setSelectedSatellite(e.target.value)}><option value="design">Current mission design</option><option value="cubesat1u">CubeSat 1U · 10 cm</option><option value="cubesat3u">CubeSat 3U · 34 cm</option><option value="cubesat6u">CubeSat 6U</option><option value="microsat">Microsatellite · reference</option><option value="iss">ISS · reference silhouette</option></select></div><span>Model choice changes the 3D silhouette only; orbit and telemetry remain the selected mission state.</span></div>
+          {apart && <div className="earth3d-hud-card"><small>SPACECRAFT PARTS</small>{(selectedSatellite === 'design' ? spacecraftParts(design) : spacecraftParts(REFERENCE_SPACECRAFT[selectedSatellite])).map(part => <div key={part.name} className="earth3d-telemetry-row"><span>{part.name}</span><b>{part.value}</b></div>)}<span>Values come from your design. The arrangement of parts is illustrative.</span></div>}
+          <div className="earth3d-hud-card"><small>VISUAL LAYERS</small><label><input type="checkbox" checked={showFootprint} onChange={e => setShowFootprint(e.target.checked)} /> <span>Ground footprint</span></label><label><input type="checkbox" checked={showVectors} onChange={e => setShowVectors(e.target.checked)} /> <span>Velocity / nadir vectors</span></label><label><input type="checkbox" checked={showTrail} onChange={e => setShowTrail(e.target.checked)} /> <span>Flown path (last 10 min)</span></label><label><input type="checkbox" checked={showGrid} onChange={e => setShowGrid(e.target.checked)} /> <span>Reference grid</span></label><label><input type="checkbox" checked={showAxes} onChange={e => setShowAxes(e.target.checked)} /> <span>ECI axes</span></label></div>
+          <div className="earth3d-hud-card"><small>EARTH–MOON SYSTEM</small>{cameraMode === 'SYSTEM' && <span className="earth3d-scale-warning">SCHEMATIC VIEW · 44.4× DISTANCE COMPRESSION</span>}<label><input type="checkbox" checked={showSpaceEnvironment} onChange={e => setShowSpaceEnvironment(e.target.checked)} /> <span>Show Moon and lunar orbit</span></label><div className="earth3d-planet-select"><span>SPACECRAFT MODEL</span><select aria-label="Choose spacecraft model" value={selectedSatellite} onChange={e => { setSelectedSatellite(e.target.value); if (e.target.value === 'iss') setApart(false); }}><option value="design">Current mission design</option><option value="cubesat1u">CubeSat 1U · 10 cm</option><option value="cubesat3u">CubeSat 3U · 34 cm</option><option value="cubesat6u">CubeSat 6U</option><option value="microsat">Microsatellite · reference</option><option value="iss">ISS · reference silhouette</option></select></div><span>Model choice changes the 3D silhouette only; orbit and telemetry remain the selected mission state.</span></div>
           <div className="earth3d-hud-card earth3d-planetary-controls" data-testid="earth3d-planetary-controls">
             <small>PLANETARY OVERVIEW</small>
             <label><input type="checkbox" checked={showPlanets} onChange={event => { const enabled = event.currentTarget.checked; setShowPlanets(enabled); if (enabled) { setSelectedBody('Overview'); setCameraMode('PLANETS'); } else if (cameraMode === 'PLANETS') setCameraMode('EARTH'); }} /> <span>Enable schematic solar system</span></label>

@@ -779,3 +779,58 @@ html.earth3d-active pwa-install {
     overflow: visible;
   }
 }
+
+/* Names the view while the camera flies through the scene. */
+.earth3d-fly-caption {
+  position: absolute;
+  bottom: 60px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 2px;
+  background: rgba(13, 17, 40, .82);
+  color: #f5eedf;
+  font-size: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+.earth3d-fly-caption:empty { display: none; }
+
+.earth3d-part-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.earth3d-part-labels[hidden] { display: none; }
+.earth3d-part-labels svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.earth3d-part-labels line { stroke: rgba(240, 207, 138, .8); stroke-width: 1; }
+.earth3d-part-labels circle { fill: #f0cf8a; }
+.earth3d-part-labels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  max-width: 42%;
+  padding: 4px 10px;
+  border: 1px solid rgba(240, 207, 138, .55);
+  border-radius: 2px;
+  background: rgba(13, 17, 40, .86);
+  color: #f0cf8a;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.earth3d-part-labels b { overflow: hidden; color: #f5eedf; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+
+/* On phones these two sit on the picture, so the globe stays on the first screen. */
+@media (max-width: 800px) {
+  .app-shell.simulation-active .earth-camera-controls { position: relative; }
+  .app-shell.simulation-active .earth-camera-controls .earth-scene-button {
+    position: absolute;
+    top: calc(100% + 28px);
+    left: 10px;
+    z-index: 5;
+    width: auto;
+    padding-inline: 12px;
+    background: rgba(13, 17, 40, .86);
+  }
+  .app-shell.simulation-active .earth-camera-controls .earth-scene-button + .earth-scene-button { right: 10px; left: auto; }
+}

@@ -18,7 +18,7 @@ import {
   SYSTEM_CAMERA_MARGIN,
   SYSTEM_DISPLAY_DISTANCE_RATIO
 } from '../src/earth3dMath';
-import { applyEarthNightLightMask, atmosphereSolarResponse, createSunDrivenAtmosphereMaterial, EARTH_ATMOSPHERE_MODEL, makeFallbackNightLightsTexture } from '../src/earthVisuals';
+import { applyEarthSurface, ATMOSPHERE_TOP, createSunDrivenAtmosphereMaterial, EARTH_ATMOSPHERE_MODEL, makeFallbackNightLightsTexture, makeSeaRoughnessTexture, RAYLEIGH_OPTICAL_DEPTH, seaRoughness } from '../src/earthVisuals';
 import { EARTH_IMAGERY_SOURCES, loadEarthImagery } from '../src/earthImagery';
 import { cloudAlphaFromLuminance, loadPlanetaryImagery, PLANETARY_IMAGERY_SOURCES } from '../src/planetaryImagery';
 import { disposeObjectResources, updateFootprint } from '../src/earth3dGeometry';
@@ -126,59 +126,45 @@ describe('Spacecraft position over the Earth texture', () => {
   });
 });
 
-describe('Sun-driven atmospheric limb and polar illumination', () => {
-  it('builds transparent limb scattering from the shared world-space Sun direction', () => {
+describe('Atmosphere and sea', () => {
+  it('scatters light from the shared world-space Sun direction', () => {
     const sunUniform = { value: new THREE.Vector3(0, 1, 0) };
-    const material = createSunDrivenAtmosphereMaterial(sunUniform, 0.8, 3.2);
-    expect(material).toBeInstanceOf(THREE.ShaderMaterial);
+    const material = createSunDrivenAtmosphereMaterial(sunUniform, 5.15, 4.6, 10);
     expect(material.transparent).toBe(true);
     expect(material.depthWrite).toBe(false);
-    expect(material.side).toBe(THREE.FrontSide);
     expect(material.uniforms.uEarthSunDirection.value).toBe(sunUniform.value);
-    expect(material.vertexShader).toContain('mat3(modelMatrix) * normal');
-    expect(material.fragmentShader).toContain('dot(worldNormal, normalize(uEarthSunDirection))');
-    expect(material.fragmentShader).toContain('smoothstep(-0.18, 0.12, solarIncidence)');
-    expect(material.fragmentShader).toContain('exp(-abs(solarIncidence) * 8.0)');
+    expect(material.defines.AIR_STEPS).toBe(10);
+    expect(material.fragmentShader).toContain('sunlightThroughAir(r, dot(point, sun) / r)');
     expect(material.fragmentShader).toContain('#include <tonemapping_fragment>');
     // Three.js injects the pars chunks for ShaderMaterial; including them again duplicates GLSL declarations.
     expect(material.fragmentShader).not.toContain('#include <tonemapping_pars_fragment>');
     expect(material.fragmentShader).not.toContain('#include <colorspace_pars_fragment>');
-    expect(material.fragmentShader).not.toContain('polarBoost');
-    expect(EARTH_ATMOSPHERE_MODEL).toBe('sun-driven-rayleigh-limb-v1');
+    expect(EARTH_ATMOSPHERE_MODEL).toBe('single-scattering-rayleigh-mie-v2');
 
     const dispose = vi.spyOn(material, 'dispose');
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 8), material);
-    disposeObjectResources(mesh);
+    disposeObjectResources(new THREE.Mesh(new THREE.SphereGeometry(1, 8, 8), material));
     expect(dispose).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps equatorial twilight bounded and polar daylight seasonal', () => {
-    const day = atmosphereSolarResponse(1);
-    const terminator = atmosphereSolarResponse(0);
-    const night = atmosphereSolarResponse(-1);
-    expect(day.daylight).toBe(1);
-    expect(night.daylight).toBe(0);
-    expect(terminator.twilight).toBeGreaterThan(night.twilight);
-    expect([day, terminator, night].every(response =>
-      Object.values(response).every(value => Number.isFinite(value) && value >= 0 && value <= 1)
-    )).toBe(true);
-
-    const juneSun = solarEciDirection(new Date('2026-06-21T12:00:00.000Z'));
-    const decemberSun = solarEciDirection(new Date('2026-12-21T12:00:00.000Z'));
-    const juneNorth = atmosphereSolarResponse(juneSun.z).daylight;
-    const juneSouth = atmosphereSolarResponse(-juneSun.z).daylight;
-    const decemberNorth = atmosphereSolarResponse(decemberSun.z).daylight;
-    const decemberSouth = atmosphereSolarResponse(-decemberSun.z).daylight;
-    expect(juneNorth).toBeGreaterThan(juneSouth);
-    expect(decemberSouth).toBeGreaterThan(decemberNorth);
+  it('uses the published optical depth of clear air, which is what makes the sky blue', () => {
+    const [red, green, blue] = RAYLEIGH_OPTICAL_DEPTH;
+    expect(red).toBeCloseTo(0.046, 3);
+    expect(green).toBeCloseTo(0.108, 3);
+    expect(blue).toBeCloseTo(0.265, 3);
+    // The drawn air stays a thin shell even with its height exaggerated.
+    expect(ATMOSPHERE_TOP).toBeLessThan(1.04);
   });
 
-  it('returns a finite night-side response for invalid normal/Sun incidence', () => {
-    expect(atmosphereSolarResponse(Number.NaN)).toEqual({
-      daylight: 0,
-      twilight: Math.exp(-8),
-      night: 1 - Math.exp(-8)
-    });
+  it('roughens the sea with wind and leaves land matt', () => {
+    // Cox and Munk: mean square slope 0.003 + 0.00512 U, which is the fourth power of this roughness.
+    expect(seaRoughness(7) ** 4).toBeCloseTo(0.03884, 5);
+    expect(seaRoughness(12)).toBeGreaterThan(seaRoughness(3));
+    const texture = makeSeaRoughnessTexture(new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 0]), 1, 2);
+    const data = texture.image.data as Uint8Array;
+    // The mask's first row is north; the texture's first row is south.
+    expect(data[1]).toBe(Math.round(seaRoughness() * 255));
+    expect(data[5]).toBe(255);
+    texture.dispose();
   });
 });
 
@@ -190,9 +176,9 @@ describe('Earth 3D lighting, camera and lunar geometry', () => {
   });
 
   it('injects a world-space Sun direction into the Earth emissive shader', () => {
-    const material = new THREE.MeshPhongMaterial();
+    const material = new THREE.MeshStandardMaterial();
     const sunUniform = { value: new THREE.Vector3(1, 0, 0) };
-    applyEarthNightLightMask(material, sunUniform);
+    applyEarthSurface(material, sunUniform);
     const newline = String.fromCharCode(10);
     const shader: any = {
       uniforms: {},
@@ -210,7 +196,7 @@ describe('Earth 3D lighting, camera and lunar geometry', () => {
     expect(shader.fragmentShader).toContain('float nightLightLuminance = dot(totalEmissiveRadiance, vec3(0.2126, 0.7152, 0.0722));');
     expect(shader.fragmentShader).toContain('float nightLightSignal = smoothstep(0.012, 0.08, nightLightLuminance);');
     expect(shader.fragmentShader).toContain('totalEmissiveRadiance *= nightLightSignal * (1.0 - earthDaylight)');
-    expect(material.customProgramCacheKey()).toBe('earth-night-lights-terminator-v3');
+    expect(material.customProgramCacheKey()).toBe('earth-surface-v4');
     material.dispose();
   });
 
