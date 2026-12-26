@@ -13,6 +13,8 @@ Source revision: main at the time this inventory was prepared. Re-check when rou
 | GET | /api/live/iss | Current ISS TLE from CelesTrak, falling back to wheretheiss.at | Cached for two hours; a failing source is left alone for 15 minutes. `stale: true` marks older data. 502 when no data has been retrieved. |
 | POST | /api/simulation/propagate | Propagate a TLE with SGP4 | `mode` must be `tle`, each line 69 characters, `seconds` from 0 to 2,592,000 (30 days). Invalid inputs return 400 or 422 with a JSON error. |
 
+Browsers on another site can read these answers only if that site is listed in `WEB_ORIGINS`. It is empty by default.
+
 The Express host serves the built SPA from dist and falls back to dist/index.html for client-side routes. JSON request bodies are capped at 64 KiB. Errors are always JSON and never include a stack trace or file path.
 
 ## Orekit service API

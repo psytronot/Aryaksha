@@ -30,6 +30,27 @@ export function securityHeaders(_req, res, next) {
   next();
 }
 
+/**
+ * Lets the statically hosted copy of the site call this API. `allowedOrigins` is a comma-separated list
+ * of exact origins; when it is empty, no other site can read the answers.
+ */
+export function createCors(allowedOrigins = '') {
+  const allowed = new Set(allowedOrigins.split(',').map(value => value.trim()).filter(value => URL.canParse(value)).map(value => new URL(value).origin));
+  // Opaque origins all read as "null", which would match any sandboxed page.
+  allowed.delete('null');
+  return (req, res, next) => {
+    if (!allowed.size) return next();
+    res.setHeader('Vary', 'Origin');
+    if (!allowed.has(req.headers.origin)) return next();
+    res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+    if (req.method !== 'OPTIONS') return next();
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST');
+    res.setHeader('Access-Control-Allow-Headers', 'content-type');
+    res.setHeader('Access-Control-Max-Age', '600');
+    return res.status(204).end();
+  };
+}
+
 export function createRateLimiter({
   windowMs = DEFAULT_WINDOW_MS,
   maxRequests = DEFAULT_MAX_REQUESTS,
