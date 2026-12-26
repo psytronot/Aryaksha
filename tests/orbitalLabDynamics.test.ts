@@ -63,6 +63,6 @@ describe("Orbital Lab dynamics integration", () => {
     expect(() => propagatePerturbed(circularState,60,{drag:{cd:-1,areaM2:2,massKg:500}})).toThrow(/Drag requires/);
     const result=propagatePerturbed(circularState,600,{drag:{cd:2.2,areaM2:2,massKg:500}},1e-8);
     expect(result.finalState.velocityKmS.every(Number.isFinite)).toBe(true);
-    expect(result.model).toContain("Exponential-atmosphere drag");
+    expect(result.model).toContain("Exponential-atmosphere drag (medium solar activity)");
   });
 });

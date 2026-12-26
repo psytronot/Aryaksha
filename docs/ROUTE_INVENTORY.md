@@ -11,6 +11,7 @@ Source revision: main at the time this inventory was prepared. Re-check when rou
 | GET | /api/mission-analysis/engine | Give the browser the Orekit health address so it can wake a sleeping engine | Returns `healthUrl`, or null when OREKIT_SERVICE_URL is unset, invalid or not public. |
 | POST | /api/mission-analysis/orbit | Validate orbit input and proxy to configured Orekit service | 120–100,000 km altitude, 0–180° inclination, 0 ≤ e < 1; rejects Earth-intersecting periapsis. Returns explicit Orekit engine metadata when upstream is configured; otherwise analytical baseline is returned with a different engine marker. |
 | GET | /api/live/iss | Current ISS TLE from CelesTrak, falling back to wheretheiss.at | Cached for two hours; a failing source is left alone for 15 minutes. `stale: true` marks older data. 502 when no data has been retrieved. |
+| GET | /api/live/space-weather | Latest measured solar flux (F10.7) and magnetic index (Ap), with 81-day averages, from CelesTrak | Cached for three hours; after a failure the source is left alone for 15 minutes. `stale: true` means the last update failed. 502 when there is no measured day from the last week. |
 | POST | /api/simulation/propagate | Propagate a TLE with SGP4 | `mode` must be `tle`, each line 69 characters, `seconds` from 0 to 2,592,000 (30 days). Invalid inputs return 400 or 422 with a JSON error. |
 
 Browsers on another site can read these answers only if that site is listed in `WEB_ORIGINS`. It is empty by default.
@@ -33,7 +34,7 @@ The main React application exposes these navigation workspaces: Mission, Payload
 ## External dependencies and boundaries
 
 - Orekit: independently hosted Java service; the web backend proxies mission analysis through OREKIT_SERVICE_URL.
-- CelesTrak: live ISS TLE retrieval; availability and freshness are external dependencies.
+- CelesTrak: live ISS TLE and space weather retrieval; availability and freshness are external dependencies.
 - satellite.js: in-browser/backend SGP4 calculations for TLE-based tracking and propagation.
 - Three.js: 3D scene rendering. The spacecraft is visually exaggerated; do not infer physical scale from the rendered geometry.
 - Render: hosts the web/API service and the Orekit service. Free-tier cold starts can make first requests slow; proxy timeout is 90 seconds.

@@ -1,6 +1,6 @@
 # Operations & Resources workspace
 
-Code: `src/missionOperations.ts` (calculations), `src/MissionOperationsView.tsx` and `src/mission-operations.css` (page), `tests/missionOperations.test.ts` and `tests/e2e/mission-operations.spec.ts` (tests). Everything runs in the browser; there is no new API route.
+Code: `src/missionOperations.ts` (calculations), `src/MissionOperationsView.tsx` and `src/mission-operations.css` (page), `tests/missionOperations.test.ts` and `tests/e2e/mission-operations.spec.ts` (tests). Everything runs in the browser; the only API route used is `/api/live/space-weather`.
 
 ## Scope
 
@@ -21,8 +21,8 @@ The workspace covers pass and image scheduling, battery and recorder use over ti
 - **Conflicts:** image first, downlink first, or both together. The spacecraft settling time is kept clear on both sides.
 - **Battery and recorder:** rates are constant between events, so each interval is integrated exactly, including the moment a limit is reached. Battery efficiency applies to charging. An image is refused if it would take the battery below its depth-of-discharge limit or if the recorder is full.
 - **Delivery:** first in, first out.
-- **Propellant:** drag make-up from the exponential atmosphere in `src/orbitalLabDynamics.ts` at perigee, an avoidance allowance, one disposal burn (or a 300 km raise above 2,000 km) and a percentage reserve.
+- **Propellant:** drag make-up from the exponential atmosphere in `src/orbitalLabDynamics.ts` at perigee, scaled to the 81-day average solar and magnetic activity (or to medium activity, when chosen or when the feed is unavailable), an avoidance allowance, one disposal burn (or a 300 km raise above 2,000 km) and a percentage reserve.
 
 ## Limits
 
-No J2, drag or manoeuvres in the propagated orbit, no penumbra, no panel pointing, no rate change with elevation, no weather, no station booking. Drag density is a fixed profile and real values vary several-fold with solar activity. Educational use only.
+No J2, drag or manoeuvres in the propagated orbit, no penumbra, no panel pointing, no rate change with elevation, no weather, no station booking. Drag density is a global average held at one activity level for the whole mission, while the real level changes over the 11-year solar cycle. Educational use only.
