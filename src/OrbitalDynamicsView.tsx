@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Orbit, Play, RefreshCw } from "lucide-react";
 import {
-  compareTwoBodyPerturbed, propagatePerturbed,
+  altitudeAboveEllipsoidKm, compareTwoBodyPerturbed, propagatePerturbed,
   type DynamicsConfig, type OrbitState
 } from "./orbitalLabDynamics";
+import { chosenActivity, describeDensity, useSpaceWeather, type DensityChoice } from "./spaceWeather";
 
 const panel: React.CSSProperties = { background:"rgba(25,31,68,.8)", border:"1px solid rgba(196,190,214,.18)", borderRadius:14, padding:20 };
 const label: React.CSSProperties = { display:"block", color:"#b5b1c6", fontSize:12, letterSpacing:".08em", marginBottom:7 };
@@ -30,13 +31,21 @@ export default function OrbitalDynamicsView() {
   const [cd,setCd]=useState("2.2");
   const [area,setArea]=useState("2");
   const [mass,setMass]=useState("500");
+  const [density,setDensity]=useState<DensityChoice>("live");
+  const weather=useSpaceWeather();
   const [result,setResult]=useState<ReturnType<typeof compareTwoBodyPerturbed>|null>(null);
+  const [resultDensity,setResultDensity]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
 
+  const densityNote=()=>{
+    let altitude=NaN;
+    try { altitude=altitudeAboveEllipsoidKm(parseVector(position,"Position")); } catch { /* Run reports a bad position. */ }
+    return describeDensity(weather,density,"day",altitude);
+  };
   const buildConfig=():DynamicsConfig=>{
     const cfg:DynamicsConfig={j2};
-    if(drag) cfg.drag={cd:Number(cd),areaM2:Number(area),massKg:Number(mass)};
+    if(drag) cfg.drag={cd:Number(cd),areaM2:Number(area),massKg:Number(mass),activity:chosenActivity(weather,density,"day")};
     const sun:[number,number,number]=[149597870.7,0,0];
     const moon:[number,number,number]=[384400,0,0];
     if(thirdSun) cfg.thirdBodySun={positionKm:sun,muKm3S2:1.32712440018e11};
@@ -53,6 +62,7 @@ export default function OrbitalDynamicsView() {
       const perturbed=propagatePerturbed(initial,seconds,config,rtol,initialStep);
       const comparison=compareTwoBodyPerturbed(initial,seconds,config,rtol);
       setResult({...comparison,perturbed});
+      setResultDensity(drag?densityNote():"");
     } catch(cause) {
       setError(cause instanceof Error?cause.message:"Propagation failed due to an unknown error.");
     } finally {setBusy(false);}
@@ -82,13 +92,15 @@ export default function OrbitalDynamicsView() {
         {field("Drag coefficient Cd",cd,setCd)}
         {field("Reference area (m²)",area,setArea)}
         {field("Spacecraft mass (kg)",mass,setMass)}
+        {drag&&<div><label style={label} htmlFor="air-density">AIR DENSITY</label><select id="air-density" style={inputStyle} value={density} onChange={e=>setDensity(e.target.value as DensityChoice)}><option value="live">Live space weather</option><option value="medium">Medium solar activity</option></select></div>}
       </div>}
+      {drag&&<p role="status" style={{color:"#c8c4d2",margin:0,fontSize:13}}>{densityNote()}</p>}
       {(thirdSun||thirdMoon||srp)&&<p style={{color:"#fbbf24",margin:0,fontSize:13}}>Sun and Moon position vectors are fixed illustrative references in this first integration slice, not time-tagged ephemerides. Do not treat these force results as mission-grade predictions.</p>}
       <button type="button" style={buttonStyle} onClick={run} disabled={busy}>{busy?<RefreshCw size={16}/>:<Play size={16}/>}{busy?"Propagating…":"Propagate and compare"}</button>
     </section>
     {error&&<div role="alert" style={{...panel,borderColor:"#b45353",color:"#fecaca",display:"flex",gap:10}}><AlertTriangle size={18}/><span>{error}</span></div>}
     {result&&<>
-      <div style={{...panel,display:"flex",gap:12}}><CheckCircle2 size={22} color="#34d399"/><div><strong>Propagation completed</strong><p style={{color:"#c8c4d2",marginBottom:0}}>Model: {result.perturbed.model.join(" + ")}</p></div></div>
+      <div style={{...panel,display:"flex",gap:12}}><CheckCircle2 size={22} color="#34d399"/><div><strong>Propagation completed</strong><p style={{color:"#c8c4d2",marginBottom:0}}>Model: {result.perturbed.model.join(" + ")}</p>{resultDensity&&<p style={{color:"#c8c4d2",marginBottom:0}}>Air density: {resultDensity}</p>}</div></div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12}}>
         {[
           ["Position difference",result.positionDifferenceKm.toFixed(6)+" km"],
@@ -101,6 +113,6 @@ export default function OrbitalDynamicsView() {
       </div>
       <section style={panel}><h3 style={{marginTop:0}}>Final propagated state</h3><b>Position (km)</b><p style={{color:"#c8c4d2",overflowWrap:"anywhere"}}>{result.perturbed.finalState.positionKm.map(v=>v.toFixed(6)).join(", ")}</p><b>Velocity (km/s)</b><p style={{color:"#c8c4d2",overflowWrap:"anywhere"}}>{result.perturbed.finalState.velocityKmS.map(v=>v.toFixed(9)).join(", ")}</p><pre style={{whiteSpace:"pre-wrap",color:"#b5b1c6"}}>{JSON.stringify({elapsedSeconds:result.perturbed.elapsedSeconds,relativeTolerance:result.perturbed.relativeTolerance,forceModel:result.perturbed.model},null,2)}</pre></section>
     </>}
-    <div style={{...panel,display:"flex",gap:10}}><AlertTriangle size={17} color="#fbbf24"/><div><b>Model fidelity and release boundary</b><p style={{color:"#c8c4d2",margin:"5px 0 0"}}>This first Aryaksha integration slice uses a client-side RK4 step-doubling integrator, J2, an exponential-atmosphere drag approximation, point-mass third-body terms and cylindrical eclipse SRP. Sun/Moon vectors are illustrative fixed inputs. It does not yet include high-accuracy ephemerides, full EOP, a calibrated atmosphere, high-degree gravity, penumbra, attitude coupling or independent reference-ephemeris validation. Educational use only; not flight-certified.</p></div></div>
+    <div style={{...panel,display:"flex",gap:10}}><AlertTriangle size={17} color="#fbbf24"/><div><b>Model fidelity and release boundary</b><p style={{color:"#c8c4d2",margin:"5px 0 0"}}>This first Aryaksha integration slice uses a client-side RK4 step-doubling integrator, J2, an exponential-atmosphere drag approximation scaled for solar activity, point-mass third-body terms and cylindrical eclipse SRP. Sun/Moon vectors are illustrative fixed inputs. It does not yet include high-accuracy ephemerides, full EOP, a calibrated atmosphere, high-degree gravity, penumbra, attitude coupling or independent reference-ephemeris validation. Educational use only; not flight-certified.</p></div></div>
   </div>;
 }

@@ -6,7 +6,7 @@ import {
 import { greenwichMeanSiderealAngle, solarSubpoint } from '../daynight';
 import { ecefToLla, elementsToState, MU, EARTH_RADIUS, propagateState } from '../orbit';
 import {
-  atmosphericDensity, EARTH_J2, inCylindricalEclipse, j2Acceleration, propagatePerturbed, type Vec3
+  activityIndex, atmosphericDensity, EARTH_J2, inCylindricalEclipse, j2Acceleration, propagatePerturbed, type Vec3
 } from '../orbitalLabDynamics';
 import { parseTle, propagateSgp4 } from '../tracking';
 import { contactWindows, countAccessPasses, type Station } from './accessSampling';
@@ -72,6 +72,14 @@ function densityBenchmark(altitudeKm: number, reference: number): Benchmark {
     tolerance: { kind: 'relative', value: 0.25 },
     ifOutside: 'Drag is wrong by about the same fraction at this altitude.',
     compute: () => ({ reference: [reference], model: [atmosphericDensity(altitudeKm)] })
+  };
+}
+
+function activityBenchmark(name: string, f107: number, ap: number, reference: number): Benchmark {
+  return {
+    ...densityBenchmark(500, reference), id: `ATM-500-${name}`, quantity: `Air density at 500 km, ${name.toLowerCase()} Sun`,
+    setup: `Density table scaled for solar activity against a world and season average at F10.7 = ${f107}, Ap = ${ap}`,
+    compute: () => ({ reference: [reference], model: [atmosphericDensity(500, activityIndex({ f107, f107Average: f107, ap }))] })
   };
 }
 
@@ -182,6 +190,8 @@ export const benchmarks: Benchmark[] = [
   densityBenchmark(500, 7.08e-13),
   densityBenchmark(600, 1.62e-13),
   densityBenchmark(800, 1.45e-14),
+  activityBenchmark('QUIET', 70, 4, 9.20e-14),
+  activityBenchmark('ACTIVE', 250, 15, 3.08e-12),
   ...([[0, [7022.46529266, -1400.08296755, 0.03995155]], [360, [-7154.03120202, -3783.17682504, -3536.19412294]],
     [1080, [5568.53901181, 4492.06992591, 3863.87641983]]] as const).map(([minutes, reference]): Benchmark => ({
     id: `SGP4-${minutes}`, model: 'sgp4', quantity: `Position ${minutes} min after epoch`,
