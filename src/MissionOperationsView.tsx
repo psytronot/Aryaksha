@@ -21,7 +21,7 @@ const passText = (pass: boolean | null) => pass === null ? 'N/A' : pass ? 'PASS'
 const passClass = (pass: boolean | null) => pass === null ? undefined : pass ? 'pass-text' : 'fail-text';
 
 function Card({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
-  return <section className="card" aria-label={title}><div className="card-head"><span>{icon}</span><b>{title}</b></div>{children}</section>;
+  return <section className="card" aria-label={title}><div className="card-head"><span>{icon}</span><b role="heading" aria-level={2}>{title}</b></div>{children}</section>;
 }
 function Labelled({ label, unit, children }: { label: string; unit?: string; children: (id: string) => ReactNode }) {
   const id = useId();

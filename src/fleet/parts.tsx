@@ -6,7 +6,7 @@ const LandLayer = lazy(() => import('../LandLayer'));
 const controlId = (label: string) => `fleet-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
 export function Card({ title, icon, children, className = '' }: { title: string; icon: ReactNode; children: ReactNode; className?: string }) {
-  return <section data-context-label={title} className={`card ${className}`}><div className="card-head"><span>{icon}</span><b>{title}</b></div>{children}</section>;
+  return <section data-context-label={title} className={`card ${className}`}><div className="card-head"><span>{icon}</span><b role="heading" aria-level={2}>{title}</b></div>{children}</section>;
 }
 function Label({ id, label, unit }: { id: string; label: string; unit?: string }) {
   return <span><label htmlFor={id}><span className="field-label">{label}</span></label><em>{unit}</em></span>;
@@ -55,14 +55,14 @@ export type SlotPoint = { id: string; raanDeg: number; argLatDeg: number; note?:
 
 /** Each satellite by plane (across) and place along the orbit (up): the usual way to see a constellation's order. */
 export function SlotMap({ points, onToggle, label }: { points: SlotPoint[]; onToggle?: (id: string) => void; label: string }) {
-  const x = (deg: number) => 62 + deg / 360 * 620, y = (deg: number) => 312 - deg / 360 * 290;
+  const x = (deg: number) => 90 + deg / 360 * 592, y = (deg: number) => 312 - deg / 360 * 290;
   const dense = points.length > 400;
   return <svg className="fleet-slots" viewBox="0 0 700 360" role={onToggle ? 'group' : 'img'} aria-label={label}>
     {[0, 90, 180, 270, 360].map(deg => <g key={deg}>
       <line x1={x(deg)} x2={x(deg)} y1={y(360)} y2={y(0)} /><line x1={x(0)} x2={x(360)} y1={y(deg)} y2={y(deg)} />
-      <text x={x(deg)} y="332" textAnchor="middle">{deg}°</text><text x="54" y={y(deg) + 5} textAnchor="end">{deg}°</text>
+      <text x={x(deg)} y="332" textAnchor="middle">{deg}°</text><text x="82" y={y(deg) + 5} textAnchor="end">{deg}°</text>
     </g>)}
-    <text x="372" y="354" textAnchor="middle">Orbital plane (RAAN)</text>
+    <text x="386" y="354" textAnchor="middle">Orbital plane (RAAN)</text>
     <text x="14" y="167" textAnchor="middle" transform="rotate(-90 14 167)">Place along the orbit</text>
     {dense
       ? (['normal', 'flagged'] as const).map(state => <path key={state} className={`fleet-dots ${state}`} d={points.filter(p => p.state === state).map(p => `M${x(p.raanDeg).toFixed(1)} ${y(p.argLatDeg).toFixed(1)}h0`).join('')} />)

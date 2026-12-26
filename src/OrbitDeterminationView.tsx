@@ -208,7 +208,7 @@ function Results({ estimate, observations, simulated }: SolveResult) {
     <section className="od-panel"><h2>How well the orbit fits</h2>
       <p>Each mark is one measurement minus the fitted orbit, divided by its expected noise. A good fit scatters evenly around zero. A curve or drift means the model is missing something.</p>
       <ResidualPlot estimate={estimate} />
-      <div className="od-scroll"><table><thead><tr><th>Measurement</th><th>Used</th><th>Set aside</th><th>Typical miss (σ)</th></tr></thead><tbody>
+      <div className="od-scroll" tabIndex={0} role="region" aria-label="Fit by measurement type"><table><thead><tr><th>Measurement</th><th>Used</th><th>Set aside</th><th>Typical miss (σ)</th></tr></thead><tbody>
         {MEASUREMENT_KINDS.map(kind => {
           const all = batch.residuals.filter(r => r.kind === kind), used = all.filter(r => r.used);
           return all.length > 0 && <tr key={kind}><th scope="row">{KIND_LABELS[kind]}</th><td>{used.length}</td><td>{all.length - used.length}</td><td>{used.length ? Math.sqrt(used.reduce((sum, r) => sum + r.value ** 2, 0) / used.length).toFixed(2) : 'None used'}</td></tr>;
@@ -218,12 +218,12 @@ function Results({ estimate, observations, simulated }: SolveResult) {
 
     <div className="od-tables">
       <section className="od-panel"><h2>Estimated state</h2><p>{new Date(estimate.epochMs).toISOString().replace('T', ' ').replace('Z', ' UTC')}, TEME frame</p>
-        <div className="od-scroll"><table><thead><tr><th>Component</th><th>Estimate</th><th>1σ</th></tr></thead><tbody>
+        <div className="od-scroll" tabIndex={0} role="region" aria-label="Estimated state"><table><thead><tr><th>Component</th><th>Estimate</th><th>1σ</th></tr></thead><tbody>
           {state.map((value, i) => <tr key={STATE_NAMES[i]}><th scope="row">{STATE_NAMES[i]}</th><td>{i < 3 ? value.toFixed(4) + ' km' : value.toFixed(7) + ' km/s'}</td><td>{i < 3 ? (Math.sqrt(batch.covariance[i][i]) * 1000).toFixed(2) + ' m' : (Math.sqrt(batch.covariance[i][i]) * 1e6).toFixed(2) + ' mm/s'}</td></tr>)}
         </tbody></table></div>
       </section>
       <section className="od-panel"><h2>Orbit shape</h2><p>Osculating values at the first observation.</p>
-        <div className="od-scroll"><table><thead><tr><th>Element</th><th>Value</th></tr></thead><tbody>
+        <div className="od-scroll" tabIndex={0} role="region" aria-label="Orbit shape"><table><thead><tr><th>Element</th><th>Value</th></tr></thead><tbody>
           {[['Semi-major axis', estimate.elements.semiMajorAxisKm.toFixed(3) + ' km'], ['Eccentricity', estimate.elements.eccentricity.toFixed(6)], ['Inclination', estimate.elements.inclinationDeg.toFixed(4) + '°'],
             ['Ascending node', estimate.elements.raanDeg.toFixed(4) + '°'], ['Lowest altitude', estimate.elements.periapsisAltitudeKm.toFixed(2) + ' km'], ['Highest altitude', estimate.elements.apoapsisAltitudeKm.toFixed(2) + ' km'], ['Period', estimate.elements.periodMin.toFixed(3) + ' min']]
             .map(([name, value]) => <tr key={name}><th scope="row">{name}</th><td>{value}</td></tr>)}
@@ -236,7 +236,7 @@ function Results({ estimate, observations, simulated }: SolveResult) {
 
     <section className="od-panel"><h2>Looking ahead</h2>
       <p>How the uncertainty grows after tracking stops. It grows fastest along the track, because a small speed error becomes a timing error. Forces missing from the estimator add error that is not counted here, and so do changes in the air’s density.</p>
-      <div className="od-scroll"><table><thead><tr><th>After the last observation</th><th>Radial (1σ)</th><th>Along track (1σ)</th><th>Cross track (1σ)</th>{simulated && <th>Actual error</th>}</tr></thead><tbody>
+      <div className="od-scroll" tabIndex={0} role="region" aria-label="Predicted uncertainty"><table><thead><tr><th>After the last observation</th><th>Radial (1σ)</th><th>Along track (1σ)</th><th>Cross track (1σ)</th>{simulated && <th>Actual error</th>}</tr></thead><tbody>
         {estimate.predictions.map(p => <tr key={p.hoursAfterLast}><th scope="row">{p.hoursAfterLast === 0 ? 'At the last observation' : p.hoursAfterLast + ' hours'}</th>{p.sigmasM.map((s, i) => <td key={i}>{formatMetres(s)}</td>)}{p.errorM && <td>{formatMetres(Math.hypot(...p.errorM))}</td>}</tr>)}
       </tbody></table></div>
     </section>
@@ -270,7 +270,7 @@ function Solved({ values }: { values: SolvedValue[] }) {
   const compare = values[0].truth !== undefined, vague = values.some(item => !item.determined);
   return <section className="od-panel"><h2>Also estimated</h2>
     <p>{values.some(item => item.type === 'bias') && 'A station bias is a constant error in what one station reports. '}{values.some(item => item.type === 'burn') && 'A manoeuvre is given as the speed it added in each direction. '}{values.some(item => item.type === 'push') && 'The steady push keeps one direction in space. '}{vague && '“Not determined” means this tracking cannot show the value. Longer tracking or a lower orbit may help.'}</p>
-    <div className="od-scroll"><table><thead><tr><th>Value</th><th>Estimate</th><th>1σ</th>{compare && <th>True value</th>}</tr></thead><tbody>
+    <div className="od-scroll" tabIndex={0} role="region" aria-label="Also estimated"><table><thead><tr><th>Value</th><th>Estimate</th><th>1σ</th>{compare && <th>True value</th>}</tr></thead><tbody>
       {values.map(item => {
         const { name, scale, unit, digits } = describe(item), show = (value: number) => (value * scale).toFixed(digits) + unit;
         return <tr key={name}><th scope="row">{name}</th><td>{item.determined ? show(item.value) : 'Not determined'}</td><td>{item.determined ? show(item.sigma) : '–'}</td>{compare && <td>{show(item.truth!)}</td>}</tr>;

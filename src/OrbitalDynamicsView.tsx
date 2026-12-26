@@ -78,7 +78,7 @@ export default function OrbitalDynamicsView() {
       {field("Relative tolerance",tolerance,setTolerance,"Supported range: 1e-12 to 1e-3")}
     </section>
     <section style={{...panel,display:"grid",gap:12}}>
-      <h3 style={{margin:0,display:"flex",alignItems:"center",gap:9}}><Orbit size={18}/> Force model selection</h3>
+      <h3 aria-level={2} style={{margin:0,display:"flex",alignItems:"center",gap:9}}><Orbit size={18}/> Force model selection</h3>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12}}>
         {[
           ["Earth J2 oblateness",j2,setJ2],
@@ -111,7 +111,7 @@ export default function OrbitalDynamicsView() {
           ["Maximum step",result.perturbed.maxStepSeconds.toFixed(4)+" s"]
         ].map(([name,value])=><div key={name} style={{...panel,padding:16}}><span style={label}>{name.toUpperCase()}</span><strong style={{fontSize:19}}>{value}</strong></div>)}
       </div>
-      <section style={panel}><h3 style={{marginTop:0}}>Final propagated state</h3><b>Position (km)</b><p style={{color:"#c8c4d2",overflowWrap:"anywhere"}}>{result.perturbed.finalState.positionKm.map(v=>v.toFixed(6)).join(", ")}</p><b>Velocity (km/s)</b><p style={{color:"#c8c4d2",overflowWrap:"anywhere"}}>{result.perturbed.finalState.velocityKmS.map(v=>v.toFixed(9)).join(", ")}</p><pre style={{whiteSpace:"pre-wrap",color:"#b5b1c6"}}>{JSON.stringify({elapsedSeconds:result.perturbed.elapsedSeconds,relativeTolerance:result.perturbed.relativeTolerance,forceModel:result.perturbed.model},null,2)}</pre></section>
+      <section style={panel}><h3 aria-level={2} style={{marginTop:0}}>Final propagated state</h3><b>Position (km)</b><p style={{color:"#c8c4d2",overflowWrap:"anywhere"}}>{result.perturbed.finalState.positionKm.map(v=>v.toFixed(6)).join(", ")}</p><b>Velocity (km/s)</b><p style={{color:"#c8c4d2",overflowWrap:"anywhere"}}>{result.perturbed.finalState.velocityKmS.map(v=>v.toFixed(9)).join(", ")}</p><pre style={{whiteSpace:"pre-wrap",color:"#b5b1c6"}}>{JSON.stringify({elapsedSeconds:result.perturbed.elapsedSeconds,relativeTolerance:result.perturbed.relativeTolerance,forceModel:result.perturbed.model},null,2)}</pre></section>
     </>}
     <div style={{...panel,display:"flex",gap:10}}><AlertTriangle size={17} color="#fbbf24"/><div><b>Model fidelity and release boundary</b><p style={{color:"#c8c4d2",margin:"5px 0 0"}}>This first Aryaksha integration slice uses a client-side RK4 step-doubling integrator, J2, an exponential-atmosphere drag approximation scaled for solar activity, point-mass third-body terms and cylindrical eclipse SRP. Sun/Moon vectors are illustrative fixed inputs. It does not yet include high-accuracy ephemerides, full EOP, a calibrated atmosphere, high-degree gravity, penumbra, attitude coupling or independent reference-ephemeris validation. Educational use only; not flight-certified.</p></div></div>
   </div>;

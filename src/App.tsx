@@ -1,8 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowRight, Battery, BookOpen, Calculator, Check, CircleHelp, Cpu, Download, FolderOpen,
-  Gauge, Globe2, Info, Layers3, Library, Link2, Orbit, Play, Printer, Radio, RefreshCw, Rocket, Ruler, Save,
-  Satellite, Search, Settings2, Target, Thermometer, TriangleAlert, Wrench, Zap
+  Gauge, Globe2, Info, Layers3, Library, Link2, Menu, Orbit, Play, Printer, Radio, RefreshCw, Rocket, Ruler, Save,
+  Satellite, Search, Settings2, Target, Thermometer, TriangleAlert, Wrench, X, Zap
 } from 'lucide-react';
 const Earth3DScene = lazy(() => import('./Earth3DScene'));
 import NumberInput from './NumberInput';
@@ -92,6 +92,8 @@ const REVISIT_NOTES: Record<RevisitStatus, string> = {
   UNKNOWN_TARGET: 'The target is not recognised, so revisit cannot be calculated. Enter it as latitude, longitude.'
 };
 
+const HOME_TITLE = document.title;
+
 function App() {
   // A share link opens its mission straight away; otherwise the sample mission is shown.
   const [link] = useState(() => readMissionHash(window.location.hash));
@@ -155,6 +157,20 @@ function App() {
   // Any route to another workspace dismisses the navigation drawer.
   useEffect(() => { setMobileNavOpen(false); }, [view]);
 
+  const pageLabel = nav.find(item => item.id === view)?.label;
+  useEffect(() => {
+    document.title = view === 'mission' ? HOME_TITLE : `${pageLabel} | Aryaksha`;
+  }, [view, pageLabel]);
+
+  const mainRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeMenu = () => { setMobileNavOpen(false); menuButtonRef.current?.focus({ preventScroll: true }); };
+  // The menu sits after the page header in reading order, so opening it moves focus there.
+  useEffect(() => {
+    if (mobileNavOpen) menuRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+  }, [mobileNavOpen]);
+
   // Every workspace opens at its own heading, not at the last page's scroll position.
   // The mission form sits below the welcome section, so only the brand button lands above it.
   const openedView = useRef<View>(view);
@@ -167,6 +183,8 @@ function App() {
     const top = view === 'mission' && !goingHome.current && shell
       ? shell.getBoundingClientRect().top + window.scrollY - (header?.getBoundingClientRect().height ?? 0)
       : 0;
+    // Keyboard and screen-reader users continue from the new page, not from the control that opened it.
+    if (!goingHome.current) mainRef.current?.focus({ preventScroll: true });
     goingHome.current = false;
     window.scrollTo({ top, behavior: 'instant' });
   }, [view]);
@@ -323,6 +341,7 @@ function App() {
 
   return (
     <div className={['app-shell', view === 'simulation' && 'simulation-active', coachEnabled && 'coach-enabled'].filter(Boolean).join(' ')}>
+      <a className="skip-link" href="#workspace" onClick={event => { event.preventDefault(); mainRef.current?.focus(); }}>Skip to the workspace</a>
       <header className="topbar">
         <button className="brand" onClick={() => { goingHome.current = view !== 'mission'; window.scrollTo(0, 0); setView('mission'); setMobileNavOpen(false); }}>
           <span className="brand-mark"><AryakshaMark size={40} /></span>
@@ -339,11 +358,11 @@ function App() {
           </nav>
         )}
         <div className="engine-status"><span /> PHYSICS ENGINE <b>READY</b></div>
-        <div className="topbar-actions"><button className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}><Layers3 size={17} /><span>ALL WORKSPACES</span></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-label={`Context Coach ${coachEnabled ? "on" : "off"}`} aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>COACH {coachEnabled ? "ON" : "OFF"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>HELP · DEFINITIONS</span></button></div>
+        <div className="topbar-actions"><button ref={menuButtonRef} className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}>{mobileNavOpen ? <X size={18} /> : <Menu size={18} />}<span>ALL WORKSPACES</span><span className="menu-word">{mobileNavOpen ? 'Close' : 'Menu'}</span></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-label={`Context Coach ${coachEnabled ? "on" : "off"}`} aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>COACH {coachEnabled ? "ON" : "OFF"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>HELP · DEFINITIONS</span></button></div>
       </header>
 
       {view === 'mission' && <>
-      <section className="welcome-hero">
+      <section className="welcome-hero" aria-label="Welcome">
         <HeroInstrument />
         <div className="welcome-copy">
         <h1>Explore Space.<br />Learn by Doing.<br />Build What’s Next.</h1>
@@ -356,7 +375,7 @@ function App() {
           <button className="welcome-feature" onClick={() => { setView('mission'); document.querySelector('.shell')?.scrollIntoView({ behavior: 'smooth' }); }}><img src="/brand/icon-build.webp" width={96} height={96} alt="" /><span><b>Build Projects</b><small>Turn curiosity into practical engineering work.</small></span></button>
         </div>
       </section>
-      <section className="about-lab" id="about-aryaksha"><img className="about-satellite" src="/brand/satellite.webp" width={1200} height={900} loading="lazy" alt="Gold-foil satellite with four solar panels and a dish antenna" /><div className="about-copy"><h2>A Space Lab for the Next Generation</h2><p>Aryaksha brings space exploration and engineering tools into one accessible place. Explore satellite movement, investigate orbital mechanics, experiment with preliminary spacecraft mission design and understand the engineering trade-offs behind a mission.</p><p>Whether you are taking your first steps into space science or building practical aerospace skills, Aryaksha is designed to help you learn by doing.</p><div className="about-emblem"><AryakshaMark size={72} /><p>Our emblem is अ, the first letter of <i>aksha</i>, Sanskrit for axis. It leans 23.44°, the same tilt as Earth’s axis.</p></div><div className="about-values"><span><Rocket size={19}/> Student focused</span><span><Globe2 size={19}/> Explore space data</span><span><Wrench size={19}/> Hands-on tools</span></div><small className="about-disclaimer">Some tools use public orbital data; simulations are educational models, not flight-certified systems.</small></div></section>
+      <section className="about-lab" id="about-aryaksha" aria-label="About the lab"><img className="about-satellite" src="/brand/satellite.webp" width={1200} height={900} loading="lazy" alt="Gold-foil satellite with four solar panels and a dish antenna" /><div className="about-copy"><h2>A Space Lab for the Next Generation</h2><p>Aryaksha brings space exploration and engineering tools into one accessible place. Explore satellite movement, investigate orbital mechanics, experiment with preliminary spacecraft mission design and understand the engineering trade-offs behind a mission.</p><p>Whether you are taking your first steps into space science or building practical aerospace skills, Aryaksha is designed to help you learn by doing.</p><div className="about-emblem"><AryakshaMark size={72} /><p>Our emblem is अ, the first letter of <i>aksha</i>, Sanskrit for axis. It leans 23.44°, the same tilt as Earth’s axis.</p></div><div className="about-values"><span><Rocket size={19}/> Student focused</span><span><Globe2 size={19}/> Explore space data</span><span><Wrench size={19}/> Hands-on tools</span></div><small className="about-disclaimer">Some tools use public orbital data; simulations are educational models, not flight-certified systems.</small></div></section>
       </>}
       <div className="shell">
         {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
@@ -366,7 +385,7 @@ function App() {
             <div key={group} className="nav-group">
               <small>{group}</small>
               {nav.filter(item => item.group === group).map(item => (
-                <button key={item.id} data-context-label={item.label} className={view === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setView(item.id); setMobileNavOpen(false); }}>
+                <button key={item.id} data-context-label={item.label} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setView(item.id); setMobileNavOpen(false); }}>
                   {item.icon}<span>{item.label}</span>
                 </button>
               ))}
@@ -380,8 +399,8 @@ function App() {
           </div>
         </aside>
 
-        <main className="main">
-          <nav id="mobile-navigation" aria-label="Mobile navigation" aria-hidden={!mobileNavOpen} className={mobileNavOpen ? 'mobile-nav-panel is-open' : 'mobile-nav-panel'}>{nav.map(item => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { setView(item.id); setMobileNavOpen(false); }}>{item.icon}<span>{item.label}</span></button>)}</nav>
+        <main className="main" id="workspace" ref={mainRef} tabIndex={-1} aria-label={pageLabel}>
+          <nav id="mobile-navigation" ref={menuRef} onKeyDown={event => { if (event.key === 'Escape') closeMenu(); }} onBlur={event => { const next = event.relatedTarget; if (next && next !== menuButtonRef.current && !event.currentTarget.contains(next)) setMobileNavOpen(false); }} aria-label="Mobile navigation" aria-hidden={!mobileNavOpen} className={mobileNavOpen ? 'mobile-nav-panel is-open' : 'mobile-nav-panel'}>{nav.map(item => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { closeMenu(); setView(item.id); }}>{item.icon}<span>{item.label}</span></button>)}</nav>
           <div className="mission-strip">
             <div><small>ACTIVE MISSION</small><b>{mission.name}</b><span>{mission.type} · {mission.target}</span></div>
             <div className="mission-strip-actions">
@@ -422,7 +441,7 @@ function App() {
           {coachEnabled && <ContextCoach view={view} />}
         </main>
       </div>
-      {notice && <div className="toast" role="status"><Check size={15} /> {notice}</div>}
+      <div aria-live="polite">{notice && <div className="toast"><Check size={15} /> {notice}</div>}</div>
     </div>
   );
 }
@@ -742,7 +761,7 @@ function AnalysisView({ mission, orbit, geometry, power, thermal, comms, adcs, p
   return <div className="page">
     <PageHeader eyebrow="06 · ENGINEERING ANALYSIS" title="See where the spacecraft succeeds or fails." text="Every module consumes the mission, payload, spacecraft and orbit model. The models are labelled so students know what the numbers mean." />
     <div className="analysis-banner"><div><b>CONNECTED ENGINEERING MODEL</b><span>Changing one design variable recalculates the dependent modules.</span></div><div><strong style={geometry.passesWithinRequirement ? undefined : { color: 'var(--red)' }}>{geometry.passesWithinRequirement ? 'MISSION GEOMETRY PASS' : 'MISSION GEOMETRY FAIL'}</strong><small>Target: {mission.target} · {orbit.altitudeKm} km</small></div></div>
-    <div className="analysis-grid">{modules.map(module => <div className="analysis-card" key={module.title}><div className="analysis-card-head"><span>{module.icon}</span><b>{module.title}</b><em className={module.status ? 'status pass' : 'status fail'}>{module.status ? 'PASS' : 'FAIL'}</em></div>{module.metrics.map(([k,v]) => <div data-context-label={k} className="analysis-metric" key={k}><span className="result-label">{k}<HelpTip label={k} /></span><b>{v}</b></div>)}<p>{module.note}</p></div>)}</div>
+    <div className="analysis-grid">{modules.map(module => <div className="analysis-card" key={module.title}><div className="analysis-card-head"><span>{module.icon}</span><b role="heading" aria-level={2}>{module.title}</b><em className={module.status ? 'status pass' : 'status fail'}>{module.status ? 'PASS' : 'FAIL'}</em></div>{module.metrics.map(([k,v]) => <div data-context-label={k} className="analysis-metric" key={k}><span className="result-label">{k}<HelpTip label={k} /></span><b>{v}</b></div>)}<p>{module.note}</p></div>)}</div>
     <div className="coupling-card"><div className="panel-title"><RefreshCw size={16} /> DESIGN CHANGE → CONSEQUENCES</div><div className="coupling-flow" tabIndex={0} role="region" aria-label="How altitude affects the design"><span>Altitude {orbit.altitudeKm} km</span><ArrowRight size={15}/><span>Period {formatNumber(2*Math.PI*Math.sqrt(orbit.a**3/398600.4418)/60,2)} min</span><ArrowRight size={15}/><span>Footprint {formatNumber(geometry.footprintRadiusKm,1)} km</span><ArrowRight size={15}/><span>Revisit {formatNumber(geometry.revisitDays,2)} d</span></div></div>
   </div>;
 }
@@ -821,7 +840,30 @@ function InstructionsView(){
   </div>;
 }
 function GlossaryRow({entry}:{entry:GlossaryEntry}){return <div className="glossary-row"><div className="glossary-term"><b>{entry.term}</b>{entry.acronym&&<small>{entry.acronym}</small>}</div><p>{entry.definition}</p>{entry.calculation&&<div><small>CALCULATION</small><span>{entry.calculation}</span></div>}{entry.why&&<div><small>WHY IT MATTERS</small><span>{entry.why}</span></div>}<div className="glossary-meta"><span>{entry.units||'N/A'}</span><span>{entry.fidelity||'Engineering definition'}</span></div></div>}
-function HelpTip({label}:{label:string}){const entry=getGlossaryEntry(label);if(!entry)return null;return <span className="help-tip"><button type="button" aria-label={`Explain ${entry.term}`}><CircleHelp size={11}/></button><span className="help-popover"><strong>{entry.term}{entry.acronym?` · ${entry.acronym}`:''}</strong><span>{entry.definition}</span>{entry.calculation&&<small>{entry.calculation}</small>}</span></span>}
+function HelpTip({ label }: { label: string }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  const touched = useRef(false);
+  const id = useId();
+  // iPhone Safari does not focus a tapped button, so opening cannot rely on focus or hover alone.
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, [open]);
+  const entry = getGlossaryEntry(label);
+  if (!entry) return null;
+  return <span ref={root} className={open ? 'help-tip is-open' : 'help-tip'} onPointerEnter={event => { if (event.pointerType === 'mouse') setOpen(true); }} onPointerLeave={event => { if (event.pointerType === 'mouse') setOpen(false); }}>
+    <button type="button" aria-label={`Explain ${entry.term}`} aria-expanded={open} aria-describedby={id}
+      onPointerDown={event => { touched.current = event.pointerType !== 'mouse'; }}
+      onClick={() => setOpen(current => touched.current ? !current : true)}
+      onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setOpen(true); }} onBlur={() => setOpen(false)}><CircleHelp size={14} /></button>
+    <span className="help-popover" id={id}><strong>{entry.term}{entry.acronym ? ` · ${entry.acronym}` : ''}</strong><span>{entry.definition}</span>{entry.calculation && <small>{entry.calculation}</small>}</span>
+  </span>;
+}
 
 function ContextCoach({ view }: { view: View }) {
   const [expanded, setExpanded] = useState(false);
@@ -1046,7 +1088,7 @@ function ToolsView() {
   return <div className="page"><PageHeader eyebrow="10 · TOOLS" title="Engineering tools without leaving the lab." text="Use the calculator to reproduce a number from the simulation. This is intentionally local and API-free." /><div className="tools-grid"><ScientificCalculator /><Card title="Reference model chain" icon={<Cpu size={17}/>}><Flow items={['Requirements','Inputs','Physics model','State vector','Derived quantities','Verification']} /><div className="reference-list"><p><b>Keplerian:</b> transparent two-body propagation.</p><p><b>SGP4:</b> available in the preserved tracking engine for TLE-based satellite analysis.</p><p><b>Coordinates:</b> ECI → ECEF → WGS84 latitude/longitude/altitude.</p><p><b>Traceability:</b> animation and result sheets should read from the same propagated state.</p></div></Card></div></div>;
 }
 
-function Card({ title, icon, children }: { title:string; icon:React.ReactNode; children:React.ReactNode }) { return <section data-context-label={title} className="card"><div className="card-head"><span>{icon}</span><b>{title}</b></div>{children}</section>; }
+function Card({ title, icon, children }: { title:string; icon:React.ReactNode; children:React.ReactNode }) { return <section data-context-label={title} className="card"><div className="card-head"><span>{icon}</span><b role="heading" aria-level={2}>{title}</b></div>{children}</section>; }
 function fieldControlId(label:string) { return `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`; }
 function Field({ label, value, unit, type='text', onChange }: { label:string; value:string|number; unit?:string; type?:string; onChange:(v:string)=>void }) {
   const id = fieldControlId(label);

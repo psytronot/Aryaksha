@@ -424,7 +424,7 @@ export default function SatelliteTrackingView() {
 
       <div className="sat-track-grid">
         <section className="card">
-          <div className="card-head"><span><SatelliteIcon size={17} /></span><b>Satellite catalogue</b></div>
+          <div className="card-head"><span><SatelliteIcon size={17} /></span><b role="heading" aria-level={2}>Satellite catalogue</b></div>
           <div className="sat-track-source-controls">
             <label className="sat-track-field">
               <span>CATALOG GROUP</span>
@@ -478,7 +478,7 @@ export default function SatelliteTrackingView() {
         </section>
 
         <section className="card">
-          <div className="card-head"><span><MapPin size={17} /></span><b>Station & live look angles</b></div>
+          <div className="card-head"><span><MapPin size={17} /></span><b role="heading" aria-level={2}>Station & live look angles</b></div>
           <div className="sat-track-fields">
             <label className="sat-track-field"><span>LATITUDE · DEG</span><input type="number" min="-90" max="90" step="0.0001" value={lat} onChange={event => setLat(event.target.value)} /></label>
             <label className="sat-track-field"><span>LONGITUDE · DEG</span><input type="number" min="-180" max="180" step="0.0001" value={lon} onChange={event => setLon(event.target.value)} /></label>
@@ -493,7 +493,7 @@ export default function SatelliteTrackingView() {
             <div><small>SUBSATELLITE POINT</small><b>{current ? current.latitude.toFixed(2) + '°, ' + current.longitude.toFixed(2) + '°' : '—'}</b><span>Latitude / longitude</span></div>
           </div>
           <div className="sat-track-radio">
-            <div className="card-head"><span><Waves size={16} /></span><b>Radio Doppler estimate</b></div>
+            <div className="card-head"><span><Waves size={16} /></span><b role="heading" aria-level={2}>Radio Doppler estimate</b></div>
             <label className="sat-track-field"><span>NOMINAL FREQUENCY · MHz</span><input type="number" min="0.001" step="0.001" value={frequencyMHz} onChange={event => setFrequencyMHz(event.target.value)} /></label>
             <div className="sat-track-doppler-grid">
               <div><small>RANGE RATE</small><b>{current ? (current.rangeRateKmS >= 0 ? '+' : '') + current.rangeRateKmS.toFixed(3) + ' km/s' : '—'}</b></div>
@@ -512,7 +512,7 @@ export default function SatelliteTrackingView() {
       {error && <div className="sat-track-error" role="alert"><Activity size={15} /><span>{error}</span></div>}
 
       <section className="card sat-track-visual-card">
-        <div className="card-head"><span><Globe2 size={17} /></span><b>Orbital visualizer</b><small className="sat-track-count">SGP4 · NEXT 90 MIN</small></div>
+        <div className="card-head"><span><Globe2 size={17} /></span><b role="heading" aria-level={2}>Orbital visualizer</b><small className="sat-track-count">SGP4 · NEXT 90 MIN</small></div>
         <p className="sat-track-note">Live Earth-fixed ground track for the selected object. The line is split at the date line to avoid a false wraparound across the map.</p>
         <div className="sat-track-world-wrap">
           <svg className="sat-track-world" viewBox="0 0 720 360" role="img" aria-label="Equirectangular Earth map with predicted satellite ground track and ground station">
@@ -536,7 +536,7 @@ export default function SatelliteTrackingView() {
         </div>
         <div className="sat-track-world-legend"><span><i className="sat-track-world-line" /> Predicted ground track</span><span><i className="sat-track-world-current-key" /> Current satellite subpoint</span><span><i className="sat-track-world-station-key" /> Ground station</span></div>
         <div className="sat-track-timeline-head"><div><b>24-hour visibility timeline</b><span>{passes.length ? passes.length + ' predicted pass' + (passes.length === 1 ? '' : 'es') : 'Run pass prediction to populate windows'}</span></div><small>RELATIVE TO NOW · IST TABLE BELOW</small></div>
-        <svg className="sat-track-timeline" viewBox="0 0 720 96" role="img" aria-label="24-hour timeline of predicted satellite passes">
+        <svg className="sat-track-timeline" viewBox="0 0 720 96" role="group" aria-label="24-hour timeline of predicted satellite passes">
           {timelineTicks.map(hour => <g key={hour}><line x1={hour / 24 * 720} y1="12" x2={hour / 24 * 720} y2="76" className="sat-track-timeline-grid" /><text x={hour / 24 * 720} y="91" textAnchor={hour === 0 ? 'start' : hour === 24 ? 'end' : 'middle'}>{String(hour).padStart(2, '0') + ':00'}</text></g>)}
           <line x1="0" y1="44" x2="720" y2="44" className="sat-track-timeline-base" />
           {passes.map((pass, index) => {
@@ -544,7 +544,7 @@ export default function SatelliteTrackingView() {
             const endOffset = Math.max(startOffset, Math.min(passTimelineWindowMs, pass.los.getTime() - now.getTime()));
             const x = startOffset / passTimelineWindowMs * 720;
             const width = Math.max(4, (endOffset - startOffset) / passTimelineWindowMs * 720);
-            return <g key={pass.aos.toISOString()} className={selectedPassIndex === index ? 'sat-track-timeline-pass selected' : 'sat-track-timeline-pass'} role="button" tabIndex={0} aria-label={'Select pass ' + (index + 1)} onClick={() => setSelectedPassIndex(index)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') setSelectedPassIndex(index); }}><rect x={x} y="31" width={Math.min(width, 720 - x)} height="26" rx="5" /><text x={Math.min(714, x + Math.max(4, width / 2))} y="48" textAnchor="middle">{index + 1}</text><title>{'Pass ' + (index + 1) + ': ' + formatIST(pass.aos) + ' to ' + formatIST(pass.los) + '; peak ' + pass.maxElevation.toFixed(1) + '°'}</title></g>;
+            return <g key={pass.aos.toISOString()} className={selectedPassIndex === index ? 'sat-track-timeline-pass selected' : 'sat-track-timeline-pass'} role="button" tabIndex={0} aria-label={'Select pass ' + (index + 1)} onClick={() => setSelectedPassIndex(index)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedPassIndex(index); } }}><rect x={x} y="31" width={Math.min(width, 720 - x)} height="26" rx="5" /><text x={Math.min(714, x + Math.max(4, width / 2))} y="48" textAnchor="middle">{index + 1}</text><title>{'Pass ' + (index + 1) + ': ' + formatIST(pass.aos) + ' to ' + formatIST(pass.los) + '; peak ' + pass.maxElevation.toFixed(1) + '°'}</title></g>;
           })}
         </svg>
         <div className="sat-track-visual-foot"><span><i /> Selected pass</span><span>Times in pass table are shown in India Standard Time.</span></div>
@@ -553,7 +553,7 @@ export default function SatelliteTrackingView() {
       <div className="sat-track-lower-grid">
         <section className="card sat-track-pass-card">
           <div className="card-head">
-            <span><Clock3 size={17} /></span><b>Upcoming visibility windows</b>
+            <span><Clock3 size={17} /></span><b role="heading" aria-level={2}>Upcoming visibility windows</b>
             <small className="sat-track-count">{passes.length} passes · 24 h</small>
             <button className="sat-track-icon-button" title="Export pass predictions as CSV" aria-label="Export pass predictions as CSV" onClick={() => exportPassesCsv(passes, tracking?.name || 'Satellite')} disabled={!passes.length}><Download size={14} /></button>
           </div>
@@ -567,7 +567,7 @@ export default function SatelliteTrackingView() {
                   {passes.map((pass, index) => <option key={pass.aos.toISOString()} value={index}>Pass {String(index + 1).padStart(2, '0')} · {formatIST(pass.aos)} · peak {pass.maxElevation.toFixed(0)}°</option>)}
                 </select>
               </label>
-              <div className="sat-track-table-wrap">
+              <div className="sat-track-table-wrap" tabIndex={0} role="region" aria-label="Predicted passes">
                 <table className="sat-track-table">
                   <thead><tr><th>#</th><th>AOS · IST</th><th>PEAK</th><th>PEAK · IST</th><th>LOS · IST</th><th>DURATION</th></tr></thead>
                   <tbody>{passes.map((pass, index) => (
@@ -588,7 +588,7 @@ export default function SatelliteTrackingView() {
         </section>
 
         <section className="card sat-track-sky-card">
-          <div className="card-head"><span><Target size={17} /></span><b>Sky path</b><small className="sat-track-count">{selectedPass ? 'Pass ' + (selectedPassIndex + 1) : 'Polar view'}</small></div>
+          <div className="card-head"><span><Target size={17} /></span><b role="heading" aria-level={2}>Sky path</b><small className="sat-track-count">{selectedPass ? 'Pass ' + (selectedPassIndex + 1) : 'Polar view'}</small></div>
           <svg className="sat-track-sky" viewBox="0 0 224 224" role="img" aria-label="Polar sky plot with north at the top and elevation rings">
             <circle cx="112" cy="112" r="94" className="sat-track-sky-ring" />
             <circle cx="112" cy="112" r="62.7" className="sat-track-sky-ring" />

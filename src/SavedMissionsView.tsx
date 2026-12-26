@@ -50,7 +50,7 @@ export default function SavedMissionsView({ design, savedId, unsaved, onSave, on
 
     <div className="report-grid">
       <section data-context-label="Mission on screen" className="card">
-        <div className="card-head"><span><Save size={17} /></span><b>Mission on screen</b></div>
+        <div className="card-head"><span><Save size={17} /></span><b role="heading" aria-level={2}>Mission on screen</b></div>
         <h2 className="saved-name">{missionName(design)}</h2>
         <p className="saved-text">{status}</p>
         <div className="saved-actions">
@@ -59,7 +59,7 @@ export default function SavedMissionsView({ design, savedId, unsaved, onSave, on
         </div>
       </section>
       <section data-context-label="Share by link" className="card">
-        <div className="card-head"><span><Link2 size={17} /></span><b>Share by link</b></div>
+        <div className="card-head"><span><Link2 size={17} /></span><b role="heading" aria-level={2}>Share by link</b></div>
         {linkError ? <p role="alert" className="saved-text">There is no link yet. {linkError}</p> : <>
           <p className="saved-text">The link holds a copy of the whole design, so anyone who has it can read it. Changes you make later need a new link.</p>
           <div className="saved-link">
@@ -71,7 +71,7 @@ export default function SavedMissionsView({ design, savedId, unsaved, onSave, on
     </div>
 
     <section data-context-label="Saved in this browser" className="card saved-card">
-      <div className="card-head"><span><FolderOpen size={17} /></span><b>Saved in this browser</b></div>
+      <div className="card-head"><span><FolderOpen size={17} /></span><b role="heading" aria-level={2}>Saved in this browser</b></div>
       {alert && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>{alert}</span></div>}
       {!saved.missions.length && !saved.error && <p className="saved-text">No saved missions yet.</p>}
       {saved.missions.length > 0 && <ul className="saved-list">{saved.missions.map(item => {
