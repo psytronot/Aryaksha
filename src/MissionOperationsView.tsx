@@ -34,6 +34,9 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   return <Labelled label={label}>{id => <select id={id} value={value} onChange={event => onChange(event.target.value as T)}>{options.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select>}</Labelled>;
 }
 
+/** An hour of the day as 00:00, wrapped past midnight. */
+const hour = (h: number) => { const m = Math.round(h * 60) % 1440; return `${two(Math.floor(m / 60))}:${two(m % 60)}`; };
+
 function Timeline({ plan }: { plan: OperationsPlan }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
@@ -126,7 +129,7 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
   const [options, setOptions] = useState<Omit<OpsSettings, 'stations'>>({
     days: 3, captureMode: 'target', maxOffNadirDeg: 30, daylightOnly: mission.type === 'Earth Observation', priority: 'image', contactSetupS: 60, maxContactGapH: 12
   });
-  const [lifetime, setLifetime] = useState<LifetimeSettings>({ avoidanceMsPerYear: 2, disposalPerigeeKm: 200, reservePct: 10 });
+  const [lifetime, setLifetime] = useState<LifetimeSettings>({ avoidanceMsPerYear: 2, disposalPerigeeKm: 200, reservePct: 10, holdLocalTime: true });
   const [density, setDensity] = useState<DensityChoice>('cautious');
   const weather = useSpaceWeather();
   const activity = chosenActivity(weather, density, 'mission');
@@ -247,11 +250,13 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
           <NumberField label="AVOIDANCE ALLOWANCE" unit="m/s per year" value={lifetime.avoidanceMsPerYear} onChange={avoidanceMsPerYear => setLifetime(l => ({ ...l, avoidanceMsPerYear }))} />
           {(!budget || budget.disposalKind === 'lower') && <NumberField label="DISPOSAL PERIGEE" unit="km" value={lifetime.disposalPerigeeKm} onChange={disposalPerigeeKm => setLifetime(l => ({ ...l, disposalPerigeeKm }))} />}
           <NumberField label="RESERVE" unit="%" value={lifetime.reservePct} onChange={reservePct => setLifetime(l => ({ ...l, reservePct }))} />
+          {budget?.sunSynchronous && <Choice label="TIME OF DAY OVERHEAD" value={lifetime.holdLocalTime ? 'hold' : 'drift'} options={[['hold', 'Keep it the same'], ['drift', 'Let it drift']]} onChange={v => setLifetime(l => ({ ...l, holdLocalTime: v === 'hold' }))} />}
           <Choice label="AIR DENSITY" value={density} options={[['cautious', 'Medium, or live if higher'], ['live', 'Live space weather'], ['medium', 'Medium solar activity']]} onChange={setDensity} />
         </div>
         {budget ? <div>
           {[
             [`Holding altitude against drag, ${mission.lifetimeYears} years`, budget.dragMs], ['Avoiding collisions', budget.avoidanceMs],
+            ...(budget.sunSynchronous ? [['Keeping the same time of day overhead', budget.planeMs]] : []),
             [budget.disposalKind === 'lower' ? 'Lowering the orbit at end of life' : 'Raising to a storage orbit 300 km higher', budget.disposalMs], ['Reserve', budget.reserveMs]
           ].map(([name, value]) => <div className="stat-row" key={name}><span>{name}</span><b>{(value as number).toFixed(1)} m/s</b></div>)}
           <div className="stat-row"><span>Needed / available</span><b className={budget.marginMs >= 0 ? 'pass-text' : 'fail-text'}>{budget.requiredMs.toFixed(0)} / {budget.availableMs.toFixed(0)} m/s</b></div>
@@ -259,6 +264,7 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
         </div> : <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>{lifetimeIssue ?? 'Check the masses, propellant and Isp on the Spacecraft page.'}</span></div>}
       </div>
       <p className="ops-note" role="status">{perigeeKm > DRAG_CEILING_KM ? 'Air drag is not counted above 1,000 km, so space weather makes no difference to this budget.' : describeDensity(weather, density, 'mission', perigeeKm)}</p>
+      {budget?.sunSynchronous && <p className="ops-note">This orbit is Sun-synchronous: it crosses the equator near {hour(budget.sunSynchronous.ascendingHour)} local time going north and {hour(budget.sunSynchronous.ascendingHour + 12)} going south. The Sun’s gravity tilts it by about {Math.abs(budget.sunSynchronous.inclinationDegPerYear).toFixed(3)}° a year, and undoing that costs about {budget.sunSynchronous.upkeepMsPerYear.toFixed(1)} m/s a year. Without it, the light on the target slowly changes.</p>}
     </Card>
 
     {plan && <Card title="Schedule" icon={<CalendarClock size={17} />}><Schedule plan={plan} /></Card>}

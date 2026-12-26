@@ -22,6 +22,7 @@ The workspace covers pass and image scheduling, battery and recorder use over ti
 - **Battery and recorder:** rates are constant between events, so each interval is integrated exactly, including the moment a limit is reached. Battery efficiency applies to charging. An image is refused if it would take the battery below its depth-of-discharge limit or if the recorder is full.
 - **Delivery:** first in, first out.
 - **Propellant:** drag make-up from the exponential atmosphere in `src/orbitalLabDynamics.ts` at perigee, at medium solar activity, or at the live 81-day average when that is higher. Either one can also be chosen. Without the feed it is medium activity, an avoidance allowance, one disposal burn (or a 300 km raise above 2,000 km) and a percentage reserve.
+- **Keeping the local time:** added on 2026-12-26, after rebuilding NASA's EO-1 showed it was missing. When the orbit plane turns within 5% of the Sun's rate, the budget includes undoing the tilt caused by the Sun's gravity, at the local time set by the RAAN. It can be switched off for a satellite that lets its local time drift. Method and evidence: [REAL_MISSION_COMPARISON.md](REAL_MISSION_COMPARISON.md).
 
 ## Limits
 

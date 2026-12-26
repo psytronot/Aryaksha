@@ -4,7 +4,7 @@ The Fault Diagnosis workspace takes a telemetry log, decides whether something i
 
 ## Scope
 
-Seven subsystems: Power, Thermal, Attitude, Communications, Data handling, Payload and Propulsion. The library has 29 channels, 22 relations and 39 faults, and separates equipment faults from sensor faults. Everything runs in the browser. There is no API, no upload and no new dependency.
+Seven subsystems: Power, Thermal, Attitude, Communications, Data handling, Payload and Propulsion. The library has 29 channels, 22 relations, one stand-in relation and 39 faults, and separates equipment faults from sensor faults. Everything runs in the browser. There is no API, no upload and no new dependency.
 
 Automatic recovery commands are out of scope. Each fault lists a next check for a person to carry out.
 
@@ -15,6 +15,8 @@ Automatic recovery commands are out of scope. Each fault lists a next check for 
 3. **Isolate.** Each fault has a signature: the relations it must break, those it may break, and the direction. The result is every smallest set of up to three faults that explains all broken relations and contradicts no healthy one.
 
 A relation is **not tested** when a channel is missing, when the healthy period is too short or unsteady, or when an input never varied while healthy but varies later. A relation that was not tested again after the fault appeared does not clear any fault.
+
+**Without a load reading.** Many small satellites do not report load current, so the bus current balance cannot be tested. A weaker stand-in (P7) then checks that battery current follows array A + array B, on the assumption that the load stays the same. It uses the payload, transmitter and heater commands if the log has them. Without those, switching equipment as planned looks the same as a fault, and the page says so. The healthy period must include both sunlight and eclipse.
 
 No probability is shown, because the library has no failure rates to base one on.
 
@@ -44,9 +46,31 @@ Measured on 2026-12-23 with the built-in simulator (`src/faultSampleData.ts`), 1
 
 These results show that the method is consistent with its own model. The simulator and the library share the same assumptions, so they are not evidence of performance on a real spacecraft.
 
+### Real satellites
+
+Measured on 2026-12-26 with power telemetry from four BIRDS CubeSats (48 recordings of about one orbit, 31,725 readings, https://github.com/BIRDSOpenSource/EPS_dataset). `tests/realPowerLog.test.ts` repeats it, and Model Evaluation shows the results.
+
+- The satellites report five panel currents, battery current, voltage and temperature. Only the stand-in check P7 can run. It can notice 8 of the 39 faults. Everything else in the library is untested on real data.
+- Array A stands for the +X and -X panels and array B for the other three. The healthy period is the recording before.
+- P7 was designed on the 19 recordings made before August 2021: 3 alerts, one of them (21 May 2021) without a visible cause.
+- The other 25 recordings, all from TSURU, were kept aside. The first score was 8 alerts. Three came from healthy periods without eclipse, so P7 now refuses those. That rule was added after seeing the test recordings, so treat the later figure as slightly optimistic: 5 alerts, 4 not tested, 16 without an alert.
+- In all 5 alerts the eclipse load differs by 0.06 to 0.1 A from the recording before. The 26 August 2021 alert was raised by a minute of readings at zero. Whether the load changes were planned is not known.
+- The data has no time for any fault. Faults were therefore added by calculation to the second half of the 16 quiet recordings:
+
+| Added fault | Found |
+|---|---|
+| Extra load of 0.05, 0.1, 0.2 A | 1, 9, 15 of 16 |
+| Battery current sensor reads 0.05, 0.1, 0.2 A high | 2, 12, 16 of 16 |
+| Array A current sensor reads 30% low | 1 of 16 |
+| Array A current sensor reads zero | 15 of 16 |
+
+- The +Y panel of UGUISU and RAAVANA is dead from the first recording on. This is not detected: there is no healthy period to learn from and no sunlight reading, and the battery current agrees with what the other panels deliver.
+
 ## Limitations
 
-- Not validated on flight data. Educational and preliminary use only. The real OPS-SAT telemetry used for the anomaly detector ([TELEMETRY_DETECTOR.md](TELEMETRY_DETECTOR.md)) has only magnetometer and photodiode channels, one at a time, so no relation here can be tested with it. The BIRDS CubeSat power data (https://data.mendeley.com/datasets/8kp25ycf63/1, CC BY 4.0) comes closest, but it has no load current or charge level, and its satellites tumble, so their array current does not follow sunlight alone. A useful log would have, for example, battery current, load current and both array currents, with the time and cause of at least one known fault.
+- Educational and preliminary use only. One stand-in check has been tested on real satellites (above). The other relations have not.
+- Real data that was considered and not used: OPS-SAT ([TELEMETRY_DETECTOR.md](TELEMETRY_DETECTOR.md)) has only magnetometer and photodiode channels. The Rosetta housekeeping sets at ESA and NASA list gyro and star tracker rates, which would allow a test of A1, but no motor, battery or array current. They have not been downloaded. Kepler's published engineering data lists wheel speeds without motor current.
+- A log that would test the rest needs, on one time base and with ISO 8601 times: both array currents, load current, battery current, battery voltage, charge level and sunlight; the payload, transmitter and heater commands; and, if available, gyro rate, star tracker rate, wheel speed and wheel motor current. At least one reading per minute, several healthy orbits first, then the time and confirmed cause of at least one real fault, and permission to use it.
 - The healthy period must contain no fault. A steady fault that was present from the start is learned as normal.
 - One rotation axis, one battery, two arrays and one unit of each other type.
 - Momentum balance assumes no magnetorquer unloading during the log. Unloading looks like an external torque.

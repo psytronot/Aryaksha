@@ -186,11 +186,11 @@ describe('activity plan', () => {
 });
 
 describe('propellant budget', () => {
-  const lifetime = { avoidanceMsPerYear: 2, disposalPerigeeKm: 200, reservePct: 10 };
+  const lifetime = { avoidanceMsPerYear: 2, disposalPerigeeKm: 200, reservePct: 10, holdLocalTime: true };
 
   it('adds up, and supports exactly the lifetime its margin allows', () => {
     const budget = lifetimeBudget(mission, payload, spacecraft, sample, lifetime);
-    expect(budget.dragMs + budget.avoidanceMs + budget.disposalMs + budget.reserveMs).toBeCloseTo(budget.requiredMs, 9);
+    expect(budget.dragMs + budget.avoidanceMs + budget.planeMs + budget.disposalMs + budget.reserveMs).toBeCloseTo(budget.requiredMs, 9);
     const atLimit = lifetimeBudget({ ...mission, lifetimeYears: budget.supportedYears }, payload, spacecraft, sample, lifetime);
     expect(atLimit.marginMs).toBeCloseTo(0, 6);
   });

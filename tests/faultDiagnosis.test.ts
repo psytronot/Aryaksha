@@ -71,6 +71,25 @@ describe('fault diagnosis limits', () => {
     expect(d.coverage.isolable).toBeLessThan(faultCoverage(new Set(RELATIONS.map(r => r.id))).isolable);
   });
 
+  it('still checks the battery current when the load reading is missing', async () => {
+    const without = (faults: string[], seed = 2) => diagnoseTelemetryCsv(editCsv(sampleTelemetryCsv(faults, seed), (h, v) => h === 'load_current_a' ? null : v));
+    for (let seed = 1; seed <= 10; seed++) expect((await without([], seed)).verdict, `seed ${seed}`).toBe('NO_FAULT');
+    const load = await without(['unexpected-load']);
+    expect(load.relations.find(r => r.id === 'P1')).toMatchObject({ state: 'NOT_TESTED', reason: 'Missing load_current_a' });
+    expect(load.relations.find(r => r.id === 'P7')).toMatchObject({ state: 'BROKEN', direction: '-' });
+    expect(load.candidates.map(c => c.id).sort()).toEqual(['battery-current-sensor', 'unexpected-load']);
+    expect(load.warnings.join(' ')).toContain('command log');
+    // A real loss of array output must not look like a failed sensor.
+    for (const seed of [2, 4, 5]) expect((await without(['array-a-loss'], seed)).candidates.map(c => c.id)).toEqual(['array-a-loss']);
+    expect((await diagnoseTelemetryCsv(sampleTelemetryCsv())).relations.map(r => r.id)).not.toContain('P7');
+  });
+
+  it('does not learn the battery current from a healthy period without eclipse', async () => {
+    const csv = editCsv(sampleTelemetryCsv(), (h, v) => h === 'load_current_a' ? null : v).split('\n'), sunlight = csv[0].split(',').indexOf('sunlight');
+    const lit = [csv[0], ...csv.slice(1).filter(line => line.split(',')[sunlight] === '1')].join('\n');
+    expect((await diagnoseTelemetryCsv(lit)).relations.find(r => r.id === 'P7')).toMatchObject({ state: 'NOT_TESTED', reason: 'The healthy period must include both sunlight and eclipse' });
+  });
+
   it('does not test a relation whose conditions were never seen while healthy', async () => {
     // Payload off for the whole healthy period: its effect on load, data and processor is unknown.
     const csv = editCsv(sampleTelemetryCsv(), (h, v, row) => h === 'payload_on' && row > 0 && row <= 180 ? '0' : h === 'payload_current_a' && row > 0 && row <= 180 ? String(0.001 * (row % 7)) : v);

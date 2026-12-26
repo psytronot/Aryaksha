@@ -3,13 +3,14 @@ import {
   orbitFromAltitude, powerAnalysis, propulsionAnalysis, SIGMA, thermalAnalysis,
   type Mission, type Payload, type Spacecraft
 } from '../engineering';
-import { greenwichMeanSiderealAngle, solarSubpoint } from '../daynight';
-import { ecefToLla, elementsToState, MU, EARTH_RADIUS, propagateState } from '../orbit';
+import { greenwichMeanSiderealAngle, solarEciDirection, solarSubpoint } from '../daynight';
+import { ecefToLla, elementsToState, MU, EARTH_RADIUS, propagateState, SIMULATION_EPOCH } from '../orbit';
 import {
   activityIndex, atmosphericDensity, EARTH_J2, inCylindricalEclipse, j2Acceleration, propagatePerturbed, type Vec3
 } from '../orbitalLabDynamics';
 import { parseTle, propagateSgp4 } from '../tracking';
 import { contactWindows, countAccessPasses, type Station } from './accessSampling';
+import { raanForAscendingHour, sunSynchronous } from '../missionOperations';
 import type { Benchmark, BenchmarkResult } from './types';
 
 const RAD = Math.PI / 180;
@@ -267,6 +268,22 @@ export const benchmarks: Benchmark[] = [
     compute: () => ({
       reference: [3935.224], model: [maneuverDeltaV(orbitFromAltitude(191.34411, 0), 35781.34857, 0).totalDvMs]
     })
+  },
+  {
+    id: 'SSO-TILT', model: 'sun-sync', quantity: 'Tilt of a Sun-synchronous orbit in a year', setup: '705 km, 98.2°, crossing the equator at 22:15 local time going north',
+    evidence: 'EXACT', source: 'The Sun’s torque added up day by day, with the Sun’s true position', unit: '°',
+    tolerance: { kind: 'relative', value: 0.03 }, ifOutside: 'The yearly propellant for holding the local time would be wrong.',
+    compute: () => {
+      const orbit = { ...orbitFromAltitude(705, 98.2), raan: raanForAscendingHour(22.25) }, i = orbit.i * Math.PI / 180;
+      const n = Math.sqrt(MU / orbit.a ** 3), sunRate = 2 * Math.PI / (365.2422 * 86400);
+      let tilt = 0;
+      for (let day = 0; day < 365; day++) {
+        const sun = solarEciDirection(new Date(Date.parse(SIMULATION_EPOCH) + day * 86400000)), node = orbit.raan * Math.PI / 180 + sunRate * day * 86400;
+        const onNormal = Math.sin(i) * (Math.sin(node) * sun.x - Math.cos(node) * sun.y) + Math.cos(i) * sun.z;
+        tilt += 1.5 * sunRate ** 2 / n * onNormal * (Math.cos(node) * sun.x + Math.sin(node) * sun.y) * 86400;
+      }
+      return { reference: [tilt * 180 / Math.PI], model: [sunSynchronous(orbit)!.inclinationDegPerYear] };
+    }
   },
   {
     id: 'PRO-ROCKET', model: 'propulsion', quantity: 'Available ΔV', setup: 'Reference spacecraft, burn integrated in 20,000 steps',
