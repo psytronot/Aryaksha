@@ -28,7 +28,7 @@ test('primary engineering workflow connects design, simulation, analysis, verifi
     { button: 'Payload', heading: 'Turn the payload into spacecraft constraints.' },
     { button: 'Spacecraft', heading: 'Build the vehicle around the mission.' },
     { button: 'Orbit & Maneuver', heading: 'Make the orbital mechanics visible.' },
-    { button: 'Simulation', heading: 'Run the spacecraft, not a picture of it.' },
+    { button: 'Simulation', heading: 'Fly your spacecraft in simulation.' },
     { button: 'Engineering Analysis', heading: 'See where the spacecraft succeeds or fails.' },
     { button: 'Verification', heading: 'Prove the design meets the requirements.' },
     { button: 'Design Report', heading: 'A traceable preliminary spacecraft design.' }

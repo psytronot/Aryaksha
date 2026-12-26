@@ -1,0 +1,10 @@
+.legal-copy{padding:24px 28px}
+.legal-copy>*{max-width:68ch}
+.legal-copy h2{margin:30px 0 8px;font-size:20px;line-height:1.3}
+.legal-copy h2:first-child{margin-top:0}
+.legal-copy p,.legal-copy ul{margin:0 0 12px;font-size:16px;line-height:1.65;color:var(--muted-readable)}
+.legal-copy ul{padding-left:22px;list-style:disc}
+.legal-copy li{margin-bottom:6px}
+.legal-copy b{color:var(--text)}
+.legal-copy a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:800px){.legal-copy{padding:18px 16px}}

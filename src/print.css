@@ -4,7 +4,7 @@
   :root{--line:#c9c6bd;--muted:#45475c;--muted-readable:#45475c;--text:#14183a;--cyan:#14183a;--amber:#14183a}
   @page{margin:16mm 14mm}
   html,body{background:#fff!important}
-  .topbar,.sidebar,.mobile-nav-panel,.mission-strip,.context-coach,.toast,.help-tip,.no-print,.page button{display:none!important}
+  .topbar,.sidebar,.site-footer,.mobile-nav-panel,.mission-strip,.context-coach,.toast,.help-tip,.no-print,.page button{display:none!important}
   .print-only{display:block}
   .shell,.app-shell{display:block;min-height:0}
   .app-shell.app-shell.app-shell .main,.page{max-width:none;margin:0;padding:0}

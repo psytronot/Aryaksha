@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const EARTH_IMAGERY_SOURCES = {
   albedo: {
     id: 'nasa-blue-marble',
-    name: 'NASA Blue Marble: Next Generation — January 2004, topography and bathymetry',
+    name: 'NASA Blue Marble: Next Generation, January 2004, topography and bathymetry',
     url: 'https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/january/world.topo.bathy.200401.3x5400x2700.jpg',
     sourcePage: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/',
     credit: 'NASA Earth Observatory',
@@ -12,7 +12,7 @@ export const EARTH_IMAGERY_SOURCES = {
   },
   nightLights: {
     id: 'nasa-black-marble',
-    name: 'NASA Black Marble — 2016 Color, global 0.1° map',
+    name: 'NASA Black Marble, 2016 Color, global 0.1° map',
     url: 'https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg',
     sourcePage: 'https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/',
     credit: 'NASA Earth Observatory; Suomi NPP VIIRS data processed by NASA GSFC',
