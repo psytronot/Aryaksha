@@ -19,7 +19,8 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId('MAN-HOHMANN')).toContainText('AGREES');
     await expect(page.getByTestId('LNK-CONTACT')).toContainText('AGREES');
     await expect(page.getByTestId('ATM-800')).toContainText('AGREES');
-    await expect(page.getByRole('rowheader', { name: '4.5 (in use)' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Detector results by threshold' }).getByRole('rowheader', { name: '4.5 (in use)' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Detector results on real telemetry by threshold' }).getByRole('row', { name: /in use/ })).toContainText('77%');
     await fits();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export results' }).click();

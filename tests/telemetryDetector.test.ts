@@ -32,6 +32,7 @@ describe('telemetry detector', () => {
     ['a coarse sensor', (_, noise) => Math.round(20 + 0.4 * noise())],
     ['an on/off flag', k => k % 95 < 60 ? 1 : 0],
     ['solar current that is zero in every eclipse', (k, noise) => k % 95 < 60 ? 4 + 0.05 * noise() : 0],
+    ['a light sensor that peaks at a different height each turn', (k, noise) => { const wave = Math.sin(k / 10); return wave > 0 ? (0.8 + 0.2 * Math.sin(k / 170)) * wave + 0.003 * noise() : 0; }],
     ['a constant', () => 28],
     ['a counter', k => k]
   ])('raises no alarm on healthy %s', (_, value) => {
@@ -48,6 +49,18 @@ describe('telemetry detector', () => {
     const { events } = await analyzeTelemetryCsv(['timestamp,temp', ...rows].join('\n'));
     expect(events).toMatchObject([{ kind: 'FROZEN', readings: 30, start: new Date(200 * 60000).toISOString(), end: new Date(229 * 60000).toISOString() }]);
     expect((await analyzeTelemetryCsv(['timestamp,temp', ...[...rows].reverse()].join('\n'))).events).toEqual(events);
+  });
+
+  it('finds breaks in a smooth curve although every value is within the usual range', () => {
+    const broken = [200, 201, 202, 203, 310, 311, 312, 313, 420, 421, 422, 423];
+    const curve = (k: number, noise: () => number) => 3e-5 * Math.sin(k * k / 6000) + 2e-7 * noise();
+    expect(screen(channel(7, (k, noise) => broken.includes(k) ? 0 : curve(k, noise))).findings.map(item => [item.index, item.kind])).toEqual(broken.map(k => [k, 'JUMP']));
+    expect(screen(channel(7, curve)).findings).toEqual([]);
+  });
+
+  it('does not call it a jump when units switch on and off at their own pace', () => {
+    const values = channel(8, (k, noise) => 0.5 + (k % 47 < 20 ? 0.8 : 0) + (k % 130 < 70 ? 0.3 : 0) + 0.01 * noise());
+    expect(screen(values).findings.filter(item => item.kind === 'JUMP')).toEqual([]);
   });
 
   it('does not call a held value frozen when the channel often holds it', () => {
