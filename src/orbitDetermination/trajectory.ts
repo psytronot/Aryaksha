@@ -1,4 +1,4 @@
-import { propagatePerturbed, type DynamicsConfig, type OrbitState, type Vec3 } from '../orbitalLabDynamics';
+import { propagateBackwards, propagatePerturbed, type DynamicsConfig, type OrbitState, type Vec3 } from '../orbitalLabDynamics';
 import { congruence, type Matrix } from './linalg';
 import { combine, cross, dot, norm } from './observations';
 
@@ -14,10 +14,8 @@ export const toState = (y: number[]): OrbitState => ({ positionKm: [y[0], y[1], 
 export const shifted = (s: OrbitState, index: number, amount: number) => toState(toVector(s).map((v, i) => (i === index ? v + amount : v)));
 
 export function propagate(state: OrbitState, seconds: number, forces: DynamicsConfig, tolerance = TOLERANCE): OrbitState {
-  if (seconds >= 0) return seconds === 0 ? state : propagatePerturbed(state, seconds, forces, tolerance).finalState;
-  // Backwards by reversing the velocity. Exact for gravity and a steady push; drag is left out, so use this for first guesses only.
-  const reversed = (s: OrbitState): OrbitState => ({ positionKm: s.positionKm, velocityKmS: s.velocityKmS.map(v => -v) as Vec3 });
-  return reversed(propagatePerturbed(reversed(state), -seconds, { j2: forces.j2, constantAccelerationMS2: forces.constantAccelerationMS2 }, tolerance).finalState);
+  if (seconds === 0) return state;
+  return seconds > 0 ? propagatePerturbed(state, seconds, forces, tolerance).finalState : propagateBackwards(state, -seconds, forces, tolerance);
 }
 
 /** States at each of the given times, which must not decrease. */

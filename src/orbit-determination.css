@@ -7,7 +7,7 @@
 .od-panel p{max-width:80ch;margin:0;color:#c8c4d2;font-size:14px;line-height:1.6}
 .od-panel>p+*{margin-top:14px}
 .od-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
-.od-fields+.od-fields,.od-checks+.od-fields,.od-fields+.od-checks,.od-fields+label,.od-choice+*{margin-top:16px}
+.od-fields+.od-fields,.od-checks+.od-fields,.od-fields+.od-checks,.od-checks+.od-checks,.od-fields+label,.od-choice+*{margin-top:16px}
 .od-field{display:grid;align-content:start;gap:7px;min-width:0;color:#cbc7d6;font-size:13px}
 .od-field input,.od-field textarea{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #3a4178;border-radius:8px;background:#0f1433;color:var(--ivory);font-size:14px}
 .od-field textarea{min-height:88px;line-height:1.5;resize:vertical}
@@ -15,6 +15,7 @@
 .od-checks,.od-choice{display:flex;flex-wrap:wrap;gap:10px 22px;margin:0;padding:0;border:0;color:#ddd8e2;font-size:14px}
 .od-checks legend,.od-choice legend{float:left;margin-right:4px;padding:0;color:#cbc7d6}
 .od-checks label,.od-choice label{display:flex;align-items:center;gap:8px;min-height:28px;cursor:pointer}
+.od-checks label:has(:disabled){color:#aba8bd;cursor:default}
 .od input[type=checkbox],.od input[type=radio]{width:17px;height:17px;margin:0;accent-color:var(--verdigris)}
 .od :is(input,textarea,button,summary):focus-visible{outline:2px solid var(--verdigris);outline-offset:2px}
 .od-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}

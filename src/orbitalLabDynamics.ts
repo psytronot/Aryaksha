@@ -132,6 +132,15 @@ const rk4=(y:State6,h:number,cfg:DynamicsConfig):State6=>{
 const stateNorm=(y:State6):number=>Math.hypot(...y);
 
 export function propagatePerturbed(initial: OrbitState, durationSeconds: number, config: DynamicsConfig = {}, relativeTolerance = 1e-9, initialStepSeconds = 30): PropagationResult {
+  return integrate(initial,durationSeconds,config,relativeTolerance,initialStepSeconds,1);
+}
+
+/** Where the satellite was, a given time earlier. Every force is included, so going back and then forward returns to the start. */
+export function propagateBackwards(initial: OrbitState, durationSeconds: number, config: DynamicsConfig = {}, relativeTolerance = 1e-9): OrbitState {
+  return integrate(initial,durationSeconds,config,relativeTolerance,30,-1).finalState;
+}
+
+function integrate(initial: OrbitState, durationSeconds: number, config: DynamicsConfig, relativeTolerance: number, initialStepSeconds: number, direction: 1|-1): PropagationResult {
   const r=vec(initial.positionKm,"Initial position"),v=vec(initial.velocityKmS,"Initial velocity");
   if (!Number.isFinite(durationSeconds)||durationSeconds<0||durationSeconds>7*86400) throw new Error("Propagation duration must be between 0 and 604800 seconds.");
   if (!Number.isFinite(relativeTolerance)||relativeTolerance<1e-12||relativeTolerance>1e-3) throw new Error("Relative tolerance must be between 1e-12 and 1e-3.");
@@ -145,7 +154,7 @@ export function propagatePerturbed(initial: OrbitState, durationSeconds: number,
   while(t<durationSeconds){
     if(accepted+rejected>=200000) throw new Error("Adaptive integration exceeded the 200,000-step safety budget.");
     h=Math.min(h,durationSeconds-t);
-    const full=rk4(y,h,config),half1=rk4(y,h/2,config),half2=rk4(half1,h/2,config);
+    const full=rk4(y,direction*h,config),half1=rk4(y,direction*h/2,config),half2=rk4(half1,direction*h/2,config);
     const error=stateNorm(half2.map((value,i)=>(value-full[i])/15) as State6);
     const tolerance=relativeTolerance*Math.max(1,stateNorm(half2));
     if(error<=tolerance||h<=1e-6){

@@ -145,6 +145,8 @@ describe('estimating more than the orbit', { timeout: 60_000 }, () => {
   it('finds a steady push', () => {
     const push: Vec3 = [3e-6, -2e-6, 1e-6];
     const { estimate } = run({ arcHours: 12, intervalS: 60 }, { solveFor: { push: true } }, { j2: true, constantAccelerationMS2: push });
+    // The page gets the estimate from a worker, which can only send plain data.
+    expect(structuredClone(estimate)).toEqual(estimate);
     estimate.solved.forEach((s, i) => expect(Math.abs(s.value - push[i])).toBeLessThan(4 * s.sigma));
     expect(estimate.consistency).toBe('consistent');
   });

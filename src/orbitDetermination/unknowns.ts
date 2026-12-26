@@ -11,12 +11,13 @@ export type Biases = Record<string, StationBias>;
 /**
  * One value estimated with the orbit. All start at zero with a wide starting uncertainty, so a value the
  * data say nothing about stays near zero with a large uncertainty instead of breaking the fit.
+ * Plain data only: the page receives it from a worker.
  */
 export type Unknown = { startSigma: number } & (
   | { type: 'bias'; station: string; kind: MeasurementKind }
-  | { type: 'drag' | 'push'; axis: number; force: ForceParameter }
+  | { type: 'drag' | 'push'; axis: number }
 );
-export type ForceUnknown = Extract<Unknown, { force: ForceParameter }>;
+export type ForceUnknown = Extract<Unknown, { axis: number }>;
 
 /** Drag is estimated as the logarithm of its strength, which keeps it positive. This allows about 10 times either way at 2 sigma. */
 const DRAG_START_SIGMA = Math.log(10) / 2;
@@ -29,20 +30,26 @@ const addPush = (axis: number) => (forces: DynamicsConfig, amount: number): Dyna
   ...forces, constantAccelerationMS2: (forces.constantAccelerationMS2 ?? [0, 0, 0]).map((v, i) => (i === axis ? v + amount : v)) as Vec3
 });
 
-export function listUnknowns(solveFor: SolveFor, forces: DynamicsConfig, observations: Observation[]): Unknown[] {
+/** How an estimated force value changes the forces, and the step used for its numerical derivative. */
+export const forceParameter = ({ type, axis }: ForceUnknown): ForceParameter => (type === 'drag' ? { offset: 0.1, apply: scaleDrag } : { offset: 1e-7, apply: addPush(axis) });
+
+export function listUnknowns(solveFor: SolveFor, forces: DynamicsConfig, observations: Observation[], cautious = false): Unknown[] {
   const list: Unknown[] = [];
   if (solveFor.drag) {
     if (!forces.drag || !(forces.drag.cd > 0)) throw new Error('To estimate drag, turn on air drag in the estimator and enter a drag coefficient above zero.');
-    list.push({ type: 'drag', axis: 0, startSigma: DRAG_START_SIGMA, force: { offset: 0.1, apply: scaleDrag } });
+    list.push({ type: 'drag', axis: 0, startSigma: DRAG_START_SIGMA });
   }
-  if (solveFor.push) for (const axis of [0, 1, 2]) list.push({ type: 'push', axis, startSigma: PUSH_START_SIGMA, force: { offset: 1e-7, apply: addPush(axis) } });
+  if (solveFor.push) for (const axis of [0, 1, 2]) list.push({ type: 'push', axis, startSigma: PUSH_START_SIGMA });
   if (solveFor.stationBias) {
     for (const station of [...new Set(observations.map(o => o.station))].sort()) for (const kind of MEASUREMENT_KINDS) {
       if (observations.some(o => o.station === station && o[kind] !== undefined)) list.push({ type: 'bias', station, kind, startSigma: BIAS_START_SIGMA[kind] });
     }
   }
-  return list;
+  return cautious ? list.map(u => ({ ...u, startSigma: u.startSigma / (u.type === 'drag' ? 4 : 100) })) : list;
 }
+
+export const sameUnknown = (a: Unknown, b: Unknown) => a.type === b.type
+  && (a.type === 'bias' ? b.type === 'bias' && a.station === b.station && a.kind === b.kind : b.type !== 'bias' && a.axis === b.axis);
 
 /** Splits a solution vector into the orbit, the forces it moves under and the station biases. */
 export function unpack(vector: number[], unknowns: Unknown[], forces: DynamicsConfig) {
@@ -51,7 +58,7 @@ export function unpack(vector: number[], unknowns: Unknown[], forces: DynamicsCo
   unknowns.forEach((unknown, i) => {
     const value = vector[6 + i];
     if (unknown.type === 'bias') (biases[unknown.station] ??= {})[unknown.kind] = value;
-    else applied = unknown.force.apply(applied, value);
+    else applied = forceParameter(unknown).apply(applied, value);
   });
   return { state: toState(vector) as OrbitState, forces: applied, biases };
 }

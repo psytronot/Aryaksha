@@ -2,7 +2,7 @@ import type { DynamicsConfig, OrbitState } from '../orbitalLabDynamics';
 import { applyMatrix, invertSpd, type Matrix } from './linalg';
 import { MEASUREMENT_KINDS, normalisedDifference, type MeasurementKind, type Noise, type Observation, type Tracker } from './observations';
 import { DERIVATIVE_TOLERANCE, OFFSETS, shifted, toVector, trajectory } from './trajectory';
-import { listUnknowns, unpack, type Biases, type SolveFor, type Unknown } from './unknowns';
+import { forceParameter, listUnknowns, sameUnknown, unpack, type Biases, type SolveFor, type Unknown } from './unknowns';
 
 /** Measured minus predicted, divided by the expected noise. */
 export type Residual = { timeMs: number; station: string; kind: MeasurementKind; value: number; used: boolean };
@@ -17,8 +17,8 @@ export type BatchFit = {
   reducedChiSquare: number; degreesOfFreedom: number;
 };
 export type EstimationSetup = { observations: Observation[]; tracker: Tracker; forces: DynamicsConfig; noise: Noise; rejectSigma: number; solveFor?: SolveFor;
-  /** Stop once the first round settles, for a start that a fuller fit will improve. */
-  rough?: boolean };
+  /** For a short stretch: keeps the extra values close to zero unless the data insist, so the orbit cannot run away. */
+  cautious?: boolean };
 
 const MAX_ITERATIONS = 25;
 const MAX_ROUNDS = 12;
@@ -56,7 +56,7 @@ function sensitivity(vector: number[], { observations, tracker, noise, unknowns,
     if (unknown.type === 'bias') columns.push(observations.flatMap((o, i) => MEASUREMENT_KINDS.filter(kind => o[kind] !== undefined).map(kind =>
       (o.station === unknown.station && kind === unknown.kind ? normalisedDifference(kind, 1, 0, elevations[i], noise) : 0))));
     else {
-      const { offset, apply } = unknown.force;
+      const { offset, apply } = forceParameter(unknown);
       columns.push(compare(trajectory(state, times, apply(forces, offset), DERIVATIVE_TOLERANCE), trajectory(state, times, apply(forces, -offset), DERIVATIVE_TOLERANCE), offset));
     }
   }
@@ -97,12 +97,23 @@ function normalEquations(partials: Matrix, residuals: Residual[], at: number[], 
 
 /**
  * Weighted least squares over the whole arc with Levenberg-Marquardt damping. Once the fit settles,
- * measurements far outside the expected noise are set aside and the fit is repeated.
+ * measurements far outside the expected noise are set aside and the fit is repeated. An earlier fit of part
+ * of the arc is used as the start when it matches the measurements better: one short pass can mislead.
  */
-export function fitBatch(start: OrbitState, setup: EstimationSetup): BatchFit {
-  const unknowns = listUnknowns(setup.solveFor ?? {}, setup.forces, setup.observations), problem: Problem = { ...setup, unknowns };
-  let solution = [...toVector(start), ...unknowns.map(() => 0)], damping = 0, converged = false, iterations = 0;
-  let residuals = evaluate(solution, problem);
+export function fitBatch(start: OrbitState, setup: EstimationSetup, earlier?: Pick<BatchFit, 'state' | 'unknowns' | 'values'>): BatchFit {
+  const unknowns = listUnknowns(setup.solveFor ?? {}, setup.forces, setup.observations, setup.cautious), problem: Problem = { ...setup, unknowns };
+  const fresh = [...toVector(start), ...unknowns.map(() => 0)];
+  let solution = fresh, damping = 0, converged = false, iterations = 0;
+  let residuals = evaluate(fresh, problem);
+  if (earlier) {
+    const continued = [...toVector(earlier.state), ...unknowns.map(unknown => earlier.values[earlier.unknowns.findIndex(other => sameUnknown(other, unknown))] ?? 0)];
+    try {
+      const other = evaluate(continued, problem), miss = (list: Residual[]) => median(list.map(r => Math.abs(r.value)));
+      if (miss(other) <= miss(residuals)) { solution = continued; residuals = other; }
+    } catch {
+      // The earlier orbit hits Earth on the way. Keep the first guess.
+    }
+  }
   if (residuals.length < 7) throw new Error('At least seven measured values are needed to estimate six orbit values and check the fit.');
   let used = residuals.map(() => true);
   const mark = (list: Residual[]) => list.map((r, i) => ({ ...r, used: used[i] }));
@@ -147,7 +158,6 @@ export function fitBatch(start: OrbitState, setup: EstimationSetup): BatchFit {
       }
       if (!accepted) break;
     }
-    if (setup.rough) break;
     if (limits && round < ROBUST_ROUNDS - 1) {
       const now = typicalSizes(residuals);
       if ([...limits].some(([kind, size]) => now.get(kind)! < 0.8 * size)) continue;

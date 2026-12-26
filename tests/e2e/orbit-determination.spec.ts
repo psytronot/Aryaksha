@@ -27,6 +27,23 @@ test('warns when the estimator leaves out a force', async ({ page }) => {
   await expect(page.getByText('The orbit does not explain the data')).toBeVisible(solved);
 });
 
+test('finds station biases and drag it was not told about', async ({ page }) => {
+  await open(page);
+  await page.getByLabel('Altitude (km)').fill('350');
+  await page.getByLabel('Station range bias, up to (m)').fill('500');
+  await expect(page.getByLabel(/^Drag coefficient \(needs/)).toBeDisabled();
+  await page.getByRole('group', { name: 'The satellite feels' }).getByLabel('Air drag').check();
+  await page.getByRole('group', { name: 'The estimator models' }).getByLabel('Air drag').check();
+  await page.getByLabel('Satellite’s drag coefficient').fill('3');
+  const also = page.getByRole('group', { name: 'Also estimate' });
+  await also.getByLabel('Station biases').check();
+  await also.getByLabel('Drag coefficient').check();
+  await page.getByRole('button', { name: 'Estimate orbit' }).click();
+  await expect(page.getByText(/^Position known to/)).toBeVisible(solved);
+  await expect(page.getByRole('row', { name: /^Drag coefficient (2\.9|3\.0)/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /^Svalbard, range -?\d/ })).toBeVisible();
+});
+
 test('reads a tracking file and explains bad input', async ({ page }) => {
   await open(page);
   await page.getByLabel('My tracking file').check();
@@ -38,6 +55,8 @@ test('reads a tracking file and explains bad input', async ({ page }) => {
   await page.getByRole('button', { name: 'Estimate orbit' }).click();
   await expect(page.getByRole('alert')).toContainText('Row 2: the timestamp must be UTC');
 
+  // This file was made with straight-line geometry.
+  await page.getByLabel('Include travel time and the effect of the air').uncheck();
   await input.setInputFiles({ name: 'tracking.csv', mimeType: 'text/csv', buffer: readFileSync('tests/fixtures/orbit-determination-observations.csv') });
   await page.getByRole('button', { name: 'Estimate orbit' }).click();
   await expect(page.getByText(/^Position known to/)).toBeVisible(solved);

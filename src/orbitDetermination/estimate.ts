@@ -3,7 +3,7 @@ import { fitBatch, reducedChiSquareLimits, type BatchFit, type EstimationSetup }
 import { runFilter, type FilterRun } from './filter';
 import { initialOrbit } from './initialOrbit';
 import { congruence, type Matrix } from './linalg';
-import { removeBiases, type Biases, type ForceUnknown, type SolveFor } from './unknowns';
+import { forceParameter, removeBiases, type Biases, type ForceUnknown, type SolveFor } from './unknowns';
 import { cross, type MeasurementKind, dot, MAX_ARC_HOURS, norm, Tracker, type Noise, type Observation, type Station } from './observations';
 import { positionDifferenceM, positionSigmasM, propagate, propagateWithTransition } from './trajectory';
 
@@ -57,18 +57,41 @@ function solvedValues({ unknowns, values, fullCovariance, forces }: BatchFit, tr
   });
 }
 
-/** Fits a short stretch first and lets it grow, so the first guess never has to predict far ahead. */
-function fitGrowing(start: OrbitState, fromMs: number, toMs: number, setup: EstimationSetup): BatchFit {
+const PASS_GAP_MS = 600_000, CLOSE_PASSES = 4;
+
+/**
+ * Fits a short stretch first and lets it grow, so the first guess never has to predict far ahead. The first
+ * passes join one at a time, nearest first, because an orbit from one or two passes is still a poor predictor.
+ * Each stretch is solved for the orbit at its own first observation: a state hours outside the data is far
+ * harder to pin down. The start applies at `startMs`.
+ */
+function fitGrowing(start: OrbitState, startMs: number, fromMs: number, toMs: number, setup: EstimationSetup): BatchFit {
   const all = setup.observations, firstMs = all[0].timeMs, lastMs = all[all.length - 1].timeMs;
-  let low = fromMs, high = toMs, state = start;
+  let low = fromMs, high = toMs, earlier: { fit: BatchFit; atMs: number } | undefined;
   for (;;) {
     const window = all.filter(o => o.timeMs >= low && o.timeMs <= high), whole = window.length === all.length;
-    const fit = fitBatch(state, { ...setup, observations: window, solveFor: undefined, rough: whole && setup.solveFor !== undefined });
-    if (whole) return setup.solveFor ? fitBatch(fit.state, setup) : fit;
-    state = fit.state;
-    const reach = Math.max(high - low, 1_200_000) * 2;
-    low = Math.max(firstMs, low - reach);
-    high = Math.min(lastMs, high + reach);
+    const fit: BatchFit = fitBatch(
+      propagate(start, (window[0].timeMs - startMs) / 1000, setup.forces),
+      { ...setup, observations: window, tracker: setup.tracker.startingAt(window[0].timeMs), cautious: !whole },
+      earlier && { ...earlier.fit, state: propagate(earlier.fit.state, (window[0].timeMs - earlier.atMs) / 1000, earlier.fit.forces) });
+    if (whole) return fit;
+    earlier = { fit, atMs: window[0].timeMs };
+    if (window.filter((o, i) => i > 0 && o.timeMs - window[i - 1].timeMs > PASS_GAP_MS).length + 1 < CLOSE_PASSES) {
+      const before = all.filter(o => o.timeMs < low).length - 1, after = all.findIndex(o => o.timeMs > high);
+      if (after < 0 || (before >= 0 && low - all[before].timeMs < all[after].timeMs - high)) {
+        let i = before;
+        while (i > 0 && all[i].timeMs - all[i - 1].timeMs <= PASS_GAP_MS) i--;
+        low = all[i].timeMs;
+      } else {
+        let i = after;
+        while (i < all.length - 1 && all[i + 1].timeMs - all[i].timeMs <= PASS_GAP_MS) i++;
+        high = all[i].timeMs;
+      }
+    } else {
+      const reach = Math.max(high - low, 1_200_000) * 2;
+      low = Math.max(firstMs, low - reach);
+      high = Math.min(lastMs, high + reach);
+    }
   }
 }
 
@@ -89,7 +112,7 @@ export function estimateOrbit(input: EstimationInput): Estimate {
   const filterStart = input.startState ?? first!.state, filterStartS = first?.timeS ?? 0;
   const passTimes = first?.pass.observations;
   const batch = fitGrowing(
-    propagate(filterStart, -filterStartS, input.forces),
+    filterStart, epochMs + filterStartS * 1000,
     passTimes ? passTimes[0].timeMs : epochMs,
     passTimes ? passTimes[passTimes.length - 1].timeMs : lastMs, setup);
   // The filter only follows the orbit, so it is given the forces and biases the full fit found.
@@ -104,7 +127,7 @@ export function estimateOrbit(input: EstimationInput): Estimate {
   // Force values keep their uncertainty after tracking stops, so it is carried forward with the orbit.
   const forceIndex = batch.unknowns.flatMap((u, i) => (u.type === 'bias' ? [] : [i]));
   const keep = [0, 1, 2, 3, 4, 5, ...forceIndex.map(i => 6 + i)];
-  const parameters = forceIndex.map(i => (batch.unknowns[i] as ForceUnknown).force);
+  const parameters = forceIndex.map(i => forceParameter(batch.unknowns[i] as ForceUnknown));
   let covariance: Matrix = keep.map(i => keep.map(j => batch.fullCovariance[i][j]));
   for (const hoursAfterLast of [0, 6, 24]) {
     const target = lastMs + hoursAfterLast * 3_600_000;

@@ -13,7 +13,7 @@ const distanceKm = (a: OrbitState, b: OrbitState) => size(a.positionKm.map((x, i
 describe('real tracking of the W3B satellite', { timeout: 60_000 }, () => {
   const stations = parseStations('Fucino, 41.977496, 13.600423, 671.35\nKumsan, 36.124762, 127.487167, 180.55\nUralla, -30.632948, 151.565053, 1163.27\nPretoria, -25.88549, 27.707449, 1566.63\nCastleRock, 39.276448, -104.806353, 2095.38');
   const observations = parseObservationsCsv(read('w3b-tracking.csv'));
-  // Orekit's W3B test (OrbitDeterminationTest) with its full force model. State moved from EME2000 to TEME with Astropy.
+  // Orekit's W3B test (NumericalOrbitDeterminationTest) with its full force model. State moved from EME2000 to TEME with Astropy.
   const orekit = {
     timeMs: Date.parse('2010-11-02T02:56:15.690Z'),
     state: { positionKm: [-40517.52604805, -10003.56470921, 162.82414204], velocityKmS: [0.76258425, -1.47467266, 0.05560879] } as OrbitState,

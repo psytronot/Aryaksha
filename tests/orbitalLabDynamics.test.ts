@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   altitudeAboveEllipsoidKm, atmosphericDensity, compareTwoBodyPerturbed, inCylindricalEclipse,
-  j2Acceleration, MU_EARTH_KM3_S2, propagatePerturbed, thirdBodyAcceleration
+  j2Acceleration, MU_EARTH_KM3_S2, propagateBackwards, propagatePerturbed, thirdBodyAcceleration
 } from "../src/orbitalLabDynamics";
 
 const circularState = { positionKm: [7000,0,0] as [number,number,number], velocityKmS: [0,Math.sqrt(MU_EARTH_KM3_S2/7000),0] as [number,number,number] };
@@ -12,6 +12,12 @@ describe("Orbital Lab dynamics integration", () => {
     expect(a.every(Number.isFinite)).toBe(true);
     expect(a[0]).toBeLessThan(0);
     expect(Math.abs(a[1])).toBeLessThan(1e-15);
+  });
+  it("returns to the start when it goes back and then forward, with every force on", () => {
+    const low={positionKm:[6728,0,0] as [number,number,number],velocityKmS:[0,1,7.63] as [number,number,number]};
+    const forces={j2:true,drag:{cd:3,areaM2:2,massKg:500},constantAccelerationMS2:[1e-6,0,0] as [number,number,number]};
+    const again=propagatePerturbed(propagateBackwards(low,20000,forces,1e-12),20000,forces,1e-12).finalState;
+    expect(Math.hypot(...again.positionKm.map((x,i)=>x-low.positionKm[i]))).toBeLessThan(1e-4);
   });
   it("matches the published standard atmosphere and never jumps or rises with altitude", () => {
     // Values as printed in NASA GMAT's EarthExponentialAtmosphereData.txt.
