@@ -1,18 +1,13 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createArmillary, createLights, createMaterials, createSatellite, disposeTree } from './models';
-import { createOrbitRing, HERO_POSE, placeSatellite } from './scene';
-
-/** Software rasterisers (no usable GPU) keep the still image: animating there would only burn CPU. */
-function usesSoftwareRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext) {
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
-  return info ? /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) : false;
-}
+import { createOrbitRing, HERO_POSE, placeSatellite, usesSoftwareRenderer } from './scene';
 
 export function startHeroScene(host: HTMLElement, onReady: () => void, onLost: () => void): () => void {
   const small = window.matchMedia('(max-width: 800px)').matches;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  // Without a usable GPU, keep the still image.
   if (usesSoftwareRenderer(renderer.getContext()) && !(window as { __forceHero3d?: boolean }).__forceHero3d) {
     renderer.dispose();
     renderer.forceContextLoss();

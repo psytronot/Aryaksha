@@ -3,6 +3,7 @@ import { Globe2, Link2, Orbit, Play, Search, ShieldAlert, SlidersHorizontal, Tar
 import { targetCoordinates, type Mission, type OrbitDesign, type Payload } from '../engineering';
 import { generateContinuousGroundTrack } from '../tracking';
 import { Constellation, coverageStepS, coverageStudy, runInSlices, sensorError, type CoverageResult, type GroundPoint, type Sensor, GRID_LAT_STEP, GRID_LON_STEP } from './coverage';
+import { ButtonProgress } from '../interfaceMotion';
 import { sizeSearch, type SizingResult } from './sizing';
 import { patternGeometry, walkerError, walkerSlots, type PatternGeometry, type WalkerDesign } from './walker';
 import { Card, Choice, duration, km, mapX, mapY, NumberField, percent, SlotMap, Stat, TextField, WorldMap } from './parts';
@@ -114,8 +115,8 @@ export default function DesignPanel({ mission, payload, orbit, place, setPlace, 
 
     {issue && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>{issue}</span></div>}
     <div className="fleet-actions">
-      <button type="button" className="fleet-main" disabled={!!issue || !!busy} onClick={() => study && void check(study, new Set())}><Play size={15} /> Check coverage</button>
-      <button type="button" className="fleet-button" disabled={!!searchIssue || !!busy} onClick={() => study && void search(study)}><Search size={15} /> Find the smallest constellation</button>
+      <button type="button" className="fleet-main" disabled={!!issue || !!busy} onClick={() => study && void check(study, new Set())}>{busy && busy.task !== 'Trying sizes' && <ButtonProgress fraction={busy.fraction} />}<Play size={15} /> Check coverage</button>
+      <button type="button" className="fleet-button" disabled={!!searchIssue || !!busy} onClick={() => study && void search(study)}>{busy?.task === 'Trying sizes' && <ButtonProgress fraction={busy.fraction} />}<Search size={15} /> Find the smallest constellation</button>
       <span role="status">{busy ? `${busy.task}… ${Math.round(busy.fraction * 100)}%` : stale ? 'The settings have changed. Check coverage again to update the results.' : ''}</span>
     </div>
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, Cpu, Orbit, RefreshCw } from 'lucide-react';
 import { runOrbitAnalysis, wakeOrbitEngine } from './orbitEngine';
+import { ButtonProgress } from './interfaceMotion';
 
 type Result = {
   valid: boolean; engine: string; engineVersion: string; fidelity: string; assumptions: string[];
@@ -47,11 +48,12 @@ export default function MissionAnalysisView({ initialAltitudeKm = 550, initialIn
       <div><label style={label}>INCLINATION (DEG)</label><input style={inputStyle} aria-label="Orbit inclination in degrees" type="number" min="0" max="180" value={inclinationDeg} onChange={e => setInclinationDeg(e.target.value)} /></div>
       <div><label style={label}>ECCENTRICITY</label><input style={inputStyle} aria-label="Orbit eccentricity" type="number" min="0" max=".999" step=".001" value={eccentricity} onChange={e => setEccentricity(e.target.value)} /></div>
       <div><label style={label}>PROPAGATION TIME FROM J2000 TAI (SECONDS)</label><input style={inputStyle} aria-label="Propagation time in seconds" type="number" min="0" max="604800" step="60" value={elapsedSeconds} onChange={e => setElapsedSeconds(e.target.value)} /></div>
-      <div style={{ display: 'flex', alignItems: 'end' }}><button style={buttonStyle} type="button" onClick={runAnalysis} disabled={busy}>{busy ? <RefreshCw size={16} /> : <Activity size={16} />}{busy ? 'Running…' : 'Run analysis'}</button></div>
+      <div style={{ display: 'flex', alignItems: 'end' }}><button style={buttonStyle} type="button" onClick={runAnalysis} disabled={busy}>{busy && <ButtonProgress />}{busy ? <RefreshCw size={16} className="busy-spin" /> : <Activity size={16} />}{busy ? 'Running…' : 'Run analysis'}</button></div>
     </div>
     {busy && <div role="status" style={{ ...panel, color: '#c8c4d2' }}>{starting ? `The ${starting === 'server' ? 'Aryaksha server' : 'orbit engine'} was asleep and is starting up. This usually takes about a minute, and your analysis will run by itself.` : 'Contacting the orbit engine…'}</div>}
+    {busy && <div aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(165px,1fr))', gap: 12 }}>{Array.from({ length: 6 }, (_, index) => <span key={index} className="skeleton is-tile" />)}</div>}
     {errorMessage && <div role="alert" style={{ ...panel, borderColor: '#b45353', color: '#fecaca', display: 'flex', gap: 10 }}><AlertTriangle size={18} /><span>{errorMessage}</span></div>}
-    {result && <>
+    {result && <div className="hand-off" style={{ display: 'grid', gap: 18 }}>
       <div style={{ ...panel, display: 'flex', gap: 12 }}><CheckCircle2 size={22} color="#34d399" /><div><strong>Analysis completed · {result.engine}</strong><p style={{ color: '#c8c4d2', marginBottom: 0 }}>{result.fidelity}. Only Newtonian central gravity is enabled; this is not a high-fidelity perturbed-orbit solution.</p></div></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(165px,1fr))', gap: 12 }}>
         {[
@@ -65,7 +67,7 @@ export default function MissionAnalysisView({ initialAltitudeKm = 550, initialIn
       </div>
       <div style={panel}><h3 aria-level={2} style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><Cpu size={17} /> Propagated state · {result.state.elapsedSeconds.toFixed(1)} s</h3><p style={{ color: '#c8c4d2' }}>Epoch {result.state.epoch} {result.state.timeScale} · Frame {result.state.frame}</p><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12 }}><div><b>Position (km)</b><p style={{ color: '#c8c4d2', overflowWrap: 'anywhere' }}>{result.state.positionKm.map(v => v.toFixed(3)).join(', ')}</p></div><div><b>Velocity (km/s)</b><p style={{ color: '#c8c4d2', overflowWrap: 'anywhere' }}>{result.state.velocityKmS.map(v => v.toFixed(6)).join(', ')}</p></div></div></div>
       <div style={panel}><h3 aria-level={2} style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}><Cpu size={17} /> Engine integration status</h3><b>Current computation</b><p style={{ color: '#c8c4d2', margin: '4px 0 12px' }}>{result.comparison.note}</p><b>Orekit adapter</b><p style={{ color: '#c8c4d2', margin: '4px 0 12px' }}>{result.engine.toLowerCase().includes('orekit') && result.comparison.engineAdapter === 'orekit-http' ? 'Connected: this result came from the Orekit numerical-propagation service.' : 'The Orekit engine was not confirmed; do not use this result as an Orekit result.'}</p><b>GMAT / STK / FreeFlyer</b><p style={{ color: '#c8c4d2', margin: '4px 0 0' }}>GMAT, STK and FreeFlyer remain future optional adapters; their runtimes, APIs and applicable licenses must be available on their compute hosts first.</p></div>
-    </>}
+    </div>}
     {!busy && !result && !errorMessage && <div style={{ ...panel, display: 'flex', gap: 12 }}><Orbit size={20} color="#7fd6be" /><div><b>Phase 01 scope</b><p style={{ color: '#c8c4d2', marginBottom: 0 }}>Validated input → Orekit numerical propagation → timestamped EME2000 state vector and orbital metrics. The current force model is Newtonian central gravity only.</p></div></div>}
     <div style={{ ...panel, display: 'flex', gap: 10 }}><AlertTriangle size={17} color="#fbbf24" /><div><b>Engineering fidelity notice</b><p style={{ color: '#c8c4d2', margin: '5px 0 0' }}>Educational preliminary analysis only. The current numerical force model includes Newtonian central gravity only. It excludes J2, atmospheric drag, solar radiation pressure, third-body effects, manoeuvre execution and covariance propagation. Do not use it for operational flight decisions.</p></div></div>
   </div>;

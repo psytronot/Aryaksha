@@ -3,6 +3,7 @@ import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from "lucide-react";
 import { analyzeTelemetryCsv, type TelemetryAnalysis } from "./orbitalLabTelemetry";
 import type { AnomalyKind } from "./telemetryDetector";
+import { ButtonProgress } from "./interfaceMotion";
 
 const KINDS:Record<AnomalyKind,string>={OUTLIER:"Unusual readings",JUMP:"Sudden jump",SHIFT:"Lasting shift or drift",FROZEN:"Frozen value"};
 const SHOWN_EVENTS=20;
@@ -46,7 +47,7 @@ export default function TelemetryIntelligenceView(){
     </section>
     <section style={{...panel,display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
       <div style={{display:"flex",gap:10,alignItems:"center"}}><FileSpreadsheet size={22}/><div><strong>Telemetry processing pipeline</strong><p style={{margin:0,color:"#b5b1c6",fontSize:13}}>UTC validation · cadence · missingness · robust anomaly screening · provenance</p></div></div>
-      <button type="button" style={buttonStyle} disabled={!csv||busy} onClick={analyze}>{busy?<Upload size={16}/>:<CheckCircle2 size={16}/>}{busy?"Analyzing…":"Analyze telemetry"}</button>
+      <button type="button" style={buttonStyle} disabled={!csv||busy} onClick={analyze}>{busy&&<ButtonProgress/>}{busy?<Upload size={16}/>:<CheckCircle2 size={16}/>}{busy?"Analyzing…":"Analyze telemetry"}</button>
     </section>
     {error&&<div role="alert" style={{...panel,borderColor:"#b45353",color:"#fecaca",display:"flex",gap:10}}><AlertTriangle size={18}/>{error}</div>}
     {result&&<>

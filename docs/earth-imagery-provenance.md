@@ -81,13 +81,17 @@ The browser fetches Blue Marble and Black Marble from the CORS-enabled https://a
 - The proxy is same-origin and cacheable. If the proxy or NASA origin is unavailable, each texture independently retains its deterministic local fallback; the UI never labels fallback content as NASA imagery.
 
 
-## Sun-driven atmospheric scattering and polar illumination
+## Air, sea, stars and light
 
-- The inner and outer atmospheric shells use a shared world-space Sun-direction uniform populated from the same ECI-derived vector as the Earth day/night mask and directional key light.
-- Scattering is view-angle dependent: a limb/Fresnel term concentrates the blue atmospheric glow near the visible edge, while solar incidence controls day-side, twilight and night-side intensity.
-- The terminator uses the same smooth solar-incidence transition as the night-light mask. Twilight scattering decays with angular distance from the terminator.
-- Polar illumination is not a latitude-only brightness boost. The north/south polar response follows the sign and magnitude of the actual solar declination through the same normal·Sun calculation used everywhere else. No aurora or live atmospheric observation is implied.
-- This is a real-time visual approximation, not a calibrated radiative-transfer model. Both shell geometries and ShaderMaterials are owned by the Earth scene graph and released by the existing deterministic disposeObjectResources teardown.
+All of this is drawing only. None of it feeds the orbit, power, thermal or mission calculations.
+
+- **Air** (`single-scattering-rayleigh-mie-v2`): the shader follows each line of sight through the air and adds the sunlight scattered once by clean air (Rayleigh) and haze (Mie). It uses published sea-level scattering coefficients and scale heights of 8 km and 1.2 km. The air is drawn 3 times deeper than it is so that it covers more than a pixel; its total optical depth is unchanged. Repeated scattering is not traced and is allowed for with a factor of 1.4 chosen by eye. This is not a calibrated radiative-transfer model, a weather observation or the air density used for drag.
+- **Sunlight on the ground and clouds** is reddened by the same air near the edge of night. The Sun direction is the vector used by the day and night calculation, so polar day and night follow the date.
+- **Sea**: roughness follows the wave slopes measured by Cox and Munk (1954) for a wind of 7 m/s everywhere. This wind is a typical value, not weather data. Slow patches of rougher and calmer water are decorative.
+- **Stars**: 2,887 stars down to magnitude 5.5 from the Yale Bright Star Catalogue, 5th edition, at their J2000 positions. Proper motion and precession are ignored. The brightness range is compressed so faint stars show.
+- **Sun**: drawn at its mean apparent diameter of 0.533°. The glow round it is decorative.
+- **Spacecraft light**: direct sunlight stops in Earth's shadow (a cylinder), and light reflected from Earth is an approximation based on whether it is day below. Spacecraft are drawn 1,000,000 times larger than they are, and the space station 25,000 times.
+- **Trail**: marks the last 10 minutes of the propagated path. It is not exhaust.
 
 
 ## Optional planetary overview — schematic reference layer
