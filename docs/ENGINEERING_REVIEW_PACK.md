@@ -9,12 +9,13 @@ For an aerospace engineer who has been asked to check Aryaksha's methods. It say
 In our view these are the places where an error would mislead a user most:
 
 1. **Solar power** (section 12). One factor, 0.72, stands for heat, angle and wiring, and the result is the most the panels can make. EO-1 gave 22% less, at a voltage we had to assume. Should the factor become an input, and should panels joined straight to the battery get their own loss?
-2. **Drag area** (sections 4 and 16). The propellant budget now uses the average area of panels that turn with the Sun (2/π of it) plus the largest body side. It used to hold the panels flat to the wind, which gave 59% too much height loss for EO-1. It is now 4% too little. Is the average the right default, with the worst case as a choice?
-3. **Pointing check** (section 11). It passes only if the ground error is under half a pixel. EO-1 would fail it by a factor of 16. Should it test stability during an exposure instead of pointing accuracy?
+2. **Drag area** (sections 4 and 17). The propellant budget now uses the average area of panels that turn with the Sun (2/π of it) plus the largest body side. It used to hold the panels flat to the wind, which gave 59% too much height loss for EO-1. It is now 4% too little. Is the average the right default, with the worst case as a choice?
+3. **Pointing check** (section 11). It passes when the pointing error is under a tenth of the field of view. The tenth is our own choice, not a published standard. It replaced a half-pixel rule that EO-1 would have failed by a factor of 16. Is a tenth right, and should steadiness during an exposure become an input with its own check?
 4. **Sun-synchronous upkeep** (section 9). It now includes the tide the Sun raises in the solid Earth, and is about 3% high against EO-1. Is leaving out ocean tides and the Moon acceptable here?
 5. **Thermal** (section 13). One average temperature with fixed view factors. We have compared it with no real satellite. Is it useful enough to keep as a pass or fail check?
 6. **Radio link** (section 14). Fixed 10 dB requirement and a room-temperature noise floor, with no coding gain or pointing loss.
-7. **Burn time.** The Spacecraft page gives propellant divided by full thrust. Operations & Resources adds falling tank pressure and thrusters that switch off to steer. EO-1's planned burns still took 1.5 times longer, because its real thrust is not published. Is a warning about nameplate thrust enough?
+7. **Re-entry dates** (section 16). Two real satellites came out within 4%, using measured solar activity and areas we partly had to assume. For EO-1, which is still up, the app says about 2080 and NASA about 2056. Is a factor of 1.5 on drag a fair range for dates decades ahead?
+8. **Burn time.** The Spacecraft page gives propellant divided by full thrust. Operations & Resources adds falling tank pressure and thrusters that switch off to steer. EO-1's planned burns still took 1.5 times longer, because its real thrust is not published. Is a warning about nameplate thrust enough?
 
 ## How to check it
 
@@ -226,7 +227,7 @@ What can the camera see, and how often?
 
 - The camera points straight down
 - The footprint is a circle on a round Earth
-- Passes are searched for 48 hours from 1 January 2026, on a two-body orbit
+- Passes are searched for 48 hours from 1 January 2026, on an orbit that turns steadily with Earth’s bulge
 
 **Good for:** Swath width, and a first estimate of revisit.
 
@@ -238,7 +239,8 @@ What can the camera see, and how often?
 |---|---|---|---|---|---|
 | `ACC-FOOT-12` | Footprint radius, 12° field of view: From 550 km altitude | exact: Law of sines in the Earth–satellite–edge triangle | 57.836 km | 57.836 km | agrees, limit 0.0001% |
 | `ACC-FOOT-60` | Footprint radius, 60° field of view: From 550 km altitude | exact: Law of sines in the Earth–satellite–edge triangle | 322.383 km | 322.383 km | agrees, limit 0.0001% |
-| `ACC-PASSES` | Target passes found in 48 hours: 550 km, 97.6°, 12° field of view, total over 56 targets spread around the world | cross-check: A separate count, testing every target every 3 s | 19 passes | 19 passes | agrees, limit 5% |
+| `ACC-PASSES` | Target passes found in 48 hours: 550 km, 97.6°, 12° field of view, total over 56 targets spread around the world | cross-check: A separate count, testing every target every 3 s | 16 passes | 16 passes | agrees, limit 5% |
+| `ACC-WEEK` | Largest shift of a pass time over 7 days: 550 km, 97.6°, every pass over a station at 68° north | cross-check: SGP4, the standard model for tracking data, started from the same average orbit with no drag | 0 s | 0.92 s | agrees, limit 5 s |
 
 ### 8. Orbit change
 
@@ -324,21 +326,21 @@ Isp specific impulse, g₀ standard gravity, m₀ mass before and m₁ mass afte
 Can the satellite turn and hold its aim well enough?
 
 ```text
-τ = 4·I·θ/t²     ground error = h·tan θ
+τ = 4·I·θ/t²     pass if θ ≤ 0.1·FOV
 ```
 
-τ torque, I largest moment of inertia, θ pointing angle, t settling time, h altitude.
+τ torque, I largest moment of inertia, θ pointing angle, t settling time, FOV field of view.
 
 **Assumes**
 
 - Rigid body turning about one axis
 - Full torque for half the time, then full braking
 - Actuator torque is fixed at 0.002 N·m
-- Allowed ground error is half the ground resolution
+- The aim may be off by a tenth of the field of view. This share is our own choice, not a published standard
 
-**Good for:** Checking whether the pointing requirement and the camera resolution fit together.
+**Good for:** Checking that the target lands inside the picture.
 
-**Not good for:** Sizing reaction wheels. Disturbances, momentum build-up, flexible panels and sensor noise are left out.
+**Not good for:** Judging image sharpness: the steadiness needed is shown, but there is no input to check it against. Sizing reaction wheels. Disturbances, momentum build-up, flexible panels and sensor noise are left out.
 
 **Used in:** Spacecraft, Engineering Analysis. **Sources:** Wertz, Everett and Puschell, Space Mission Engineering: The New SMAD, attitude determination and control.
 
@@ -451,7 +453,36 @@ x one reading. A score of 4.5 or more is flagged.
 
 **Used in:** Telemetry Intelligence. **Sources:** Iglewicz and Hoaglin, How to Detect and Handle Outliers.
 
-### 16. Lifetime propellant budget
+### 16. Falling back to Earth
+
+When does a satellite come down after its mission ends?
+
+```text
+da/dt = −(2a²v/μ) · ½ρ·(Cd·A/m)·v²     averaged over each orbit
+```
+
+a average distance from Earth’s centre, v speed through the air, ρ air density, A area facing the wind, m mass. The shape of the orbit changes in the same way.
+
+**Assumes**
+
+- The satellite tumbles, so it shows a quarter of its body’s surface and half of its panel area on average
+- Cd is 2.2
+- The Sun’s activity is measured, then predicted to 2041, then repeats every 11 years
+- The air is the same at every longitude and turns with Earth
+- It has fallen when its lowest point reaches 120 km
+
+**Good for:** Checking a low orbit against the 5-year disposal rule, and comparing disposal burns.
+
+**Not good for:** Saying where or on which day something lands. Orbits that reach above 2,000 km, where the Sun and Moon matter. Dates decades ahead are rough: for EO-1 this method says about 2080, while NASA expects about 2056.
+
+**Used in:** Operations & Resources. **Sources:** King-Hele, Satellite Orbits in an Atmosphere; CelesTrak space weather data. **Record:** [REENTRY.md](REENTRY.md).
+
+| Check | What is compared | Evidence | Reference | Aryaksha | Result and limit |
+|---|---|---|---|---|---|
+| `REE-ERS2` | Years ESA’s ERS-2 took to fall: From 573 km when it was switched off on 5 September 2011. Body size assumed | published: ESA, ERS-2 re-entry, 21 February 2024 | 12.46 years | 12.95 years | agrees, limit 10% |
+| `REE-RHESSI` | Years NASA’s RHESSI took to fall: From its launch orbit of 579 × 607 km on 5 February 2002. It had no thrusters. Panel area assumed | published: NASA, RHESSI re-entry, 20 April 2023 | 21.20 years | 21.31 years | agrees, limit 10% |
+
+### 17. Lifetime propellant budget
 
 In Operations & Resources (`lifetimeBudget` in `src/missionOperations.ts`). It adds up ΔV for reaching the first orbit, air drag, collision avoidance, holding the local time (section 9), disposal and a reserve, and compares the sum with the rocket equation.
 
@@ -468,9 +499,9 @@ In Operations & Resources (`lifetimeBudget` in `src/missionOperations.ts`). It a
 
 **Evidence:** EO-1, 11.1 years against about 10.2. Fuel flow over its first seven burns fell 29.1% against 28.4%, but burning time was 35% too short.
 
-### 17. Verification checks
+### 18. Verification checks
 
-Ten pass or fail checks in `systemVerification`: valid inputs, mass, revisit, image pixel size, pointing, power, hot and cold temperature, data return, and ΔV for a 100 km raise. The app's sample mission fails three of them (revisit, pointing, data return). That is deliberate and is not a defect.
+Ten pass or fail checks in `systemVerification`: valid inputs, mass, revisit, image pixel size, pointing, power, hot and cold temperature, data return, and ΔV for a 100 km raise. The app's sample mission fails two of them (revisit and data return). That is deliberate and is not a defect.
 
 **Known limits:** revisit is searched for two days with a camera that points straight down. Data return uses only Indian ground stations. A launch site with any other name gets a general India station.
 
@@ -478,7 +509,7 @@ Ten pass or fail checks in `systemVerification`: valid inputs, mass, revisit, im
 
 | Part | What it does | Evidence so far | Main weakness | Record |
 |---|---|---|---|---|
-| Operations planning | Schedules images, contacts, battery and recorder over 1 to 7 days | Unit tests | Two-body orbit with no J2, so real pass times drift within days | [MISSION_OPERATIONS.md](MISSION_OPERATIONS.md) |
+| Operations planning | Schedules images, contacts, battery and recorder over 1 to 7 days | Unit tests | No drag in the pass times: up to about a minute in 7 days at 550 km | [MISSION_OPERATIONS.md](MISSION_OPERATIONS.md) |
 | Orbit determination | Fits an orbit, biases, drag and burns to tracking | Vallado examples, a separate SciPy solution, real W3B tracking, NASA space station orbits | No Sun, Moon or gravity beyond J2: about 1 km in low orbit | [ORBIT_DETERMINATION.md](ORBIT_DETERMINATION.md) |
 | Fleet & Constellation | Walker patterns, coverage, plane finding | Brute-force comparison, known GPS and Iridium coverage | Ideal geometry only | [FLEET_CONSTELLATION.md](FLEET_CONSTELLATION.md) |
 | Fault Diagnosis | Names the part that explains broken relations | Its own simulator, and real power logs from four BIRDS CubeSats | Only one stand-in check ran on real data. It can notice 8 of the 39 faults | [FAULT_DIAGNOSIS.md](FAULT_DIAGNOSIS.md) |
@@ -487,7 +518,7 @@ Ten pass or fail checks in `systemVerification`: valid inputs, mass, revisit, im
 
 ## What the app does not do
 
-Launch and ascent, re-entry dates, attitude dynamics with real sensors and wheels, structures, radiation, detailed thermal nodes, link coding and interference, collision screening, cost and schedule.
+Launch and ascent, where debris lands, attitude dynamics with real sensors and wheels, structures, radiation, detailed thermal nodes, link coding and interference, collision screening, cost and schedule.
 
 ## Recording your review
 

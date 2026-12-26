@@ -39,3 +39,13 @@ test('Operations & Resources fits a phone screen', async ({ page }) => {
   await expect(page.locator('.ops-timeline svg')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+test('Operations & Resources says when the satellite comes down', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Operations & Resources', exact: true }).click();
+  const card = page.getByRole('region', { name: 'Coming back to Earth' });
+  await expect(card).toContainText('Mission endsJan 2028');
+  await expect(card.locator('.pass-text')).toHaveText('PASS');
+  await page.getByLabel('DISPOSAL PERIGEE').fill('600');
+  await expect(card.locator('.fail-text')).toHaveText('FAIL');
+});

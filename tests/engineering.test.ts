@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  missionGeometry, orbitFromAltitude, orbitInputError, powerAnalysis, systemVerification, targetCoordinates,
+  adcsAnalysis, missionGeometry, orbitFromAltitude, orbitInputError, powerAnalysis, systemVerification, targetCoordinates,
   type Mission, type Payload, type Spacecraft
 } from '../src/engineering';
 import { worldLandPath } from '../src/worldLand';
@@ -65,10 +65,10 @@ describe('mission target', () => {
 });
 
 describe('verification checks', () => {
-  it('keeps the sample mission result at 7 of 10', () => {
+  it('keeps the sample mission result at 8 of 10', () => {
     const result = systemVerification(mission, payload, spacecraft, orbit);
-    expect(result.checks.filter(item => !item.pass).map(item => item.id)).toEqual(['MIS-REV', 'ADCS-POINT', 'COMMS-LINK']);
-    expect(result.passCount).toBe(7);
+    expect(result.checks.filter(item => !item.pass).map(item => item.id)).toEqual(['MIS-REV', 'COMMS-LINK']);
+    expect(result.passCount).toBe(8);
   });
 
   it('fails a battery that cannot last through eclipse', () => {
@@ -103,5 +103,13 @@ describe('calculator precedence', () => {
     ['-3^2', -9], ['(-3)^2', 9], ['2^-1', 0.5], ['2^3^2', 512], ['2×-3', -6], ['5--3', 8], ['-sin(30)', -0.5], ['1-2^2', -3]
   ])('evaluates %s', (expression, expected) => {
     expect(calculate(expression, 'DEG')).toBeCloseTo(expected, 12);
+  });
+
+  it('judges pointing against the field of view, not the pixel', () => {
+    const point = (pointingAccuracyDeg: number, fovDeg: number) => adcsAnalysis({ ...spacecraft, pointingAccuracyDeg }, { ...payload, fovDeg }, orbitFromAltitude(705, 98.2));
+    expect(point(0.02, 3)).toMatchObject({ pointingPass: true });
+    expect(point(0.02, 0.1)).toMatchObject({ pointingPass: false });
+    // 6.76 km/s over the ground, 705 km up, half a pixel per line.
+    expect(point(0.02, 3).steadinessDegPerS).toBeCloseTo(0.5 * 6.76 / 705 * 180 / Math.PI, 2);
   });
 });
