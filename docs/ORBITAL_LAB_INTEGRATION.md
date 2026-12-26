@@ -38,6 +38,7 @@ Integrate the separately developed Orbital Lab engineering capabilities into the
 
 ### Model evaluation and engineering knowledge
 - Each model checked against a reference answer (`src/evaluation/`), and one page per model with its equation, assumptions, limits and a worked example (`src/knowledge/`).
+- NASA's EO-1 satellite rebuilt and compared with its published figures ([REAL_MISSION_COMPARISON.md](REAL_MISSION_COMPARISON.md)), and a review pack for an aerospace engineer ([ENGINEERING_REVIEW_PACK.md](ENGINEERING_REVIEW_PACK.md)).
 
 ## How the workspaces stay consistent
 - `src/access.ts` finds target passes and ground contacts for Engineering Analysis, Verification and Operations & Resources, and holds the one list of reference stations.

@@ -1,8 +1,8 @@
 import { csvCell } from './files';
-import { EARTH_RADIUS, MU } from './orbit';
+import { EARTH_RADIUS, MU, SIMULATION_EPOCH } from './orbit';
 import { elevationDeg, findWindows, opsDate, orbitTrack, REFERENCE_STATIONS, siteOnEllipsoid, stationMaskDeg, type Site, type Station, type TimeWindow } from './access';
 import { solarEciDirection, solarSubpoint } from './daynight';
-import { atmosphericDensity } from './orbitalLabDynamics';
+import { atmosphericDensity, EARTH_J2 } from './orbitalLabDynamics';
 import { orbitInputError, powerAnalysis, propulsionAnalysis, targetCoordinates, type Mission, type OrbitDesign, type Payload, type Spacecraft } from './engineering';
 
 /**
@@ -25,7 +25,8 @@ export type OpsSettings = {
   maxContactGapH: number;
 };
 
-export type LifetimeSettings = { avoidanceMsPerYear: number; disposalPerigeeKm: number; reservePct: number };
+/** `holdLocalTime` counts the fuel a Sun-synchronous orbit needs to keep crossing the equator at the same time of day. */
+export type LifetimeSettings = { avoidanceMsPerYear: number; disposalPerigeeKm: number; reservePct: number; holdLocalTime: boolean };
 
 /** Approximate locations of well-known ground-station sites. Listing one does not mean it can be booked. */
 export const STATION_PRESETS: Station[] = [
@@ -349,8 +350,44 @@ export function suggestRaan(mission: Mission, orbit: OrbitDesign, settings: OpsS
 
 // ---------------------------------------------------------------- propellant
 
+export type SunSynchronous = {
+  /** Local solar time at which the satellite crosses the equator going north, in hours. */
+  ascendingHour: number;
+  /** How fast the Sun's gravity tilts the orbit while the local time is held. Negative lowers the inclination. */
+  inclinationDegPerYear: number;
+  /** ΔV to undo that tilt. */
+  upkeepMsPerYear: number;
+};
+
+const SUN_DEG_PER_DAY = 360 / 365.2422;
+/** The Sun's mean direction along the equator at the start of the simulation, in degrees. Local time follows it. */
+const MEAN_SUN_DEG = 280.46646 + 0.98564736 * (Date.parse(SIMULATION_EPOCH) / 86400000 + 2440587.5 - 2451545);
+/** The node that makes an orbit cross the equator going north at this local time. */
+export const raanForAscendingHour = (hour: number) => ((MEAN_SUN_DEG + (hour - 12) * 15) % 360 + 360) % 360;
+
+/**
+ * A Sun-synchronous orbit turns with the Sun, so the Sun always pulls on it from the same side and slowly tilts it.
+ * The tilt then lets the local time drift. The Sun's torque, averaged over one orbit and then over one year, gives
+ * di/dt = ¾·(n☉²/n)·cos⁴(ε/2)·sin i·sin 2(node − Sun). The Moon is not locked to the orbit in this way, so it
+ * mostly averages out and is left out. Null when the orbit does not turn within 5% of the Sun's rate.
+ */
+export function sunSynchronous(orbit: OrbitDesign): SunSynchronous | null {
+  const meanMotion = Math.sqrt(MU / orbit.a ** 3), i = orbit.i * Math.PI / 180, day = 86400, degrees = 180 / Math.PI;
+  const nodeDegPerDay = -1.5 * meanMotion * EARTH_J2 * (EARTH_RADIUS / (orbit.a * (1 - orbit.e ** 2))) ** 2 * Math.cos(i) * day * degrees;
+  if (!(Math.abs(nodeDegPerDay / SUN_DEG_PER_DAY - 1) <= 0.05)) return null;
+  const ahead = (orbit.raan - MEAN_SUN_DEG) / degrees, sunMotion = SUN_DEG_PER_DAY / degrees / day, tilt = 23.439 / degrees;
+  const perYear = 0.75 * sunMotion ** 2 / meanMotion * Math.cos(tilt / 2) ** 4 * Math.sin(i) * Math.sin(2 * ahead) * YEAR_S;
+  return {
+    ascendingHour: ((12 + ahead * degrees / 15) % 24 + 24) % 24,
+    inclinationDegPerYear: perYear * degrees,
+    upkeepMsPerYear: Math.abs(perYear) * Math.sqrt(MU / orbit.a) * 1000
+  };
+}
+
 export type LifetimeBudget = {
   availableMs: number; dragMsPerYear: number; dragAreaM2: number; dragMs: number; avoidanceMs: number;
+  /** Null when the orbit is not Sun-synchronous. `planeMs` is 0 when the local time is left to drift. */
+  sunSynchronous: SunSynchronous | null; planeMs: number;
   disposalMs: number; disposalKind: 'lower' | 'raise'; reserveMs: number; requiredMs: number; marginMs: number; supportedYears: number;
 };
 
@@ -377,13 +414,14 @@ export function lifetimeBudget(mission: Mission, payload: Payload, spacecraft: S
     const r1 = orbit.a, r2 = orbit.a + STORAGE_RAISE_KM, transfer = (r1 + r2) / 2;
     disposalMs = speed(r1, transfer) - speed(r1, r1) + speed(r2, r2) - speed(r2, transfer);
   }
-  const years = Math.max(0, mission.lifetimeYears), yearly = dragMsPerYear + settings.avoidanceMsPerYear, factor = 1 + settings.reservePct / 100;
-  const dragMs = dragMsPerYear * years, avoidanceMs = settings.avoidanceMsPerYear * years;
-  const reserveMs = (dragMs + avoidanceMs + disposalMs) * settings.reservePct / 100;
-  const requiredMs = dragMs + avoidanceMs + disposalMs + reserveMs;
+  const synchronous = sunSynchronous(orbit), planeMsPerYear = settings.holdLocalTime && synchronous ? synchronous.upkeepMsPerYear : 0;
+  const years = Math.max(0, mission.lifetimeYears), yearly = dragMsPerYear + settings.avoidanceMsPerYear + planeMsPerYear, factor = 1 + settings.reservePct / 100;
+  const dragMs = dragMsPerYear * years, avoidanceMs = settings.avoidanceMsPerYear * years, planeMs = planeMsPerYear * years;
+  const reserveMs = (dragMs + avoidanceMs + planeMs + disposalMs) * settings.reservePct / 100;
+  const requiredMs = dragMs + avoidanceMs + planeMs + disposalMs + reserveMs;
   const forUpkeep = propulsion.deltaVms / factor - disposalMs;
   return {
-    availableMs: propulsion.deltaVms, dragMsPerYear, dragAreaM2, dragMs, avoidanceMs, disposalMs, disposalKind, reserveMs, requiredMs,
+    availableMs: propulsion.deltaVms, dragMsPerYear, dragAreaM2, dragMs, avoidanceMs, sunSynchronous: synchronous, planeMs, disposalMs, disposalKind, reserveMs, requiredMs,
     marginMs: propulsion.deltaVms - requiredMs, supportedYears: forUpkeep <= 0 ? 0 : yearly > 0 ? forUpkeep / yearly : Infinity
   };
 }

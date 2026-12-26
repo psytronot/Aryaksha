@@ -1,7 +1,7 @@
 /** Every model that has a knowledge card. Benchmarks and cards are joined on this id. */
 export type ModelId =
   | 'two-body' | 'frames' | 'numerical' | 'atmosphere' | 'sgp4' | 'sun-eclipse' | 'access'
-  | 'maneuver' | 'propulsion' | 'adcs' | 'power' | 'thermal' | 'link' | 'telemetry';
+  | 'maneuver' | 'sun-sync' | 'propulsion' | 'adcs' | 'power' | 'thermal' | 'link' | 'telemetry';
 
 /**
  * How strong the evidence behind a benchmark is, strongest first.

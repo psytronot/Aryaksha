@@ -21,6 +21,10 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId('ATM-800')).toContainText('AGREES');
     await expect(page.getByRole('region', { name: 'Detector results by threshold' }).getByRole('rowheader', { name: '4.5 (in use)' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Detector results on real telemetry by threshold' }).getByRole('row', { name: /in use/ })).toContainText('77%');
+    await expect(page.getByTestId('RM-GSD')).toContainText('MATCHES');
+    await expect(page.getByTestId('RM-FALL')).toContainText('MISSES');
+    await page.getByText('Show the heights as a table').click();
+    await expect(page.getByRole('region', { name: 'EO-1 height by date' }).getByRole('rowheader', { name: '25 December 2026' })).toBeVisible();
     await fits();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export results' }).click();
@@ -35,6 +39,13 @@ for (const width of [390, 1440]) {
     await fits();
     await card.getByRole('button', { name: 'Open Spacecraft' }).click();
     await expect(page.getByRole('heading', { name: 'Build the vehicle around the mission.' })).toBeVisible();
+
+    await open('Model Evaluation');
+    await page.getByRole('button', { name: 'Open EO-1 in the app' }).click();
+    await open('Operations & Resources');
+    await expect(page.getByText('Keeping the same time of day overhead')).toBeVisible();
+    await page.getByLabel('TIME OF DAY OVERHEAD').selectOption('drift');
+    await expect(page.locator('.stat-row').filter({ hasText: 'Keeping the same time of day overhead' })).toContainText('0.0 m/s');
     expect(errors).toEqual([]);
   });
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { orbitFromAltitude } from '../src/engineering';
 import { benchmarks, REFERENCE_MISSION, REFERENCE_PAYLOAD, REFERENCE_SPACECRAFT } from '../src/evaluation/benchmarks';
@@ -26,6 +27,14 @@ describe('engineering knowledge', () => {
   it('gives known answers for a 550 km Sun-synchronous orbit', () => {
     expect(steps('two-body')).toEqual(['6928.1 km', '95.65 min', '15.05']);
     expect(steps('numerical')[1]).toMatch(/^0\.98\d° per day$/);
+  });
+
+  it('keeps the engineer’s review pack in step with the models', () => {
+    const pack = readFileSync('docs/ENGINEERING_REVIEW_PACK.md', 'utf8');
+    for (const [index, card] of modelCards.entries()) {
+      for (const text of [`### ${index + 1}. ${card.name}\n`, card.equation, card.useFor, card.doNotUseFor, ...card.assumptions]) expect(pack).toContain(text);
+    }
+    for (const benchmark of benchmarks) expect(pack).toContain(`\`${benchmark.id}\``);
   });
 
   it('adds its terms to the shared glossary without replacing any', () => {
