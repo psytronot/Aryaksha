@@ -99,7 +99,7 @@ It passes 8 of 10 checks and fails two. Neither means EO-1 was a bad design:
 
 ## Re-entry
 
-EO-1 is still in orbit, so there is no true date to compare with. NASA expects about 2056. From the orbit tracked in March 2017 the app says about 2080, with a range of 2058 to 2114. The first ten years support neither strongly: the app has EO-1 falling 17.2 km by December 2026, and it fell 16.1 km. See [REENTRY.md](REENTRY.md).
+EO-1 is still in orbit, so there is no true date to compare with. NASA expects about 2056. From the orbit tracked in March 2017 the app says about 2064, with a range of 2046 to 2090. It first said 2080, because it repeated one weak solar cycle for ever. By December 2026 the app has EO-1 falling 17.2 km, and it fell 16.1 km. See [REENTRY.md](REENTRY.md).
 
 ## Not compared
 

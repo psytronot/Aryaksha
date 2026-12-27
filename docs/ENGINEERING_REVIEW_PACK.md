@@ -14,7 +14,7 @@ In our view these are the places where an error would mislead a user most:
 4. **Sun-synchronous upkeep** (section 9). It now includes the tide the Sun raises in the solid Earth, and is about 3% high against EO-1. Is leaving out ocean tides and the Moon acceptable here?
 5. **Thermal** (section 13). One average temperature with fixed view factors. We have compared it with no real satellite. Is it useful enough to keep as a pass or fail check?
 6. **Radio link** (section 14). Fixed 10 dB requirement and a room-temperature noise floor, with no coding gain or pointing loss.
-7. **Re-entry dates** (section 16). Two real satellites came out within 4%, using measured solar activity and areas we partly had to assume. For EO-1, which is still up, the app says about 2080 and NASA about 2056. Is a factor of 1.5 on drag a fair range for dates decades ahead?
+7. **Re-entry dates** (section 16). Two real satellites came out within 4%, using measured solar activity and areas we partly had to assume. For EO-1, which is still up, the app says about 2064, with a range of 2046 to 2090, and NASA about 2056. After 2041 the app plays the last five measured solar cycles again, in each possible starting order. Is that, with a factor of 1.5 on drag, a fair range for dates decades ahead?
 8. **Burn time.** The Spacecraft page gives propellant divided by full thrust. Operations & Resources adds falling tank pressure and thrusters that switch off to steer. EO-1's planned burns still took 1.5 times longer, because its real thrust is not published. Is a warning about nameplate thrust enough?
 
 ## How to check it
@@ -467,13 +467,13 @@ a average distance from Earth’s centre, v speed through the air, ρ air densit
 
 - The satellite tumbles, so it shows a quarter of its body’s surface and half of its panel area on average
 - Cd is 2.2
-- The Sun’s activity is measured, then predicted to 2041, then repeats every 11 years
+- The Sun’s activity is measured, then predicted to 2041, then follows the last five measured solar cycles
 - The air is the same at every longitude and turns with Earth
 - It has fallen when its lowest point reaches 120 km
 
 **Good for:** Checking a low orbit against the 5-year disposal rule, and comparing disposal burns.
 
-**Not good for:** Saying where or on which day something lands. Orbits that reach above 2,000 km, where the Sun and Moon matter. Dates decades ahead are rough: for EO-1 this method says about 2080, while NASA expects about 2056.
+**Not good for:** Saying where or on which day something lands. Orbits that reach above 2,000 km, where the Sun and Moon matter. Dates decades ahead are rough: for EO-1 this method says about 2064, anywhere from 2046 to 2090, while NASA expects about 2056.
 
 **Used in:** Operations & Resources. **Sources:** King-Hele, Satellite Orbits in an Atmosphere; CelesTrak space weather data. **Record:** [REENTRY.md](REENTRY.md).
 
