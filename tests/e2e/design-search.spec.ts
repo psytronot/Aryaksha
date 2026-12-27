@@ -19,17 +19,17 @@ test('finds a better design, uses it and puts the old one back', async ({ page }
   await expect(page.locator('.search-pick').first()).toContainText('What it gives up');
 
   await page.getByRole('button', { name: 'Use this design' }).first().click();
-  await expect(page.getByText('Your mission now uses the closest to yours design.')).toBeVisible();
+  await expect(page.getByText('Your mission now uses the design “Closest to yours”.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'In use now' })).toBeDisabled();
   await page.getByRole('button', { name: 'Open Verification' }).click();
-  await expect(page.locator('main')).not.toContainText('FAIL');
+  await expect(page.locator('main')).toContainText('FAIL0');
 
   await page.locator('aside.sidebar').getByRole('button', { name: 'Design Search', exact: true }).click();
   await expect(page.getByTestId('search-verdict')).toBeVisible();
   await page.getByRole('button', { name: 'Put mine back' }).click();
   await expect(page.getByRole('button', { name: 'In use now' })).toHaveCount(0);
   await page.locator('aside.sidebar').getByRole('button', { name: 'Orbit & Maneuver', exact: true }).click();
-  await expect(page.getByLabel('Altitude', { exact: true })).toHaveValue('550');
+  await expect(page.locator('#field-altitude')).toHaveValue('550');
   expect(errors).toEqual([]);
 });
 

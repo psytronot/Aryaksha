@@ -33,6 +33,9 @@ Integrate the separately developed Orbital Lab engineering capabilities into the
 ### Fleet and constellation intelligence
 - Constellation design and coverage, and reading real fleets from CelesTrak. See [FLEET_CONSTELLATION.md](FLEET_CONSTELLATION.md).
 
+### Design search
+- Tries many orbits, cameras, batteries, solar panels and radios, and shows the designs that pass the most checks with what each gives up. See [DESIGN_SEARCH.md](DESIGN_SEARCH.md).
+
 ### Mission operations and resource assessment
 - Event-by-event plan of images, contacts, eclipses, battery, recorder and propellant. See [MISSION_OPERATIONS.md](MISSION_OPERATIONS.md).
 

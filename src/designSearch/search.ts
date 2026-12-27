@@ -40,7 +40,7 @@ const RECORDERS_GB = [8, 16, 32, 64, 128, 256, 512, 1024, 2048];
 const SCALES = [0.5, 0.75, 1, 1.5, 2];
 
 export type Metrics = {
-  massKg: number; detailM: number; waitDays: number; viewKm: number; dataGbPerDay: number; sparePowerW: number; batteryLeftPct: number; propellantYears: number;
+  massKg: number; detailM: number; waitDays: number; viewKm: number; dataGbPerDay: number; sentGbPerDay: number; sparePowerW: number; batteryLeftPct: number; propellantYears: number;
 };
 export type Candidate = {
   design: MissionDesign;
@@ -119,7 +119,7 @@ const REASONS: { reason: PickReason; value: (candidate: Candidate) => number }[]
   { reason: 'lightest', value: candidate => round(candidate.metrics.massKg, 1) },
   { reason: 'sharpest', value: candidate => round(candidate.metrics.detailM, 1) },
   { reason: 'shortest', value: candidate => round(candidate.metrics.waitDays, 1) },
-  { reason: 'most', value: candidate => -round(candidate.metrics.dataGbPerDay, 2) }
+  { reason: 'most', value: candidate => -round(candidate.metrics.sentGbPerDay, 2) }
 ];
 
 /** How far a design is from the current one: a step for every input that changes, plus how much it changes. */
@@ -164,7 +164,10 @@ export function* searchDesigns(base: MissionDesign, options: SearchOptions): Gen
       design: { ...base, payload, spacecraft, orbit },
       metrics: {
         massKg: verification.massKg, detailM: verification.performance.gsdM, waitDays: camera.waitDays, viewKm: 2 * camera.geometry.footprintRadiusKm,
-        dataGbPerDay: verification.comms.generatedGbPerDay, sparePowerW: verification.power.marginW, batteryLeftPct: verification.power.batteryMarginPct, propellantYears: fuel.supportedYears
+        dataGbPerDay: verification.comms.generatedGbPerDay,
+        // Without enough signal nothing gets through, however long the contact.
+        sentGbPerDay: verification.comms.marginDb < 0 ? 0 : Math.min(verification.comms.capacityGb, verification.comms.generatedGbPerDay),
+        sparePowerW: verification.power.marginW, batteryLeftPct: verification.power.batteryMarginPct, propellantYears: fuel.supportedYears
       },
       checks: verification.checks.map(({ id, name, pass }) => ({ id, name, pass })), passCount: verification.passCount,
       holds: camera.waitDays <= mission.revisitDays + 1e-3, fuelLasts: fuel.marginMs >= 0,

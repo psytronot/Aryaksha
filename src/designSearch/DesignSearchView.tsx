@@ -30,6 +30,7 @@ const rows = (daylight: boolean): Row[] => [
   { key: 'detailM', label: 'Smallest detail', show: value => `${number(value)} m`, higherIsBetter: false },
   { key: 'viewKm', label: 'Width of view', show: value => `${number(value, 0)} km`, higherIsBetter: true },
   { key: 'dataGbPerDay', label: 'Data collected a day', show: value => `${number(value)} GB`, higherIsBetter: true },
+  { key: 'sentGbPerDay', label: 'Data sent to the ground a day', show: value => `${number(value)} GB`, higherIsBetter: true },
   { key: 'massKg', label: 'Launch mass', show: value => `${number(value)} kg`, higherIsBetter: false },
   { key: 'sparePowerW', label: 'Spare power', show: value => `${number(value)} W`, higherIsBetter: true },
   { key: 'batteryLeftPct', label: 'Usable battery left after eclipse', show: value => `${number(value, 0)}%`, higherIsBetter: true },
@@ -165,6 +166,6 @@ function PickCard({ pick: { reasons, candidate }, base, result, used, onUse }: {
     {gains.length > 0 && <><h3>What gets better</h3><ul>{gains.map(text => <li key={text}>{text}</li>)}</ul></>}
     <h3>What it gives up</h3>
     <ul className="search-costs">{costs.length ? costs.map(text => <li key={text}>{text}</li>) : <li>Nothing the search measures</li>}</ul>
-    <button type="button" className="fleet-button" disabled={used} onClick={() => onUse(candidate.design, title.toLowerCase())}>{used ? 'In use now' : 'Use this design'}</button>
+    <button type="button" className="fleet-button" disabled={used} onClick={() => onUse(candidate.design, title)}>{used ? 'In use now' : 'Use this design'}</button>
   </Card>;
 }
