@@ -70,10 +70,10 @@ function Results({ study, name, stale }: { study: Study; name: string; stale: bo
   const { runs, checks } = study, sure = checks.filter(check => check.passed / runs >= 0.95).length, unlikely = checks.filter(check => check.passed / runs < 0.05).length;
   return <div className={stale ? 'rc-results is-stale' : 'rc-results'} data-testid="confidence-results">
     <div className="state-card rc-summary">
-      <div><small>ALL {CHECKS.length} CHECKS PASS TOGETHER</small><b>{chanceText(study.allPassed, runs)}</b></div>
-      <div><small>PASS AT LEAST 95% OF THE TIME</small><b>{countText(sure)}</b></div>
-      <div><small>COULD GO EITHER WAY</small><b>{countText(checks.length - sure - unlikely)}</b></div>
-      <div><small>PASS LESS THAN 5% OF THE TIME</small><b>{countText(unlikely)}</b></div>
+      <div><small>All {CHECKS.length} checks pass together</small><b>{chanceText(study.allPassed, runs)}</b></div>
+      <div><small>Pass at least 95% of the time</small><b>{countText(sure)}</b></div>
+      <div><small>Could go either way</small><b>{countText(checks.length - sure - unlikely)}</b></div>
+      <div><small>Pass less than 5% of the time</small><b>{countText(unlikely)}</b></div>
     </div>
     <Card title="Likely range of each result" icon={<ListChecks size={17} />}>
       <p className="rc-text">From {runs.toLocaleString('en-US')} versions of {name}. In 19 of every 20, the result was inside the range shown.</p>
@@ -135,7 +135,7 @@ export default function ResultConfidenceView({ mission, payload, spacecraft, orb
   const runButton = (text: string, onClick: () => void) => <button type="button" className="primary" onClick={onClick} disabled={!!issue || busy}>{busy && <ButtonProgress fraction={progress} />}{busy ? <RefreshCw size={15} className="busy-spin" /> : <Play size={15} />} {text}</button>;
 
   return <div className="page rc-page">
-    <div className="page-header" data-context-label="Result Confidence"><div><small>RESULT CONFIDENCE</small><h1>See how sure each result is.</h1><p>Aryaksha calculates {name} many times, changing the inputs a little each time. You see the range each result is likely to fall in, and the chance of passing each check.</p></div></div>
+    <div className="page-header" data-context-label="Result Confidence"><div><h1>Result Confidence</h1><p>Aryaksha calculates {name} many times, changing the inputs a little each time. You see the range each result is likely to fall in, and the chance of passing each check.</p></div></div>
 
     <div className="rc-actions">
       {runButton(`Run ${runs.toLocaleString('en-US')} versions`, run)}

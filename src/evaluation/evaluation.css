@@ -17,12 +17,12 @@
 
 .eval-mission{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;font-size:14px;line-height:1.55}
 .eval-mission dl{margin:10px 0}
-.eval-mission dt,.eval-row dt{font-size:12.5px;color:var(--muted-readable)}
+.eval-mission dt,.eval-row dt{font-size:13px;color:var(--muted-readable)}
 .eval-mission dd{margin:0 0 8px}
 .eval-mission p{margin:0;color:var(--muted-readable)}
 
 .eval-legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0 0 20px;font-size:13px;line-height:1.5}
-.eval-legend dt{font-weight:650;color:var(--cyan)}
+.eval-legend dt{font-weight:600;color:var(--cyan)}
 .eval-legend dd{margin:2px 0 0;color:var(--muted-readable)}
 .eval-group+.eval-group{margin-top:22px}
 .eval-group h2{margin:0 0 8px;font-size:16px}
@@ -37,10 +37,10 @@
 .eval-scroll{overflow-x:auto;margin-bottom:14px}
 .eval-table{width:100%;min-width:720px;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 .eval-table th,.eval-table td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;font-weight:400}
-.eval-table thead th{font-size:12.5px;color:var(--muted-readable);vertical-align:bottom}
+.eval-table thead th{font-size:13px;color:var(--muted-readable);vertical-align:bottom}
 .eval-table th:first-child{text-align:left;white-space:nowrap}
 .eval-table .is-default{background:rgba(127,214,190,.08)}
-.eval-table .is-default th{font-weight:650}
+.eval-table .is-default th{font-weight:600}
 
 .know-search{max-width:520px;height:42px}
 .know-search input{min-width:0;font-size:14px}
@@ -57,8 +57,8 @@
 .know-body h3{margin:0 0 6px;font-size:14px;color:var(--text)}
 .know-body p{margin:0 0 14px}
 .know-body ul{margin:0 0 10px;padding-left:18px}
-.know-equation{margin-bottom:18px;padding:14px 16px;border-radius:10px;background:#0b0f26}
-.know-equation code{display:block;font:500 17px/1.6 var(--font-data);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+.know-equation{margin-bottom:18px;padding:14px 16px;border-radius:12px;background:#0b0f26}
+.know-equation code{display:block;font:500 16px/1.6 var(--font-data);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
 .know-equation p{margin:4px 0 0;font-size:13px}
 .know-worked{margin:0 0 20px}
 .know-worked>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:4px 16px;padding:8px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}

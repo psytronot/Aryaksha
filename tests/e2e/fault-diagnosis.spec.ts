@@ -18,7 +18,7 @@ test('Fault Diagnosis isolates a simulated fault and reports healthy telemetry a
   await page.getByLabel('Simulated spacecraft').selectOption('gyro');
   await diagnose.click();
   await expect(page.getByText('Fault isolated: Gyro')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Subsystem status' }).getByRole('listitem').filter({ hasText: 'ATTITUDE' })).toContainText('Fault');
+  await expect(page.getByRole('list', { name: 'Subsystem status' }).getByRole('listitem').filter({ hasText: 'Attitude' })).toContainText('Fault');
   await expect(page.getByRole('img', { name: /Rate sensor agreement/ })).toBeVisible();
 
   await page.getByLabel('Simulated spacecraft').selectOption('healthy');

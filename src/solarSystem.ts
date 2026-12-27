@@ -25,7 +25,7 @@ function makeBodyLabel(text: string, color: string) {
   context.font = '600 34px ui-monospace, SFMono-Regular, Menlo, monospace';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText(text.toUpperCase(), canvas.width / 2, canvas.height / 2);
+  context.fillText(text, canvas.width / 2, canvas.height / 2);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: true }));

@@ -56,7 +56,7 @@ export default function RealFleetPanel({ place, setPlace, minElevationDeg, setMi
   return <>
     <Card title="Fleet to read" icon={<Satellite size={17} />}>
       <div className="fleet-source">
-        <Choice label="FLEET" value={group} options={FLEETS} onChange={setGroup} />
+        <Choice label="Fleet" value={group} options={FLEETS} onChange={setGroup} />
         <button type="button" className="fleet-main" disabled={!!status} onClick={() => void load()}><Download size={15} /> Load fleet</button>
         <label className="fleet-button fleet-file"><Upload size={15} /> Open a CSV file<input type="file" accept=".csv,text/csv" aria-label="Open a CSV file" onClick={event => { event.currentTarget.value = ''; }} onChange={event => void open(event.target.files?.[0])} /></label>
         <span role="status">{status}</span>
@@ -96,7 +96,7 @@ function describe({ shells }: FleetAnalysis) {
 function ShellCard({ loaded, shell, index, setIndex }: { loaded: Loaded; shell: Shell; index: number; setIndex: (index: number) => void }) {
   const flagged = (offset: number) => Math.abs(offset) > 5;
   return <Card title="Planes and spacing" icon={<Layers3 size={17} />}>
-    {loaded.analysis.shells.length > 1 && <Choice label="GROUP" value={index} options={loaded.analysis.shells.map((item, value) => ({ value, label: `${item.members.length} satellites · ${km(item.altitudeKm)} · ${item.inclinationDeg.toFixed(1)}°` }))} onChange={setIndex} />}
+    {loaded.analysis.shells.length > 1 && <Choice label="Group" value={index} options={loaded.analysis.shells.map((item, value) => ({ value, label: `${item.members.length} satellites · ${km(item.altitudeKm)} · ${item.inclinationDeg.toFixed(1)}°` }))} onChange={setIndex} />}
     <div className="fleet-pair">
       <div><SlotMap label={`${shell.members.length} satellites by plane and place along the orbit`} points={shell.members.map(m => ({ id: m.name, raanDeg: m.raanDeg, argLatDeg: m.argLatDeg, state: flagged(m.heightOffsetKm) ? 'flagged' : 'normal', note: `${km(m.altitudeKm)}${m.plane === null ? '' : `, plane ${m.plane + 1}`}` }))} />
         <p className="fleet-key"><i /> at its usual height <i className="flagged" /> more than 5 km off</p></div>
@@ -124,7 +124,7 @@ function InViewCard({ loaded, place, setPlace, minElevationDeg, setMinElevationD
   }
   const view = result?.view, top = view ? Math.max(1, view.max) : 1;
   return <Card title="Overhead from one place" icon={<Eye size={17} />}>
-    <div className="field-grid"><TextField label="PLACE TO SERVE" value={place} onChange={setPlace} /><NumberField label="LOWEST ELEVATION" unit="deg" value={minElevationDeg} onChange={setMinElevationDeg} /></div>
+    <div className="field-grid"><TextField label="Place to serve" value={place} onChange={setPlace} /><NumberField label="Lowest elevation" unit="deg" value={minElevationDeg} onChange={setMinElevationDeg} /></div>
     {issue && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>{issue}</span></div>}
     <div className="fleet-actions"><button type="button" className="fleet-button" disabled={!!issue || progress !== null} onClick={() => void count()}><Eye size={15} /> {wholeDay ? 'Count for the next 24 hours' : 'Count right now'}</button><span role="status">{progress === null ? '' : `Counting… ${Math.round(progress * 100)}%`}</span></div>
     {!wholeDay && <p className="fleet-hint">Fleets above {MAX_IN_VIEW} satellites are counted for this moment only.</p>}

@@ -8,11 +8,11 @@
 .rc-actions .primary{min-height:40px;height:auto;font-size:13px;cursor:pointer}
 .rc-actions .primary:disabled{opacity:.55;cursor:not-allowed}
 .rc-actions .primary:disabled:has(>.button-progress){opacity:1;cursor:progress}
-.rc-button{display:inline-flex;align-items:center;gap:7px;flex:none;min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.04);color:#f5eedf;font:600 13px var(--font-ui);cursor:pointer}
+.rc-button{display:inline-flex;align-items:center;gap:7px;flex:none;min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.04);color:#f5eedf;font:600 13px var(--font-ui);cursor:pointer}
 .rc-button:hover:not(:disabled){border-color:rgba(127,214,190,.45)}
 .rc-button:disabled{opacity:.55;cursor:not-allowed}
 .rc-runs{display:inline-flex;align-items:center;gap:8px}
-.rc-runs select{min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:#10142f;color:#fff;font:13px var(--font-ui)}
+.rc-runs select{min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#10142f;color:#fff;font:13px var(--font-ui)}
 
 .rc-limits{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid rgba(217,167,74,.5);border-radius:12px;background:rgba(217,167,74,.08)}
 .rc-limits>svg{flex:none;align-self:flex-start;margin-top:2px;color:var(--brass)}
@@ -26,7 +26,7 @@
 /* Old results stay readable, so they are outlined and not faded. */
 .rc-results.is-stale{outline:1px dashed var(--amber);outline-offset:6px;border-radius:12px}
 .rc-summary{grid-template-columns:repeat(4,1fr);margin:0}
-.rc-summary b{font-size:19px;font-variant-numeric:tabular-nums}
+.rc-summary b{font-size:20px;font-variant-numeric:tabular-nums}
 
 .rc-key{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 4px;color:var(--muted);font-size:12px}
 .rc-key span{display:inline-flex;align-items:center;gap:7px}
@@ -37,7 +37,7 @@
 .rc-checks{margin:0;padding:0;list-style:none}
 .rc-check{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2.2fr) 130px;gap:8px 24px;padding:16px 0;border-top:1px solid var(--line)}
 .rc-check:first-child{border-top:0}
-.rc-name small{color:var(--cyan);font-size:12px;letter-spacing:.06em}
+.rc-name small{color:var(--cyan);font-size:12px;}
 .rc-name h3{margin:3px 0 0;font-size:14px;line-height:1.35}
 .rc-quantities{grid-column:2;grid-row:1;display:grid;gap:14px;font-variant-numeric:tabular-nums}
 .rc-quantities p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;margin:0;font-size:13px}
@@ -59,7 +59,7 @@
 .rc-strip .rc-design{transform:translateX(-50%)}
 
 .rc-group{min-width:0;margin:16px 0 0;padding:0;border:0}
-.rc-group legend{padding:0;margin-bottom:6px;font-size:13px;font-weight:650}
+.rc-group legend{padding:0;margin-bottom:6px;font-size:13px;font-weight:600}
 .rc-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px 14px}
 .rc-fields small{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .rc-group+.rc-actions{margin-top:18px}

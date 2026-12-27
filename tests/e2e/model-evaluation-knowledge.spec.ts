@@ -15,7 +15,7 @@ for (const width of [390, 1440]) {
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
     await open('Model Evaluation');
-    await expect(page.getByRole('heading', { name: 'How far can you trust the numbers?' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Model Evaluation', exact: true })).toBeVisible();
     await expect(page.getByTestId('MAN-HOHMANN')).toContainText('AGREES');
     await expect(page.getByTestId('LNK-CONTACT')).toContainText('AGREES');
     await expect(page.getByTestId('ATM-800')).toContainText('AGREES');
@@ -44,13 +44,13 @@ for (const width of [390, 1440]) {
     await expect(card.getByText('Agrees')).toBeVisible();
     await fits();
     await card.getByRole('button', { name: 'Open Spacecraft' }).click();
-    await expect(page.getByRole('heading', { name: 'Build the vehicle around the mission.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Spacecraft', exact: true })).toBeVisible();
 
     await open('Model Evaluation');
     await page.getByRole('button', { name: 'Open EO-1 in the app' }).click();
     await open('Operations & Resources');
     await expect(page.getByText('Keeping the same time of day overhead')).toBeVisible();
-    await page.getByLabel('TIME OF DAY OVERHEAD').selectOption('drift');
+    await page.getByLabel('Time of day overhead').selectOption('drift');
     await expect(page.locator('.stat-row').filter({ hasText: 'Keeping the same time of day overhead' })).toContainText('0.0 m/s');
     expect(errors).toEqual([]);
   });

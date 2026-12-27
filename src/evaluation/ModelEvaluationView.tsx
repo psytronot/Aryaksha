@@ -75,14 +75,14 @@ export default function ModelEvaluationView({ mission, payload, spacecraft, orbi
 
   return <div className="page">
     <div data-context-label="Model Evaluation" className="page-header">
-      <div><small>MODEL EVALUATION</small><h1>How far can you trust the numbers?</h1><p>Each model in Aryaksha is run against an answer that is already known. Verification checks your design. This page checks the models behind it.</p></div>
+      <div><h1>Model Evaluation</h1><p>Each model in Aryaksha is run against an answer that is already known. Verification checks your design. This page checks the models behind it.</p></div>
       <button type="button" className="primary eval-export" disabled={!results || (!detector && !detectorError)} onClick={exportResults}><Download size={15} /> Export results</button>
     </div>
 
     <div className="verification-summary eval-summary" aria-live="polite">
-      <div><small>AGREE</small><b>{count('AGREES')}</b></div>
-      <div><small>OUTSIDE</small><b>{count('OUTSIDE')}</b></div>
-      <div><small>DID NOT RUN</small><b>{count('ERROR')}</b></div>
+      <div><small>Agree</small><b>{count('AGREES')}</b></div>
+      <div><small>Outside</small><b>{count('OUTSIDE')}</b></div>
+      <div><small>Did not run</small><b>{count('ERROR')}</b></div>
       <div className="verification-note"><TriangleAlert size={17} /><span>{results ? 'These are spot checks. Agreement here does not cover every input, and none of it is flight certification.' : `Running check ${Math.min(done + 1, benchmarks.length)} of ${benchmarks.length}…`}</span></div>
     </div>
 

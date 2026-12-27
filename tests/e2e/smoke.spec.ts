@@ -9,7 +9,7 @@ test('desktop app shell renders and mission analysis navigation works', async ({
   await expect(page.getByRole('heading', { name: /Explore Space/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Mission Analysis', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Orbital Mission Analysis' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mission Analysis', exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 
@@ -27,7 +27,7 @@ test('mobile navigation opens, changes section and closes after selection', asyn
   await expect(mobileNavigation).toBeVisible();
   await mobileNavigation.getByRole('button', { name: 'Satellite Tracking', exact: true }).click();
 
-  await expect(page.getByRole('heading', { name: /Satellite tracking & pass planning/i })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Satellite Tracking', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveAttribute('aria-expanded', 'false');
 });
 
@@ -81,7 +81,7 @@ test('mission analysis submits numeric inputs and renders the engine result', as
 
   await expect(page.getByText(/Analysis completed · Orekit/)).toBeVisible();
   await expect(page.getByText('95.65 min')).toBeVisible();
-  await expect(page.getByText('Connected: this result came from the Orekit numerical-propagation service.')).toBeVisible();
+  await expect(page.getByText('This result came from Orekit.')).toBeVisible();
   expect(requestBody).toEqual({ altitudeKm: 550, inclinationDeg: 97.6, eccentricity: 0.001, elapsedSeconds: 0 });
   expect(pageErrors).toEqual([]);
 });
@@ -99,7 +99,7 @@ test('mission analysis displays a structured service error and remains usable', 
 
   await expect(page.getByRole('alert')).toContainText('Orekit service is configured but unavailable.');
   await expect(page.getByRole('button', { name: 'Run analysis', exact: true })).toBeEnabled();
-  await expect(page.getByRole('heading', { name: 'Orbital Mission Analysis' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mission Analysis', exact: true })).toBeVisible();
 });
 
 test('mission analysis wakes a sleeping engine and retries by itself', async ({ page }) => {
@@ -146,7 +146,7 @@ test('invalid engineering orbit inputs produce a visible FAIL in Verification', 
   await page.goto('/');
   await page.getByRole('button', { name: 'Orbit & Maneuver', exact: true }).click();
 
-  await page.getByLabel('INCLINATION', { exact: true }).fill('181');
+  await page.getByLabel('Inclination', { exact: true }).fill('181');
   await page.getByRole('button', { name: 'Verification', exact: true }).click();
 
   const inputCheck = page.locator('.verification-row').filter({ hasText: 'Engineering inputs valid' });
