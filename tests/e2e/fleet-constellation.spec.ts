@@ -22,7 +22,8 @@ test('finds a constellation that meets the mission revisit and shows the effect 
   const verdict = page.getByTestId('fleet-verdict');
   await expect(verdict).toContainText('Misses the goal');
   await page.getByRole('button', { name: 'Find the smallest constellation' }).click();
-  await expect(verdict).toContainText('Meets the goal');
+  // The search is real work: over 3 seconds on an idle computer, so a busy one needs more than the usual 5.
+  await expect(verdict).toContainText('Meets the goal', { timeout: 20_000 });
   await expect(page.getByText('is the smallest size tried that meets the goal')).toBeVisible();
 
   await page.locator('.fleet-table').first().getByRole('button').first().click();
