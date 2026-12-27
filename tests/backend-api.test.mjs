@@ -181,6 +181,22 @@ describe('standalone orbit-analysis HTTP contract', () => {
     expect((await response.json()).error).not.toMatch(/Invalid time value/);
   });
 
+  it.each([
+    ['an object as the time', { seconds: { toString: 1, valueOf: 1 } }],
+    ['text as the time', { seconds: '60' }],
+    ['an object as a TLE line', { tle: { line1: { toString: 1 }, line2: '2' } }],
+    ['an object as the name', { tle: { name: { toString: 1 }, line1: '1', line2: '2' } }],
+    ['a TLE that is only text', { tle: 'x' }]
+  ])('answers %s with a 400, not a server error', async (_label, change) => {
+    const response = await fetch(`${baseUrl}/api/simulation/propagate`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'tle', seconds: 60, ...change }) });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toEqual(expect.any(String));
+  });
+
+  it.each(['/.env', '/.git/config.txt', '/.htpasswd'])('answers %s with a 404, not the web page', async address => {
+    expect((await fetch(baseUrl + address)).status).toBe(404);
+  });
+
   it.each(['__proto__', 'constructor', 'toString'])('does not treat %s as an imagery asset', async name => {
     expect((await fetch(`${baseUrl}/api/imagery/${name}`)).status).toBe(404);
   });
