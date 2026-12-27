@@ -27,15 +27,15 @@ test('an impossible orbit is explained and never breaks the app', async ({ page 
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
   for (const [field, value, reason] of [
-    ['ALTITUDE', '-7000', 'Altitude must be between'],
-    ['ALTITUDE', '', 'Altitude must be between'],
-    ['ALTITUDE', '3000000', 'Altitude must be between'],
-    ['ECCENTRICITY', '1.2', 'Eccentricity must be'],
-    ['ECCENTRICITY', '0.5', 'hits Earth at perigee']
+    ['Altitude', '-7000', 'Altitude must be between'],
+    ['Altitude', '', 'Altitude must be between'],
+    ['Altitude', '3000000', 'Altitude must be between'],
+    ['Eccentricity', '1.2', 'Eccentricity must be'],
+    ['Eccentricity', '0.5', 'hits Earth at perigee']
   ]) {
     await open(page, 'Orbit & Maneuver');
-    await page.getByLabel('ALTITUDE', { exact: true }).fill('550');
-    await page.getByLabel('ECCENTRICITY', { exact: true }).fill('0.001');
+    await page.getByLabel('Altitude', { exact: true }).fill('550');
+    await page.getByLabel('Eccentricity', { exact: true }).fill('0.001');
     await expect(page.getByRole('alert')).toHaveCount(0);
     await page.getByLabel(field, { exact: true }).fill(value);
     await expect(page.getByRole('alert')).toContainText(reason);
@@ -45,13 +45,13 @@ test('an impossible orbit is explained and never breaks the app', async ({ page 
     await expect(page.getByRole('alert')).toContainText('last usable orbit: 550 km');
   }
   await page.getByRole('button', { name: 'Fix the orbit' }).click();
-  await expect(page.getByLabel('ALTITUDE', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Altitude', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('an unknown target asks for coordinates and accepts them', async ({ page }) => {
   await page.goto('/');
-  const target = page.getByLabel('TARGET / REGION', { exact: true });
+  const target = page.getByLabel('Target / region', { exact: true });
   await target.fill('Brazil');
   await expect(page.getByRole('alert')).toContainText('Enter latitude, longitude');
   await open(page, 'Engineering Analysis');
@@ -65,7 +65,7 @@ test('the simulation orbit form accepts typed values and play restarts a finishe
   test.setTimeout(60_000);
   await page.goto('/');
   await open(page, 'Simulation');
-  await page.getByRole('tab', { name: 'CUSTOM ORBIT' }).click();
+  await page.getByRole('tab', { name: 'Custom orbit' }).click();
   const altitude = page.getByLabel('Mission setup altitude');
   await altitude.click();
   await altitude.press('ControlOrMeta+a');
@@ -101,7 +101,7 @@ test('the catalogue keeps the chosen group and separates objects that share a na
   const object = page.locator('.sat-track-stats b').first();
   await expect(object).toHaveText('ISS (ZARYA)');
 
-  const group = page.getByLabel('CATALOG GROUP');
+  const group = page.getByLabel('Catalog group');
   await group.selectOption('weather');
   await group.selectOption('amateur');
   await expect(object).toHaveText('TWIN');
@@ -110,7 +110,7 @@ test('the catalogue keeps the chosen group and separates objects that share a na
   await (await late).finished();
   await expect(object).toHaveText('TWIN');
 
-  const picker = page.getByLabel(/SELECTED OBJECT/);
+  const picker = page.getByLabel(/Selected object/);
   await picker.selectOption('502');
   await expect(picker).toHaveValue('502');
   await expect(page.getByTestId('world-land')).toHaveAttribute('d', /^M/);
@@ -125,10 +125,10 @@ test('coding gain and pointing loss change the link margin', async ({ page }) =>
   };
   const before = await margin();
   await open(page, 'Spacecraft');
-  await page.getByLabel('CODING GAIN', { exact: true }).fill('5.5');
-  await page.getByLabel('POINTING LOSS', { exact: true }).fill('2');
+  await page.getByLabel('Coding gain', { exact: true }).fill('5.5');
+  await page.getByLabel('Pointing loss', { exact: true }).fill('2');
   expect(await margin()).toBeCloseTo(before + 3.5, 1);
   await open(page, 'Spacecraft');
-  await page.getByLabel('CODING GAIN', { exact: true }).fill('15');
+  await page.getByLabel('Coding gain', { exact: true }).fill('15');
   await expect(page.getByRole('alert')).toContainText('Coding gain must be between 0 and 11.6 dB');
 });

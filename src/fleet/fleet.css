@@ -1,6 +1,6 @@
 .fleet-page [role=tabpanel]:not([hidden]),.fleet-results{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .fleet-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--line)}
-.fleet-tabs button{min-height:44px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted-readable);font:600 15px var(--font-ui);cursor:pointer}
+.fleet-tabs button{min-height:44px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted-readable);font:600 14px var(--font-ui);cursor:pointer}
 .fleet-tabs button[aria-selected=true]{border-color:var(--cyan);color:var(--text)}
 .fleet-inputs,.fleet-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .fleet-pair>*{min-width:0}
@@ -18,13 +18,13 @@
 .fleet-file input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .fleet-page .orbit-input-alert{margin:0}
 .fleet-hint{margin:10px 0 0;color:var(--muted-readable);font-size:13px;line-height:1.55}
-.fleet-lead{margin:0 0 12px;font-size:15px;line-height:1.55}
+.fleet-lead{margin:0 0 12px;font-size:14px;line-height:1.55}
 .fleet-results.is-stale{opacity:.5}
 .fleet-verdict{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:center}
 .fleet-verdict strong{font-size:24px;font-stretch:110%}
 .fleet-verdict.pass strong{color:var(--cyan)}
 .fleet-verdict.fail strong,.fleet-verdict.open strong{color:var(--amber)}
-.fleet-verdict p{margin:6px 0 0;font-size:15px;line-height:1.55}
+.fleet-verdict p{margin:6px 0 0;font-size:14px;line-height:1.55}
 .fleet-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));column-gap:28px}
 .fleet-figures .stat-row{gap:14px}
 .fleet-land{fill:none;stroke:rgba(245,238,223,.55);stroke-width:1}
@@ -63,7 +63,7 @@
 .fleet-bar i{display:block;height:100%;min-width:2px;border-radius:0 4px 4px 0;background:var(--cyan)}
 .fleet-findings{display:grid;gap:12px;margin:0;padding:0;list-style:none}
 .fleet-findings li{display:grid;gap:3px;font-size:14px;line-height:1.55}
-.fleet-findings b{font-size:15px}
+.fleet-findings b{font-size:14px}
 .fleet-findings span{color:var(--muted-readable)}
 .fleet-counts path{fill:none;stroke:var(--cyan);stroke-width:2}
 .fleet-counts rect{fill:transparent}

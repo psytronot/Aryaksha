@@ -19,7 +19,11 @@
   .app-shell .page-header .primary { margin-top: 14px; }
   .app-shell .report-actions .primary { margin-top: 0; }
   .app-shell .mission-strip { align-items: stretch; flex-direction: column; }
-  .app-shell .mission-strip-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .app-shell .mission-strip { gap: 8px; margin: 8px 0; }
+  /* One row of four: the words are enough without their icons. */
+  .app-shell .mission-strip-actions { display: flex; flex-wrap: nowrap; gap: 6px; }
+  .app-shell .mission-strip-actions button { flex: 1 1 auto; justify-content: center; padding: 0 4px; white-space: nowrap; }
+  .app-shell .mission-strip-actions svg { display: none; }
 
   /* Earth 3D: panels take the full width so their fields and labels fit. */
   .app-shell :is(.earth3d-left-hud, .earth3d-right-hud) .earth3d-hud-card { grid-column: 1 / -1; max-width: none; }
@@ -34,11 +38,6 @@
 
   /* The help button stays small to look at, with a finger-sized area around it. */
   .app-shell .help-tip > button { width: 32px; height: 32px; min-height: 32px; margin: -7px; }
-
-  /* Closed, the tutor is a small tab instead of a bar over the page. */
-  .app-shell .context-coach:not(.is-open) { width: auto; }
-  .app-shell .context-coach:not(.is-open) .coach-heading strong { display: none; }
-  .app-shell .context-coach:not(.is-open) .coach-head { min-height: 44px; }
 
   /* Charts are drawn wide and shrink to fit, so their labels are drawn larger to stay readable. */
   .app-shell .ground-track-svg text { font-size: 34px; }

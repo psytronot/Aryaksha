@@ -7,8 +7,8 @@ import { CHANNELS, FAULTS, SUBSYSTEMS } from "./faultLibrary";
 import { sampleTelemetryCsv } from "./faultSampleData";
 import { ButtonProgress } from "./interfaceMotion";
 
-const panel:React.CSSProperties={background:"rgba(25,31,68,.8)",border:"1px solid rgba(196,190,214,.18)",borderRadius:14,padding:20,minWidth:0};
-const label:React.CSSProperties={display:"block",color:"#b5b1c6",fontSize:12,letterSpacing:".08em",marginBottom:7};
+const panel:React.CSSProperties={background:"rgba(25,31,68,.8)",border:"1px solid rgba(196,190,214,.18)",borderRadius: 12,padding:20,minWidth:0};
+const label:React.CSSProperties={display:"block",color:"#b5b1c6",fontSize:12,marginBottom:7};
 const inputStyle:React.CSSProperties={width:"100%",boxSizing:"border-box",background:"#0f1433",border:"1px solid #3a4178",color:"#f5eedf",borderRadius:8,padding:"11px 12px",fontSize:14};
 const buttonStyle:React.CSSProperties={display:"inline-flex",alignItems:"center",gap:8,border:0,borderRadius:8,padding:"11px 15px",background:"#d9a74a",color:"#14183a",fontWeight:700,cursor:"pointer"};
 const quietButton:React.CSSProperties={...buttonStyle,background:"transparent",border:"1px solid #3a4178",color:"#f5eedf",fontWeight:600};
@@ -90,16 +90,16 @@ export default function FaultDiagnosisView(){
   const alarm=result&&["ISOLATED","NARROWED","UNEXPLAINED"].includes(result.verdict);
   const simulated=FAULTS.find(f=>f.id===sample);
   return <div className="page" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:18}}>
-    <div className="page-header"><div><small>ARYAKSHA · SPACECRAFT HEALTH</small><h1>Fault Diagnosis</h1><p>Find which part of a spacecraft failed, and tell a failed part from a failed sensor.</p></div></div>
+    <div className="page-header"><div><h1>Fault Diagnosis</h1><p>Find which part of a spacecraft failed, and tell a failed part from a failed sensor.</p></div></div>
     <section style={{...panel,display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14}}>
-      <div><label style={label} htmlFor="fault-sample">SIMULATED SPACECRAFT</label><select id="fault-sample" aria-label="Simulated spacecraft" style={inputStyle} value={sample} onChange={e=>onSample(e.target.value)}>
+      <div><label style={label} htmlFor="fault-sample">Simulated spacecraft</label><select id="fault-sample" aria-label="Simulated spacecraft" style={inputStyle} value={sample} onChange={e=>onSample(e.target.value)}>
         <option value="">Choose a sample</option><option value="healthy">Healthy spacecraft</option>
         {SUBSYSTEMS.map(subsystem=><optgroup key={subsystem} label={subsystem}>{FAULTS.filter(f=>f.subsystem===subsystem).map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</optgroup>)}
       </select></div>
-      <div><label style={label} htmlFor="fault-file">OR YOUR TELEMETRY CSV</label><input id="fault-file" aria-label="Telemetry CSV file" type="file" accept=".csv,text/csv" onClick={event=>{event.currentTarget.value="";}} onChange={onFile} style={{...inputStyle,padding:8}}/><small style={{color:"#aba8bd"}}>Stays in this browser.</small></div>
-      <div><label style={label} htmlFor="fault-baseline">HEALTHY PERIOD (% OF LOG)</label><input id="fault-baseline" aria-label="Healthy period" inputMode="decimal" style={inputStyle} value={baseline} onChange={e=>setBaseline(e.target.value)}/><small style={{color:"#aba8bd"}}>The start of the log must be fault-free.</small></div>
-      <div><label style={label} htmlFor="fault-threshold">DETECTION THRESHOLD</label><input id="fault-threshold" aria-label="Detection threshold" inputMode="decimal" style={inputStyle} value={threshold} onChange={e=>setThreshold(e.target.value)}/><small style={{color:"#aba8bd"}}>Times normal scatter, 3 to 20.</small></div>
-      <div><label style={label} htmlFor="fault-persistence">SAMPLES IN A ROW</label><input id="fault-persistence" aria-label="Samples in a row" inputMode="numeric" style={inputStyle} value={persistence} onChange={e=>setPersistence(e.target.value)}/><small style={{color:"#aba8bd"}}>Ignores shorter spikes.</small></div>
+      <div><label style={label} htmlFor="fault-file">Or your telemetry CSV</label><input id="fault-file" aria-label="Telemetry CSV file" type="file" accept=".csv,text/csv" onClick={event=>{event.currentTarget.value="";}} onChange={onFile} style={{...inputStyle,padding:8}}/><small style={{color:"#aba8bd"}}>Stays in this browser.</small></div>
+      <div><label style={label} htmlFor="fault-baseline">Healthy period (% of log)</label><input id="fault-baseline" aria-label="Healthy period" inputMode="decimal" style={inputStyle} value={baseline} onChange={e=>setBaseline(e.target.value)}/><small style={{color:"#aba8bd"}}>The start of the log must be fault-free.</small></div>
+      <div><label style={label} htmlFor="fault-threshold">Detection threshold</label><input id="fault-threshold" aria-label="Detection threshold" inputMode="decimal" style={inputStyle} value={threshold} onChange={e=>setThreshold(e.target.value)}/><small style={{color:"#aba8bd"}}>Times normal scatter, 3 to 20.</small></div>
+      <div><label style={label} htmlFor="fault-persistence">Samples in a row</label><input id="fault-persistence" aria-label="Samples in a row" inputMode="numeric" style={inputStyle} value={persistence} onChange={e=>setPersistence(e.target.value)}/><small style={{color:"#aba8bd"}}>Ignores shorter spikes.</small></div>
     </section>
     <section style={{...panel,display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
       <div style={{display:"flex",gap:10,alignItems:"center",minWidth:0}}><Stethoscope size={22} style={{flex:"none"}}/><div style={{minWidth:0}}><strong style={{overflowWrap:"anywhere"}}>{csv?sourceName:"No telemetry loaded"}</strong><p style={{...muted,fontSize:13}}>{simulated?"Simulated fault: "+simulated.name+", after 5 hours":sample==="healthy"?"Simulated spacecraft with no fault":csv?"Ready to diagnose":"Choose a sample or upload a file to start."}</p></div></div>
@@ -116,7 +116,7 @@ export default function FaultDiagnosisView(){
         <button type="button" style={quietButton} onClick={exportReport}><Download size={15}/> Export JSON</button>
       </section>
       <div aria-label="Subsystem status" role="list" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:12}}>
-        {result.subsystems.map(({subsystem,status})=><div role="listitem" key={subsystem} style={{...panel,padding:15}}><span style={label}>{subsystem.toUpperCase()}</span><strong style={{display:"flex",gap:7,alignItems:"center",color:STATUS[status].color}}>{STATUS[status].icon}{STATUS[status].text}</strong></div>)}
+        {result.subsystems.map(({subsystem,status})=><div role="listitem" key={subsystem} style={{...panel,padding:15}}><span style={label}>{subsystem}</span><strong style={{display:"flex",gap:7,alignItems:"center",color:STATUS[status].color}}>{STATUS[status].icon}{STATUS[status].text}</strong></div>)}
       </div>
       {result.warnings.length>0&&<section style={{...panel,borderColor:"#946c2d"}}><h3 aria-level={2} style={{...heading,color:"#fbbf24"}}>Check the data first</h3>{result.warnings.map(warning=><p key={warning} style={{margin:"6px 0",overflowWrap:"anywhere"}}>{warning}</p>)}</section>}
       {result.candidates.length>0&&<section style={panel}><h3 aria-level={2} style={heading}>{result.verdict==="ISOLATED"?"Cause and next check":"Possible causes and next checks"}</h3><ul style={{listStyle:"none",margin:0,padding:0}}>{result.candidates.map(c=><CandidateItem key={c.id} candidate={c} relations={result.relations} several={result.faultCount>1&&result.verdict==="NARROWED"}/>)}</ul></section>}

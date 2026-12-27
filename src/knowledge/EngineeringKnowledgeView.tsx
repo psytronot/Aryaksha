@@ -49,7 +49,7 @@ export default function EngineeringKnowledgeView({ go, ...design }: Design & { g
   const shown = modelCards.filter(card => words.every(word => searchText(card).includes(word)));
 
   return <div className="page">
-    <div data-context-label="Engineering Knowledge" className="page-header"><div><small>ENGINEERING KNOWLEDGE</small><h1>Know the model before you use its answer.</h1><p>One entry for each model in Aryaksha: its equation, what it leaves out, where it stops working, and an example with your own mission. The <button type="button" className="eval-link" onClick={() => go('instructions')}>glossary</button> explains single terms.</p></div></div>
+    <div data-context-label="Engineering Knowledge" className="page-header"><div><h1>Engineering Knowledge</h1><p>One entry for each model in Aryaksha: its equation, what it leaves out, where it stops working, and an example with your own mission. The <button type="button" className="eval-link" onClick={() => go('instructions')}>glossary</button> explains single terms.</p></div></div>
     <div className="glossary-search know-search"><Search size={15} /><input aria-label="Search models" placeholder="Search a model, symbol or topic…" value={query} onChange={event => setQuery(event.target.value)} /></div>
     <p className="sr-only" role="status">{shown.length} of {modelCards.length} models shown</p>
     {shown.length === 0 && <p className="eval-text">No model matches “{query}”. Try a shorter word, or search the glossary.</p>}

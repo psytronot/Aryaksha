@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 const open = async (page: Page) => {
   await page.goto('/');
   await page.locator('aside.sidebar').getByRole('button', { name: 'Result Confidence', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('See how sure each result is.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Result Confidence');
 };
 const results = (page: Page) => page.getByTestId('confidence-results');
 const check = (page: Page, name: string) => results(page).getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) });

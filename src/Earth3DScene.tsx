@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { tabKeys } from './tabKeys';
 import * as THREE from 'three';
 import { Maximize2, Minimize2, Pause, Play } from 'lucide-react';
 import { dayNightSnapshot, greenwichMeanSiderealAngle, solarEciDirection } from './daynight';
@@ -71,8 +72,8 @@ type PlanetaryTarget = PlanetaryBodyName | 'Moon' | 'Overview';
 type MissionSetupPreset = { label: string; name: string; altitudeKm: number; inclinationDeg: number; detail: string };
 const MISSION_SETUP_PRESETS: MissionSetupPreset[] = [
   { label: 'ISS', name: 'ISS-class', altitudeKm: 420, inclinationDeg: 51.6, detail: '~420 km LEO' },
-  { label: 'POLAR', name: 'Weather / Polar', altitudeKm: 820, inclinationDeg: 98.7, detail: '~820 km polar reference' },
-  { label: 'SUN-SYNC', name: 'Sun-Synchronous Reference', altitudeKm: 550, inclinationDeg: 97.6, detail: '~550 km SSO reference' },
+  { label: 'Polar', name: 'Weather / Polar', altitudeKm: 820, inclinationDeg: 98.7, detail: '~820 km polar reference' },
+  { label: 'Sun-sync', name: 'Sun-Synchronous Reference', altitudeKm: 550, inclinationDeg: 97.6, detail: '~550 km SSO reference' },
   { label: 'GEO', name: 'GEO Communications', altitudeKm: 35786, inclinationDeg: 0, detail: '35,786 km GEO reference' },
 ];
 
@@ -111,7 +112,7 @@ const SimulationClock = memo(function SimulationClock({ simulationTimeRef, secon
     return () => window.clearInterval(timer);
   }, [simulationTimeRef, secondsRef]);
 
-  return <div className="earth3d-simulation-clock"><small>SIMULATION TIME (UTC)</small><b>{simulationUtcLabel}</b><span>T+ {Number(elapsedSeconds || 0).toFixed(1)} s</span></div>;
+  return <div className="earth3d-simulation-clock"><small>Simulation time (UTC)</small><b>{simulationUtcLabel}</b><span>T+ {Number(elapsedSeconds || 0).toFixed(1)} s</span></div>;
 });
 
 const SimulationControls = memo(function SimulationControls({
@@ -124,9 +125,9 @@ const SimulationControls = memo(function SimulationControls({
 }: SimulationControlsProps) {
   return (
     <div className="earth3d-hud-card earth3d-simulation-controls-card" data-testid="earth3d-simulation-controls">
-      <small>SIMULATION CONTROLS</small>
+      <small>Simulation controls</small>
       <div className="earth3d-control-actions">
-        <button type="button" className="earth3d-play-control" aria-label={running ? 'Pause simulation' : 'Play simulation'} onClick={() => setRunning(!running)}>{running ? <Pause size={13} /> : <Play size={13} />}<span>{running ? 'PAUSE' : 'PLAY'}</span></button>
+        <button type="button" className="earth3d-play-control" aria-label={running ? 'Pause simulation' : 'Play simulation'} onClick={() => setRunning(!running)}>{running ? <Pause size={13} /> : <Play size={13} />}<span>{running ? 'Pause' : 'Play'}</span></button>
         <div className="earth3d-speed-presets" role="group" aria-label="Simulation playback speed">
           {[1, 10, 20, 60, 120].map(rate => <button key={rate} type="button" aria-label={`Set playback speed ${rate}x`} aria-pressed={playback === rate} className={playback === rate ? 'active' : ''} onClick={() => setPlayback(rate)}>{rate}×</button>)}
         </div>
@@ -149,10 +150,10 @@ type SceneGalleryProps = {
 const SceneGallery = memo(function SceneGallery({ cameraMode, setCameraMode, setShowSpaceEnvironment, setShowPlanets, setSelectedBody }: SceneGalleryProps) {
   return (
     <div className="earth3d-scene-gallery" tabIndex={0} role="group" aria-label="Scene gallery">
-      <button type="button" className={`earth3d-gallery-item ${cameraMode === "EARTH" ? "active" : ""}`} aria-label="Earth scene" aria-pressed={cameraMode === "EARTH"} onClick={() => setCameraMode("EARTH")}><span className="earth3d-gallery-thumb" data-scene="earth" aria-hidden="true" /><b>EARTH</b></button>
-      <button type="button" className={`earth3d-gallery-item ${cameraMode === "MOON" ? "active" : ""}`} aria-label="Moon scene" aria-pressed={cameraMode === "MOON"} onClick={() => { setShowSpaceEnvironment(true); setCameraMode("MOON"); }}><span className="earth3d-gallery-thumb" data-scene="moon" aria-hidden="true" /><b>MOON</b></button>
-      <button type="button" className={`earth3d-gallery-item ${cameraMode === "SYSTEM" ? "active" : ""}`} aria-label="Earth and Moon scene" aria-pressed={cameraMode === "SYSTEM"} onClick={() => { setShowSpaceEnvironment(true); setCameraMode("SYSTEM"); }}><span className="earth3d-gallery-thumb" data-scene="system" aria-hidden="true" /><b>EARTH + MOON</b></button>
-      <button type="button" className={`earth3d-gallery-item ${cameraMode === "PLANETS" ? "active" : ""}`} aria-label="Solar system scene" aria-pressed={cameraMode === "PLANETS"} onClick={() => { setShowPlanets(true); setSelectedBody("Overview"); setCameraMode("PLANETS"); }}><span className="earth3d-gallery-thumb" data-scene="planets" aria-hidden="true" /><b>SOLAR SYSTEM</b></button>
+      <button type="button" className={`earth3d-gallery-item ${cameraMode === "EARTH" ? "active" : ""}`} aria-label="Earth scene" aria-pressed={cameraMode === "EARTH"} onClick={() => setCameraMode("EARTH")}><span className="earth3d-gallery-thumb" data-scene="earth" aria-hidden="true" /><b>Earth</b></button>
+      <button type="button" className={`earth3d-gallery-item ${cameraMode === "MOON" ? "active" : ""}`} aria-label="Moon scene" aria-pressed={cameraMode === "MOON"} onClick={() => { setShowSpaceEnvironment(true); setCameraMode("MOON"); }}><span className="earth3d-gallery-thumb" data-scene="moon" aria-hidden="true" /><b>Moon</b></button>
+      <button type="button" className={`earth3d-gallery-item ${cameraMode === "SYSTEM" ? "active" : ""}`} aria-label="Earth and Moon scene" aria-pressed={cameraMode === "SYSTEM"} onClick={() => { setShowSpaceEnvironment(true); setCameraMode("SYSTEM"); }}><span className="earth3d-gallery-thumb" data-scene="system" aria-hidden="true" /><b>Earth + Moon</b></button>
+      <button type="button" className={`earth3d-gallery-item ${cameraMode === "PLANETS" ? "active" : ""}`} aria-label="Solar system scene" aria-pressed={cameraMode === "PLANETS"} onClick={() => { setShowPlanets(true); setSelectedBody("Overview"); setCameraMode("PLANETS"); }}><span className="earth3d-gallery-thumb" data-scene="planets" aria-hidden="true" /><b>Solar system</b></button>
     </div>
   );
 });
@@ -1185,37 +1186,37 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
   const visualExaggeration = selectedSatellite === 'iss' ? ISS_EXAGGERATION : SPACECRAFT_EXAGGERATION;
   return (
     <div className="page">
-      <div className="page-header earth3d-page-header"><div><small>3D MISSION VIEW</small><h1>Earth 3D</h1><p>A local spacecraft-tracking globe with asynchronous NASA Earth imagery, orbital path, vectors and mission HUD.</p><small className="earth3d-imagery-status" data-testid="earth-imagery-status" data-imagery-state={imageryState} role="status" aria-live="polite">{imageryStatus}</small><small>Scale disclosure: Earth diameter is approximately {Math.round(trueEarthToBusRatio).toLocaleString()} times the maximum bus dimension at true scale. Spacecraft geometry is enlarged by {visualExaggeration.toLocaleString()}× for visibility; dimensions are not shown to physical scale. The atmosphere is drawn 3× deeper and stars brighter than they are.</small></div></div>
+      <div className="page-header earth3d-page-header"><div><h1>Simulation</h1><p>Your spacecraft on its orbit, over NASA pictures of Earth.</p><small className="earth3d-imagery-status" data-testid="earth-imagery-status" data-imagery-state={imageryState} role="status" aria-live="polite">{imageryStatus}</small><small>Scale disclosure: Earth diameter is approximately {Math.round(trueEarthToBusRatio).toLocaleString()} times the maximum bus dimension at true scale. Spacecraft geometry is enlarged by {visualExaggeration.toLocaleString()}× for visibility; dimensions are not shown to physical scale. The atmosphere is drawn 3× deeper and stars brighter than they are.</small></div></div>
       <article ref={workspaceRef} className="earth3d-workspace glass-panel" data-timeline-open={timelineOpen ? "true" : "false"}>
         <div className="earth3d-canvas" ref={containerRef} role="region" aria-label="Interactive 3D Earth with trackable spacecraft" />
         <div className="earth3d-topbar">
           <div className="earth3d-object">
             <span className="earth3d-live-dot" />
-            <div><small>{objectStatus === 'TRACKED' ? 'TRACKED OBJECT' : 'SIMULATED MISSION OBJECT'}</small><b>{name || 'MySat-1'}</b></div>
-            <span className={`earth3d-badge earth3d-source-badge ${objectStatus.toLowerCase()}`}>{objectStatus}</span>
-            <span className="earth3d-badge">{propagator}</span>
-            <span className="earth3d-ist-clock">LOCAL CLOCK · {formatIstDateTime(wallTime)} IST</span>
+            <div><small>{objectStatus === 'TRACKED' ? 'Tracked object' : 'Simulated mission object'}</small><b>{name || 'MySat-1'}</b></div>
+            <span className={`earth3d-badge earth3d-source-badge ${objectStatus.toLowerCase()}`}>{objectStatus === 'TRACKED' ? 'Tracked' : 'Simulated'}</span>
+            <span className="earth3d-badge">{propagator === 'KEPLER' ? 'Kepler' : propagator}</span>
+            <span className="earth3d-ist-clock">Local clock · {formatIstDateTime(wallTime)} IST</span>
           </div>
           <div className="earth-camera-controls" aria-label="Camera modes">
-            {(['TRACK', 'EARTH', 'SATELLITE', 'MOON', 'SYSTEM'] as CameraMode[]).map(mode => <button key={mode} type="button" className={`earth-camera-button ${cameraMode === mode ? 'active' : ''}`} onClick={() => { if (mode === 'MOON' || mode === 'SYSTEM') setShowSpaceEnvironment(true); selectCameraMode(mode); }}>{mode}</button>)}
-            <button type="button" className="earth-camera-button" aria-label="Reset camera framing" onClick={() => { const width = containerRef.current?.clientWidth || 1; const height = containerRef.current?.clientHeight || 1; if (cameraMode === 'SYSTEM') systemZoomRatioRef.current = 1; if (cameraMode === 'MOON') moonZoomRatioRef.current = 1; if (cameraMode === 'EARTH') earthZoomRatioRef.current = 1; if (cameraMode === 'PLANETS') planetZoomRatioRef.current = 1; const distance = cameraMode === 'SATELLITE' ? 5.8 : cameraMode === 'EARTH' ? earthCameraDistance(width, height) : cameraMode === 'MOON' ? moonCameraDistance(width, height) : cameraMode === 'SYSTEM' ? systemCameraDistance(width, height) : cameraMode === 'PLANETS' ? planetCameraDistance(width, height, selectedBody) : 11; cameraState.current = { yaw: cameraMode === 'MOON' ? 0 : cameraMode === 'PLANETS' ? 0.55 : 0.65, pitch: cameraMode === 'MOON' ? 0.16 : cameraMode === 'PLANETS' ? 0.62 : 0.26, distance }; aimSatelliteRef.current = cameraMode === 'SATELLITE'; }}>RESET</button>
-            <button type="button" className={`earth-camera-button earth-scene-button ${flyThrough ? 'active' : ''}`} aria-pressed={flyThrough} onClick={() => { if (!flyThrough) { setApart(false); if (cameraMode === 'PLANETS' || cameraMode === 'MOON') selectCameraMode('EARTH'); } setFlyThrough(value => !value); }}>FLY-THROUGH</button>
-            <button type="button" className={`earth-camera-button earth-scene-button ${apart ? 'active' : ''}`} aria-pressed={apart} disabled={selectedSatellite === 'iss'} onClick={() => { if (!apart) selectCameraMode('SATELLITE'); setApart(value => !value); }}>TAKE APART</button>
-            <button type='button' className='earth-camera-button earth-fullscreen-button' aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'} onClick={() => void toggleFullscreen()}>{isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}<span>{isFullscreen ? 'EXIT FULL SCREEN' : 'FULL SCREEN'}</span></button>
-            <button type="button" className="earth-camera-button earth-mobile-data-toggle" aria-label={mobileHudOpen ? 'Hide mission data panels' : 'Show mission data panels'} aria-expanded={mobileHudOpen} aria-controls="earth3d-left-hud earth3d-right-hud" onClick={() => setMobileHudOpen(value => !value)}>DATA</button>
+            {(['TRACK', 'EARTH', 'SATELLITE', 'MOON', 'SYSTEM'] as CameraMode[]).map(mode => <button key={mode} type="button" className={`earth-camera-button ${cameraMode === mode ? 'active' : ''}`} onClick={() => { if (mode === 'MOON' || mode === 'SYSTEM') setShowSpaceEnvironment(true); selectCameraMode(mode); }}>{mode[0] + mode.slice(1).toLowerCase()}</button>)}
+            <button type="button" className="earth-camera-button" aria-label="Reset camera framing" onClick={() => { const width = containerRef.current?.clientWidth || 1; const height = containerRef.current?.clientHeight || 1; if (cameraMode === 'SYSTEM') systemZoomRatioRef.current = 1; if (cameraMode === 'MOON') moonZoomRatioRef.current = 1; if (cameraMode === 'EARTH') earthZoomRatioRef.current = 1; if (cameraMode === 'PLANETS') planetZoomRatioRef.current = 1; const distance = cameraMode === 'SATELLITE' ? 5.8 : cameraMode === 'EARTH' ? earthCameraDistance(width, height) : cameraMode === 'MOON' ? moonCameraDistance(width, height) : cameraMode === 'SYSTEM' ? systemCameraDistance(width, height) : cameraMode === 'PLANETS' ? planetCameraDistance(width, height, selectedBody) : 11; cameraState.current = { yaw: cameraMode === 'MOON' ? 0 : cameraMode === 'PLANETS' ? 0.55 : 0.65, pitch: cameraMode === 'MOON' ? 0.16 : cameraMode === 'PLANETS' ? 0.62 : 0.26, distance }; aimSatelliteRef.current = cameraMode === 'SATELLITE'; }}>Reset</button>
+            <button type="button" className={`earth-camera-button earth-scene-button ${flyThrough ? 'active' : ''}`} aria-pressed={flyThrough} onClick={() => { if (!flyThrough) { setApart(false); if (cameraMode === 'PLANETS' || cameraMode === 'MOON') selectCameraMode('EARTH'); } setFlyThrough(value => !value); }}>Fly-through</button>
+            <button type="button" className={`earth-camera-button earth-scene-button ${apart ? 'active' : ''}`} aria-pressed={apart} disabled={selectedSatellite === 'iss'} onClick={() => { if (!apart) selectCameraMode('SATELLITE'); setApart(value => !value); }}>Take apart</button>
+            <button type='button' className='earth-camera-button earth-fullscreen-button' aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'} onClick={() => void toggleFullscreen()}>{isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}<span>{isFullscreen ? 'Exit full screen' : 'Full screen'}</span></button>
+            <button type="button" className="earth-camera-button earth-mobile-data-toggle" aria-label={mobileHudOpen ? 'Hide mission data panels' : 'Show mission data panels'} aria-expanded={mobileHudOpen} aria-controls="earth3d-left-hud earth3d-right-hud" onClick={() => setMobileHudOpen(value => !value)}>Data</button>
           </div>
         </div>
         <div id="earth3d-left-hud" className="earth3d-left-hud" data-mobile-open={mobileHudOpen ? "true" : "false"} role="complementary" aria-label="Mission setup, state and orbital details">
           <div className="earth3d-hud-card earth3d-mission-setup-card" data-testid="earth3d-mission-setup">
-            <div className="earth3d-card-heading"><small>MISSION SETUP</small><span>{missionType}</span></div>
+            <div className="earth3d-card-heading"><small>Mission setup</small><span>{missionType}</span></div>
             <b className="earth3d-mission-setup-name">{name || 'MySat-1'}</b>
             <span className="earth3d-mission-setup-target">{missionTarget} · {payloadName}</span>
-            <div className="earth3d-mission-setup-tabs" role="tablist" aria-label="Mission setup mode">
-              <button type="button" role="tab" aria-selected={missionSetupTab === 'presets'} className={missionSetupTab === 'presets' ? 'active' : ''} onClick={() => setMissionSetupTab('presets')}>QUICK PRESETS</button>
-              <button type="button" role="tab" aria-selected={missionSetupTab === 'custom'} className={missionSetupTab === 'custom' ? 'active' : ''} onClick={() => setMissionSetupTab('custom')}>CUSTOM ORBIT</button>
+            <div className="earth3d-mission-setup-tabs" role="tablist" onKeyDown={tabKeys} aria-label="Mission setup mode">
+              <button type="button" role="tab" id="earth3d-tab-presets" aria-controls={missionSetupTab === 'presets' ? 'earth3d-setup-presets' : undefined} tabIndex={missionSetupTab === 'presets' ? 0 : -1} aria-selected={missionSetupTab === 'presets'} className={missionSetupTab === 'presets' ? 'active' : ''} onClick={() => setMissionSetupTab('presets')}>Quick presets</button>
+              <button type="button" role="tab" id="earth3d-tab-custom" aria-controls={missionSetupTab === 'custom' ? 'earth3d-setup-custom' : undefined} tabIndex={missionSetupTab === 'custom' ? 0 : -1} aria-selected={missionSetupTab === 'custom'} className={missionSetupTab === 'custom' ? 'active' : ''} onClick={() => setMissionSetupTab('custom')}>Custom orbit</button>
             </div>
             {missionSetupTab === 'presets' ? (
-              <div className="earth3d-mission-preset-list">
+              <div className="earth3d-mission-preset-list" id="earth3d-setup-presets" role="tabpanel" aria-labelledby="earth3d-tab-presets">
                 {MISSION_SETUP_PRESETS.map(preset => (
                   <button key={preset.name} type="button" aria-pressed={selectedPreset === preset.name} className={selectedPreset === preset.name ? 'active' : ''} onClick={() => onApplyPreset?.(preset.name, preset.altitudeKm, preset.inclinationDeg)}>
                     <span>{preset.label}</span><small>{preset.detail}</small>
@@ -1223,24 +1224,24 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
                 ))}
               </div>
             ) : (
-              <div className="earth3d-custom-orbit">
-                <label>ALTITUDE · KM<NumberInput aria-label="Mission setup altitude" min="120" max="35786" step="1" value={altitudeKm} onValue={text => { const value = Number(text); if (text !== "" && Number.isFinite(value) && value >= 120 && value <= 35786) onUpdateOrbit?.({ altitudeKm: value }); }} /></label>
-                <label>INCLINATION · DEG<NumberInput aria-label="Mission setup inclination" min="0" max="180" step="0.1" value={inclinationDeg} onValue={text => { const value = Number(text); if (text !== "" && Number.isFinite(value) && value >= 0 && value <= 180) onUpdateOrbit?.({ i: value }); }} /></label>
-                <label>RAAN · DEG<NumberInput aria-label="Mission setup RAAN" min="0" max="360" step="0.1" value={raanDeg} onValue={text => { const value = Number(text); if (text !== "" && Number.isFinite(value) && value >= 0 && value <= 360) onUpdateOrbit?.({ raan: value }); }} /></label>
+              <div className="earth3d-custom-orbit" id="earth3d-setup-custom" role="tabpanel" aria-labelledby="earth3d-tab-custom">
+                <label>Altitude · km<NumberInput aria-label="Mission setup altitude" min="120" max="35786" step="1" value={altitudeKm} onValue={text => { const value = Number(text); if (text !== "" && Number.isFinite(value) && value >= 120 && value <= 35786) onUpdateOrbit?.({ altitudeKm: value }); }} /></label>
+                <label>Inclination · deg<NumberInput aria-label="Mission setup inclination" min="0" max="180" step="0.1" value={inclinationDeg} onValue={text => { const value = Number(text); if (text !== "" && Number.isFinite(value) && value >= 0 && value <= 180) onUpdateOrbit?.({ i: value }); }} /></label>
+                <label>RAAN · deg<NumberInput aria-label="Mission setup RAAN" min="0" max="360" step="0.1" value={raanDeg} onValue={text => { const value = Number(text); if (text !== "" && Number.isFinite(value) && value >= 0 && value <= 360) onUpdateOrbit?.({ raan: value }); }} /></label>
                 <small>Edits change the average orbit at the start. Earth’s bulge (J2) then turns it. Drag is left out.</small>
               </div>
             )}
             <div className="earth3d-mission-setup-actions">
-              <button type="button" aria-label="Edit mission requirements" onClick={() => onOpenMissionSetup?.()}>MISSION</button>
-              <button type="button" aria-label="Open full orbit design" onClick={() => onOpenOrbitDesign?.()}>ORBIT</button>
-              <button type="button" className="primary-action" aria-label={running ? 'Simulation already running' : 'Start simulation'} onClick={() => setRunning(true)} disabled={running}>{running ? 'RUNNING' : 'START SIMULATION'}</button>
+              <button type="button" aria-label="Edit mission requirements" onClick={() => onOpenMissionSetup?.()}>Mission</button>
+              <button type="button" aria-label="Open full orbit design" onClick={() => onOpenOrbitDesign?.()}>Orbit</button>
+              <button type="button" className="primary-action" aria-label={running ? 'Simulation already running' : 'Start simulation'} onClick={() => setRunning(true)} disabled={running}>{running ? 'Running' : 'Start simulation'}</button>
             </div>
-            <div className="earth3d-mission-setup-meta"><span>PAYLOAD {payloadMassKg.toFixed(1)} kg · {payloadPowerW.toFixed(1)} W</span><span>DRY MASS {spacecraftDryMassKg.toFixed(1)} kg</span></div>
+            <div className="earth3d-mission-setup-meta"><span>Payload {payloadMassKg.toFixed(1)} kg · {payloadPowerW.toFixed(1)} W</span><span>Dry mass {spacecraftDryMassKg.toFixed(1)} kg</span></div>
           </div>
-          <div className="earth3d-hud-card"><small>POSITION / WGS84</small><b>{Number(current?.lla?.lat || 0).toFixed(3)}°</b><b>{Number(current?.lla?.lon || 0).toFixed(3)}°</b><span>ALT {Number(current?.lla?.alt || 0).toFixed(1)} km</span></div>
-          <div className="earth3d-hud-card"><small>FLIGHT STATE</small><span>t+ {Number(seconds || 0).toFixed(1)} s</span><span>V {speed.toFixed(3)} km/s</span><span>{dayNight.isDay ? 'DAY SIDE' : 'NIGHT SIDE'} · {dayNight.localSolar}</span></div>
-          <div className="earth3d-hud-card"><small>PHYSICAL SCALE · REFERENCE VALUES</small><span>EARTH RADIUS 6,378.137 km (WGS-84 equatorial)</span><span>MOON RADIUS 1,737.4 km · 0.2727 R⊕</span><span>EARTH–MOON CENTRES 384,400 km · 60.3 R⊕ mean</span>{cameraMode === 'SYSTEM' && <span>SYSTEM DISPLAY: CENTRE SEPARATION COMPRESSED TO {(SYSTEM_DISPLAY_DISTANCE_RATIO * 100).toFixed(2)}% ({(1 / SYSTEM_DISPLAY_DISTANCE_RATIO).toFixed(1)}×) FOR VISIBILITY; BODY RADII RETAINED; NOT TO SCALE</span>}<span>SUN RADIUS 695,700 km · 109.2 R⊕</span><span>SUN DISTANCE 149.6 million km · 1 AU mean</span><span>SPACECRAFT SIZE IS EXAGGERATED FOR VISIBILITY</span><span>MOUNTAIN SLOPES ARE SHADED {RELIEF_EXAGGERATION}× STEEPER</span><span>ORBIT {inclinationDeg.toFixed(2)}° inc · e {eccentricity.toFixed(4)}</span></div>
-          <div className="earth3d-hud-card"><small>ORBITAL ELEMENTS</small><span>RAAN {raanDeg.toFixed(2)}°</span><span>ARG PERIAPSIS {argumentOfPerigeeDeg.toFixed(2)}°</span><span>TRUE ANOMALY {trueAnomalyDeg.toFixed(2)}°</span><span>PERIOD {periodMin.toFixed(2)} min</span><span>RANGE FROM EARTH CENTRE {(6378.137 + Number(current?.lla?.alt ?? altitudeKm)).toFixed(2)} km</span></div>
+          <div className="earth3d-hud-card"><small>Position / WGS84</small><b>{Number(current?.lla?.lat || 0).toFixed(3)}°</b><b>{Number(current?.lla?.lon || 0).toFixed(3)}°</b><span>Alt {Number(current?.lla?.alt || 0).toFixed(1)} km</span></div>
+          <div className="earth3d-hud-card"><small>Flight state</small><span>t+ {Number(seconds || 0).toFixed(1)} s</span><span>V {speed.toFixed(3)} km/s</span><span>{dayNight.isDay ? 'Day side' : 'Night side'} · {dayNight.localSolar}</span></div>
+          <div className="earth3d-hud-card"><small>Physical scale and reference values</small><span>Earth radius 6,378.137 km (WGS-84 equatorial)</span><span>Moon radius 1,737.4 km · 0.2727 R⊕</span><span>Earth–Moon centres 384,400 km · 60.3 R⊕ mean</span>{cameraMode === 'SYSTEM' && <span>System display: centre separation compressed to {(SYSTEM_DISPLAY_DISTANCE_RATIO * 100).toFixed(2)}% ({(1 / SYSTEM_DISPLAY_DISTANCE_RATIO).toFixed(1)}×) FOR VISIBILITY; BODY RADII RETAINED; NOT TO SCALE</span>}<span>Sun radius 695,700 km · 109.2 R⊕</span><span>Sun distance 149.6 million km · 1 AU mean</span><span>Spacecraft size is exaggerated for visibility</span><span>Mountain slopes are shaded {RELIEF_EXAGGERATION}× steeper</span><span>Orbit {inclinationDeg.toFixed(2)}° inc · e {eccentricity.toFixed(4)}</span></div>
+          <div className="earth3d-hud-card"><small>Orbital elements</small><span>RAAN {raanDeg.toFixed(2)}°</span><span>Arg periapsis {argumentOfPerigeeDeg.toFixed(2)}°</span><span>True anomaly {trueAnomalyDeg.toFixed(2)}°</span><span>Period {periodMin.toFixed(2)} min</span><span>Range from Earth centre {(6378.137 + Number(current?.lla?.alt ?? altitudeKm)).toFixed(2)} km</span></div>
         </div>
         <div id="earth3d-right-hud" className="earth3d-right-hud" data-mobile-open={mobileHudOpen ? "true" : "false"} role="complementary" aria-label="Simulation controls and live telemetry">
           <SimulationControls
@@ -1252,35 +1253,35 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
             secondsRef={secondsRef}
           />
           <div className="earth3d-hud-card earth3d-telemetry-card" aria-label="Live telemetry">
-            <small>LIVE TELEMETRY</small>
-            <div className="earth3d-telemetry-row"><span>TIME</span><b>{Number(seconds || 0).toFixed(1)} s</b></div>
-            <div className="earth3d-telemetry-row"><span>ALTITUDE</span><b>{Number(current?.lla?.alt ?? altitudeKm).toFixed(2)} km</b></div>
-            <div className="earth3d-telemetry-row"><span>LATITUDE</span><b>{Number(current?.lla?.lat ?? 0).toFixed(3)}°</b></div>
-            <div className="earth3d-telemetry-row"><span>LONGITUDE</span><b>{Number(current?.lla?.lon ?? 0).toFixed(3)}°</b></div>
-            <div className="earth3d-telemetry-row"><span>SPEED</span><b>{speed.toFixed(4)} km/s</b></div>
+            <small>Live telemetry</small>
+            <div className="earth3d-telemetry-row"><span>Time</span><b>{Number(seconds || 0).toFixed(1)} s</b></div>
+            <div className="earth3d-telemetry-row"><span>Altitude</span><b>{Number(current?.lla?.alt ?? altitudeKm).toFixed(2)} km</b></div>
+            <div className="earth3d-telemetry-row"><span>Latitude</span><b>{Number(current?.lla?.lat ?? 0).toFixed(3)}°</b></div>
+            <div className="earth3d-telemetry-row"><span>Longitude</span><b>{Number(current?.lla?.lon ?? 0).toFixed(3)}°</b></div>
+            <div className="earth3d-telemetry-row"><span>Speed</span><b>{speed.toFixed(4)} km/s</b></div>
             <div className="earth3d-telemetry-row"><span>ECI X / Y / Z</span><b>{(current?.r || [0, 0, 0]).map((value:number) => Number(value).toFixed(1)).join(' / ')} km</b></div>
             <div className="earth3d-telemetry-row"><span>VX / VY / VZ</span><b>{(current?.v || [0, 0, 0]).map((value:number) => Number(value).toFixed(4)).join(' / ')} km/s</b></div>
-            <div className="earth3d-model-box"><small>MODEL FIDELITY</small><b>{propagator === 'SGP4' ? 'SGP4 / TLE' : 'Two-body with J2 drift'}</b><span>{propagator === 'SGP4' ? 'Element-set propagation; accuracy depends on TLE age and source.' : 'Analytical model with the steady turning from Earth’s bulge. No drag, sunlight pressure, Sun or Moon.'}</span></div>
+            <div className="earth3d-model-box"><small>Model fidelity</small><b>{propagator === 'SGP4' ? 'SGP4 / TLE' : 'Two-body with J2 drift'}</b><span>{propagator === 'SGP4' ? 'Element-set propagation; accuracy depends on TLE age and source.' : 'Analytical model with the steady turning from Earth’s bulge. No drag, sunlight pressure, Sun or Moon.'}</span></div>
           </div>
-          {apart && <div className="earth3d-hud-card"><small>SPACECRAFT PARTS</small>{(selectedSatellite === 'design' ? spacecraftParts(design) : spacecraftParts(REFERENCE_SPACECRAFT[selectedSatellite])).map(part => <div key={part.name} className="earth3d-telemetry-row"><span>{part.name}</span><b>{part.value}</b></div>)}<span>Values come from your design. The arrangement of parts is illustrative.</span></div>}
-          <div className="earth3d-hud-card"><small>VISUAL LAYERS</small><label><input type="checkbox" checked={showFootprint} onChange={e => setShowFootprint(e.target.checked)} /> <span>Ground footprint</span></label><label><input type="checkbox" checked={showVectors} onChange={e => setShowVectors(e.target.checked)} /> <span>Velocity / nadir vectors</span></label><label><input type="checkbox" checked={showTrail} onChange={e => setShowTrail(e.target.checked)} /> <span>Flown path (last 10 min)</span></label><label><input type="checkbox" checked={showGrid} onChange={e => setShowGrid(e.target.checked)} /> <span>Reference grid</span></label><label><input type="checkbox" checked={showAxes} onChange={e => setShowAxes(e.target.checked)} /> <span>ECI axes</span></label></div>
-          <div className="earth3d-hud-card"><small>EARTH–MOON SYSTEM</small>{cameraMode === 'SYSTEM' && <span className="earth3d-scale-warning">SCHEMATIC VIEW · 44.4× DISTANCE COMPRESSION</span>}<label><input type="checkbox" checked={showSpaceEnvironment} onChange={e => setShowSpaceEnvironment(e.target.checked)} /> <span>Show Moon and lunar orbit</span></label><div className="earth3d-planet-select"><span>SPACECRAFT MODEL</span><select aria-label="Choose spacecraft model" value={selectedSatellite} onChange={e => { setSelectedSatellite(e.target.value); if (e.target.value === 'iss') setApart(false); }}><option value="design">Current mission design</option><option value="cubesat1u">CubeSat 1U · 10 cm</option><option value="cubesat3u">CubeSat 3U · 34 cm</option><option value="cubesat6u">CubeSat 6U</option><option value="microsat">Microsatellite · reference</option><option value="iss">ISS · reference silhouette</option></select></div><span>Model choice changes the 3D silhouette only; orbit and telemetry remain the selected mission state.</span></div>
+          {apart && <div className="earth3d-hud-card"><small>Spacecraft parts</small>{(selectedSatellite === 'design' ? spacecraftParts(design) : spacecraftParts(REFERENCE_SPACECRAFT[selectedSatellite])).map(part => <div key={part.name} className="earth3d-telemetry-row"><span>{part.name}</span><b>{part.value}</b></div>)}<span>Values come from your design. The arrangement of parts is illustrative.</span></div>}
+          <div className="earth3d-hud-card"><small>Visual layers</small><label><input type="checkbox" checked={showFootprint} onChange={e => setShowFootprint(e.target.checked)} /> <span>Ground footprint</span></label><label><input type="checkbox" checked={showVectors} onChange={e => setShowVectors(e.target.checked)} /> <span>Velocity / nadir vectors</span></label><label><input type="checkbox" checked={showTrail} onChange={e => setShowTrail(e.target.checked)} /> <span>Flown path (last 10 min)</span></label><label><input type="checkbox" checked={showGrid} onChange={e => setShowGrid(e.target.checked)} /> <span>Reference grid</span></label><label><input type="checkbox" checked={showAxes} onChange={e => setShowAxes(e.target.checked)} /> <span>ECI axes</span></label></div>
+          <div className="earth3d-hud-card"><small>Earth–Moon system</small>{cameraMode === 'SYSTEM' && <span className="earth3d-scale-warning">Schematic view · 44.4× distance compression</span>}<label><input type="checkbox" checked={showSpaceEnvironment} onChange={e => setShowSpaceEnvironment(e.target.checked)} /> <span>Show Moon and lunar orbit</span></label><div className="earth3d-planet-select"><span>Spacecraft model</span><select aria-label="Choose spacecraft model" value={selectedSatellite} onChange={e => { setSelectedSatellite(e.target.value); if (e.target.value === 'iss') setApart(false); }}><option value="design">Current mission design</option><option value="cubesat1u">CubeSat 1U · 10 cm</option><option value="cubesat3u">CubeSat 3U · 34 cm</option><option value="cubesat6u">CubeSat 6U</option><option value="microsat">Microsatellite · reference</option><option value="iss">ISS · reference silhouette</option></select></div><span>Model choice changes the 3D silhouette only; orbit and telemetry remain the selected mission state.</span></div>
           <div className="earth3d-hud-card earth3d-planetary-controls" data-testid="earth3d-planetary-controls">
-            <small>PLANETARY OVERVIEW</small>
+            <small>Planetary overview</small>
             <label><input type="checkbox" checked={showPlanets} onChange={event => { const enabled = event.currentTarget.checked; setShowPlanets(enabled); if (enabled) { setSelectedBody('Overview'); setCameraMode('PLANETS'); } else if (cameraMode === 'PLANETS') setCameraMode('EARTH'); }} /> <span>Enable schematic solar system</span></label>
-            <div className="earth3d-planet-select"><span>CAMERA TARGET</span><select aria-label="Choose planetary camera target" value={selectedBody} onChange={event => { const body = event.currentTarget.value as PlanetaryTarget; setSelectedBody(body); if (body === 'Moon') { setShowSpaceEnvironment(true); setCameraMode('MOON'); } else { setShowPlanets(true); setCameraMode('PLANETS'); } }}>
+            <div className="earth3d-planet-select"><span>Camera target</span><select aria-label="Choose planetary camera target" value={selectedBody} onChange={event => { const body = event.currentTarget.value as PlanetaryTarget; setSelectedBody(body); if (body === 'Moon') { setShowSpaceEnvironment(true); setCameraMode('MOON'); } else { setShowPlanets(true); setCameraMode('PLANETS'); } }}>
               <option value="Overview">Solar system overview</option><option value="Sun">Sun</option><option value="Mercury">Mercury</option><option value="Venus">Venus</option><option value="Earth">Earth · schematic</option><option value="Moon">Moon · Earth-facing</option><option value="Mars">Mars</option><option value="Jupiter">Jupiter</option><option value="Saturn">Saturn · rings</option><option value="Uranus">Uranus</option><option value="Neptune">Neptune</option>
             </select></div>
-            <span className="earth3d-planetary-disclosure">SUN + EIGHT PLANETS · SCHEMATIC ORBITS AND EXAGGERATED BODY SIZES · NOT TO SCALE · NOT EPHEMERIS-GRADE · NOT TRACKED SPACECRAFT</span>
+            <span className="earth3d-planetary-disclosure">Sun + eight planets · Schematic orbits and exaggerated body sizes · Not to scale · Not ephemeris-grade · Not tracked spacecraft</span>
           </div>
-          <div className="earth3d-hud-card"><small>SOLAR GEOMETRY</small><span>SUBSOLAR {dayNight.subsolarLat.toFixed(1)}°, {dayNight.subsolarLon.toFixed(1)}°</span><span>{dayNight.timeZone}</span></div>
+          <div className="earth3d-hud-card"><small>Solar geometry</small><span>Subsolar {dayNight.subsolarLat.toFixed(1)}°, {dayNight.subsolarLon.toFixed(1)}°</span><span>{dayNight.timeZone}</span></div>
         </div>
         <div className="earth3d-bottom-bar">
-          <span><i className="legend-spacecraft" /> SPACECRAFT</span><span><i className="legend-orbit" /> ORBIT</span><span><i className="legend-footprint" /> FOOTPRINT · FOV GEOMETRY</span><span><i className="legend-vector" /> VECTORS</span>
-          <span className="earth3d-help">DRAG TO ORBIT · WHEEL TO ZOOM · SYSTEM FRAMES EARTH + MOON · TRACK FOLLOWS SATELLITE</span><button type="button" className="earth3d-timeline-toggle" aria-label={timelineOpen ? "Hide mission timeline" : "Show mission timeline"} aria-expanded={timelineOpen} aria-controls="earth3d-timeline" onClick={() => setTimelineOpen(value => !value)}>{timelineOpen ? "HIDE TIMELINE" : "TIMELINE"}</button>{cameraMode === "SYSTEM" && <span className="earth3d-scale-note" data-testid="earth3d-scale-note">SCHEMATIC SYSTEM · {(1 / SYSTEM_DISPLAY_DISTANCE_RATIO).toFixed(1)}× CENTRE-DISTANCE COMPRESSION · PHYSICAL RADII RETAINED · NOT TO SCALE</span>}{cameraMode === "PLANETS" && <span className="earth3d-scale-note" data-testid="earth3d-planetary-scale-note">SCHEMATIC SOLAR SYSTEM · ORBIT RADII + BODY SIZES EXAGGERATED · NOT TO SCALE · NOT EPHEMERIS-GRADE</span>}
+          <span><i className="legend-spacecraft" /> Spacecraft</span><span><i className="legend-orbit" /> Orbit</span><span><i className="legend-footprint" /> Footprint · FOV geometry</span><span><i className="legend-vector" /> Vectors</span>
+          <span className="earth3d-help">Drag to orbit · Wheel to zoom · System frames Earth + Moon · Track follows satellite</span><button type="button" className="earth3d-timeline-toggle" aria-label={timelineOpen ? "Hide mission timeline" : "Show mission timeline"} aria-expanded={timelineOpen} aria-controls="earth3d-timeline" onClick={() => setTimelineOpen(value => !value)}>{timelineOpen ? "Hide timeline" : "Timeline"}</button>{cameraMode === "SYSTEM" && <span className="earth3d-scale-note" data-testid="earth3d-scale-note">Schematic system · {(1 / SYSTEM_DISPLAY_DISTANCE_RATIO).toFixed(1)}× centre-distance compression · Physical radii retained · Not to scale</span>}{cameraMode === "PLANETS" && <span className="earth3d-scale-note" data-testid="earth3d-planetary-scale-note">Schematic solar system · Orbit radii + body sizes exaggerated · Not to scale · Not ephemeris-grade</span>}
         </div>
         <div id="earth3d-timeline" className="earth3d-timeline" role="region" aria-label="Mission timeline and scene gallery" data-testid="earth3d-timeline" hidden={!timelineOpen}>
-          <div className="earth3d-timeline-heading"><span>MISSION TIMELINE / SCENE GALLERY</span><b>T+ {Number(seconds || 0).toFixed(1)} s</b></div>
+          <div className="earth3d-timeline-heading"><span>Mission timeline / scene gallery</span><b>T+ {Number(seconds || 0).toFixed(1)} s</b></div>
           <SceneGallery
             cameraMode={cameraMode}
             setCameraMode={selectCameraMode}
@@ -1292,8 +1293,8 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
           <div className="earth3d-timeline-actions">
             <button type="button" aria-label="Rewind simulation by 10 seconds" onClick={() => setSeconds(Math.max(0, seconds - 10))}>−10 s</button>
             <button type="button" aria-label="Advance simulation by 10 seconds" onClick={() => setSeconds(Math.min(duration, seconds + 10))}>+10 s</button>
-            <button type="button" aria-label="Reset simulation time" onClick={() => { setSeconds(0); setRunning(false); }}>RESET TIME</button>
-            <span>PERIOD {periodMin.toFixed(1)} min</span>
+            <button type="button" aria-label="Reset simulation time" onClick={() => { setSeconds(0); setRunning(false); }}>Reset time</button>
+            <span>Period {periodMin.toFixed(1)} min</span>
           </div>
         </div>
         {errorState && (
@@ -1303,7 +1304,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
             <button
               type="button"
               onClick={() => window.location.reload()}
-              style={{ marginTop: '12px', border: '1px solid #374151', borderRadius: '5px', padding: '7px 11px', background: '#1f2937', color: '#fff', cursor: 'pointer' }}
+              style={{ marginTop: '12px', border: '1px solid #374151', borderRadius: '8px', padding: '7px 11px', background: '#1f2937', color: '#fff', cursor: 'pointer' }}
             >
               Retry GPU Init
             </button>

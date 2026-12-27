@@ -185,21 +185,21 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
   };
 
   return <div className="page ops-page">
-    <div className="page-header" data-context-label="Operations & Resources"><div><small>MISSION OPERATIONS</small><h1>Plan the days in orbit.</h1><p>See when {mission.name || 'your spacecraft'} can take images and reach the ground, and whether battery, recorder and propellant last.</p></div>
+    <div className="page-header" data-context-label="Operations & Resources"><div><h1>Operations & Resources</h1><p>See when {mission.name || 'your spacecraft'} can take images and reach the ground, and whether battery, recorder and propellant last.</p></div>
       <button type="button" className="primary" onClick={download} disabled={!plan}><Download size={15} /> Export plan (CSV)</button></div>
 
     <div className="hero-grid">
       <Card title="Plan settings" icon={<SlidersHorizontal size={17} />}>
         <div className="field-grid">
-          <Choice label="PLAN LENGTH" value={String(options.days)} options={[['1', '1 day'], ['3', '3 days'], ['7', '7 days']]} onChange={v => change({ days: Number(v) })} />
-          <Choice<CaptureMode> label="CAMERA RUNS" value={options.captureMode} options={[['target', 'When it passes the target'], ['duty', `At the design duty cycle (${payload.dutyCyclePct}%)`]]} onChange={captureMode => change({ captureMode })} />
-          <Choice<Priority> label="WHEN THEY OVERLAP" value={options.priority} options={[['image', 'Image first'], ['downlink', 'Send data first'], ['both', 'Do both at once']]} onChange={priority => change({ priority })} />
+          <Choice label="Plan length" value={String(options.days)} options={[['1', '1 day'], ['3', '3 days'], ['7', '7 days']]} onChange={v => change({ days: Number(v) })} />
+          <Choice<CaptureMode> label="Camera runs" value={options.captureMode} options={[['target', 'When it passes the target'], ['duty', `At the design duty cycle (${payload.dutyCyclePct}%)`]]} onChange={captureMode => change({ captureMode })} />
+          <Choice<Priority> label="When they overlap" value={options.priority} options={[['image', 'Image first'], ['downlink', 'Send data first'], ['both', 'Do both at once']]} onChange={priority => change({ priority })} />
           {options.captureMode === 'target' && <>
-            <Choice label="LIGHT ON TARGET" value={options.daylightOnly ? 'day' : 'any'} options={[['day', 'Daylight only'], ['any', 'Day or night']]} onChange={v => change({ daylightOnly: v === 'day' })} />
-            <NumberField label="MAXIMUM TILT" unit="deg" value={options.maxOffNadirDeg} onChange={maxOffNadirDeg => change({ maxOffNadirDeg })} />
+            <Choice label="Light on target" value={options.daylightOnly ? 'day' : 'any'} options={[['day', 'Daylight only'], ['any', 'Day or night']]} onChange={v => change({ daylightOnly: v === 'day' })} />
+            <NumberField label="Maximum tilt" unit="deg" value={options.maxOffNadirDeg} onChange={maxOffNadirDeg => change({ maxOffNadirDeg })} />
           </>}
-          <NumberField label="CONTACT SET-UP TIME" unit="s" value={options.contactSetupS} onChange={contactSetupS => change({ contactSetupS })} />
-          <NumberField label="LONGEST CONTACT GAP ALLOWED" unit="h" value={options.maxContactGapH} onChange={maxContactGapH => change({ maxContactGapH })} />
+          <NumberField label="Contact set-up time" unit="s" value={options.contactSetupS} onChange={contactSetupS => change({ contactSetupS })} />
+          <NumberField label="Longest contact gap allowed" unit="h" value={options.maxContactGapH} onChange={maxContactGapH => change({ maxContactGapH })} />
         </div>
       </Card>
       <Card title="Ground stations" icon={<Radio size={17} />}>
@@ -208,8 +208,8 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
           <label><input type="checkbox" checked={custom.on} onChange={e => setCustom(c => ({ ...c, on: e.target.checked }))} /><span>Your station</span></label>
         </div>
         {custom.on && <div className="field-grid">
-          <NumberField label="STATION LATITUDE" unit="deg" value={custom.lat} onChange={lat => setCustom(c => ({ ...c, lat }))} />
-          <NumberField label="STATION LONGITUDE" unit="deg" value={custom.lon} onChange={lon => setCustom(c => ({ ...c, lon }))} />
+          <NumberField label="Station latitude" unit="deg" value={custom.lat} onChange={lat => setCustom(c => ({ ...c, lat }))} />
+          <NumberField label="Station longitude" unit="deg" value={custom.lon} onChange={lon => setCustom(c => ({ ...c, lon }))} />
         </div>}
         <p className="ops-note">Site locations are approximate, and listing one does not mean it can be booked. Contacts start at {Math.max(5, mission.minElevationDeg)}° elevation.</p>
       </Card>
@@ -228,13 +228,13 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
     {plan && access && cases && <>
       <div className="state-card ops-summary">
         {[
-          ['CONTACTS', `${plan.contacts.filter(c => c.usableS > 0).length} · ${span(plan.contactSeconds)} sending`],
-          ['IMAGES TAKEN', `${planned.length} of ${plan.images.length} pass${plan.images.length === 1 ? '' : 'es'}`],
-          ['DATA ON THE GROUND', `${gb(plan.deliveredGb)} of ${gb(plan.demandGb)}`],
-          ['LOWEST BATTERY', `${plan.lowestBatteryPct.toFixed(0)}%`],
-          ['FULLEST RECORDER', `${gb(plan.peakStorageGb)} of ${gb(plan.storageCapacityGb)}`],
-          ['SLOWEST DELIVERY', plan.undeliveredImages ? `${plan.undeliveredImages} image${plan.undeliveredImages === 1 ? '' : 's'} still on board` : plan.worstDeliveryDelayS === null ? 'No images' : span(plan.worstDeliveryDelayS)]
-        ].map(([name, value]) => <div key={name}><small>{options.captureMode === 'duty' && name === 'IMAGES TAKEN' ? 'CAMERA RUNS' : name}</small><b>{options.captureMode === 'duty' && name === 'IMAGES TAKEN' ? `${planned.length} of ${plan.images.length}` : value}</b></div>)}
+          ['Contacts', `${plan.contacts.filter(c => c.usableS > 0).length} · ${span(plan.contactSeconds)} sending`],
+          ['Images taken', `${planned.length} of ${plan.images.length} pass${plan.images.length === 1 ? '' : 'es'}`],
+          ['Data on the ground', `${gb(plan.deliveredGb)} of ${gb(plan.demandGb)}`],
+          ['Lowest battery', `${plan.lowestBatteryPct.toFixed(0)}%`],
+          ['Fullest recorder', `${gb(plan.peakStorageGb)} of ${gb(plan.storageCapacityGb)}`],
+          ['Slowest delivery', plan.undeliveredImages ? `${plan.undeliveredImages} image${plan.undeliveredImages === 1 ? '' : 's'} still on board` : plan.worstDeliveryDelayS === null ? 'No images' : span(plan.worstDeliveryDelayS)]
+        ].map(([name, value]) => <div key={name}><small>{options.captureMode === 'duty' && name === 'Images taken' ? 'Camera runs' : name}</small><b>{options.captureMode === 'duty' && name === 'Images taken' ? `${planned.length} of ${plan.images.length}` : value}</b></div>)}
       </div>
 
       <Card title="Timeline" icon={<CalendarClock size={17} />}><Timeline plan={plan} /></Card>
@@ -259,15 +259,15 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
     <Card title="Propellant for the whole mission" icon={<Fuel size={17} />}>
       <div className="ops-propellant">
         <div className="field-grid">
-          <NumberField label="REACHING THE FIRST ORBIT" unit="m/s" value={lifetime.arrivalMs} onChange={arrivalMs => setLifetime(l => ({ ...l, arrivalMs }))} />
-          <NumberField label="AVOIDANCE ALLOWANCE" unit="m/s per year" value={lifetime.avoidanceMsPerYear} onChange={avoidanceMsPerYear => setLifetime(l => ({ ...l, avoidanceMsPerYear }))} />
-          {(!budget || budget.disposalKind === 'lower') && <NumberField label="DISPOSAL PERIGEE" unit="km" value={lifetime.disposalPerigeeKm} onChange={disposalPerigeeKm => setLifetime(l => ({ ...l, disposalPerigeeKm }))} />}
-          <NumberField label="RESERVE" unit="%" value={lifetime.reservePct} onChange={reservePct => setLifetime(l => ({ ...l, reservePct }))} />
-          {budget?.sunSynchronous && <Choice label="TIME OF DAY OVERHEAD" value={lifetime.holdLocalTime ? 'hold' : 'drift'} options={[['hold', 'Keep it the same'], ['drift', 'Let it drift']]} onChange={v => setLifetime(l => ({ ...l, holdLocalTime: v === 'hold' }))} />}
-          {!(spacecraft.dragAreaM2 > 0) && <Choice label="SOLAR PANELS IN THE WIND" value={lifetime.panelsTurn ? 'turn' : 'flat'} options={[['turn', 'Turning with the Sun'], ['flat', 'Always flat to it (worst case)']]} onChange={v => setLifetime(l => ({ ...l, panelsTurn: v === 'turn' }))} />}
-          <NumberField label="TANK PRESSURE, FULL ÷ EMPTY" unit="×" value={lifetime.pressureRatio} onChange={pressureRatio => setLifetime(l => ({ ...l, pressureRatio }))} />
-          <NumberField label="THRUSTER ON-TIME IN A BURN" unit="%" value={lifetime.thrusterOnPct} onChange={thrusterOnPct => setLifetime(l => ({ ...l, thrusterOnPct }))} />
-          <Choice label="AIR DENSITY" value={density} options={[['cautious', 'Medium, or live if higher'], ['live', 'Live space weather'], ['medium', 'Medium solar activity']]} onChange={setDensity} />
+          <NumberField label="Reaching the first orbit" unit="m/s" value={lifetime.arrivalMs} onChange={arrivalMs => setLifetime(l => ({ ...l, arrivalMs }))} />
+          <NumberField label="Avoidance allowance" unit="m/s per year" value={lifetime.avoidanceMsPerYear} onChange={avoidanceMsPerYear => setLifetime(l => ({ ...l, avoidanceMsPerYear }))} />
+          {(!budget || budget.disposalKind === 'lower') && <NumberField label="Disposal perigee" unit="km" value={lifetime.disposalPerigeeKm} onChange={disposalPerigeeKm => setLifetime(l => ({ ...l, disposalPerigeeKm }))} />}
+          <NumberField label="Reserve" unit="%" value={lifetime.reservePct} onChange={reservePct => setLifetime(l => ({ ...l, reservePct }))} />
+          {budget?.sunSynchronous && <Choice label="Time of day overhead" value={lifetime.holdLocalTime ? 'hold' : 'drift'} options={[['hold', 'Keep it the same'], ['drift', 'Let it drift']]} onChange={v => setLifetime(l => ({ ...l, holdLocalTime: v === 'hold' }))} />}
+          {!(spacecraft.dragAreaM2 > 0) && <Choice label="Solar panels in the wind" value={lifetime.panelsTurn ? 'turn' : 'flat'} options={[['turn', 'Turning with the Sun'], ['flat', 'Always flat to it (worst case)']]} onChange={v => setLifetime(l => ({ ...l, panelsTurn: v === 'turn' }))} />}
+          <NumberField label="Tank pressure, full ÷ empty" unit="×" value={lifetime.pressureRatio} onChange={pressureRatio => setLifetime(l => ({ ...l, pressureRatio }))} />
+          <NumberField label="Thruster on-time in a burn" unit="%" value={lifetime.thrusterOnPct} onChange={thrusterOnPct => setLifetime(l => ({ ...l, thrusterOnPct }))} />
+          <Choice label="Air density" value={density} options={[['cautious', 'Medium, or live if higher'], ['live', 'Live space weather'], ['medium', 'Medium solar activity']]} onChange={setDensity} />
         </div>
         {budget ? <div>
           {[
@@ -303,6 +303,6 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
 
     {plan && <Card title="Schedule" icon={<CalendarClock size={17} />}><Schedule plan={plan} /></Card>}
 
-    <div className="report-disclaimer"><b>WHAT THIS MODEL ASSUMES</b><p>The orbit starts on 1 January 2026 and turns steadily with Earth’s bulge (J2). Without drag, pass times stay within about a second of the standard tracking model for 7 days. Drag is left out of pass times: at 550 km it can move them by about a minute in 7 days if the altitude is not held. The Simulation map leaves out the turning, so its track slowly moves away from these times. Earth’s shadow is a cylinder. The battery starts full and the recorder empty; solar panels produce their average sunlit power. Daylight means the Sun is at least {MIN_SUN_ELEVATION_DEG}° above the target. Links run at the design rate for the whole contact. Drag uses a globally averaged atmosphere held at one level of solar activity, Cd {DRAG_COEFFICIENT} and {spacecraft.dragAreaM2 > 0 ? 'the drag area you entered' : `the largest side of the body plus ${lifetime.panelsTurn ? 'the average area of panels that turn with the Sun' : 'the full panel area'}`}{budget ? ` (${budget.dragAreaM2.toFixed(2)} m²)` : ''}; real density varies several-fold over the solar cycle. For learning and early design, not for operating a spacecraft.</p></div>
+    <div className="report-disclaimer"><b>What this model assumes</b><p>The orbit starts on 1 January 2026 and turns steadily with Earth’s bulge (J2). Without drag, pass times stay within about a second of the standard tracking model for 7 days. Drag is left out of pass times: at 550 km it can move them by about a minute in 7 days if the altitude is not held. The Simulation map leaves out the turning, so its track slowly moves away from these times. Earth’s shadow is a cylinder. The battery starts full and the recorder empty; solar panels produce their average sunlit power. Daylight means the Sun is at least {MIN_SUN_ELEVATION_DEG}° above the target. Links run at the design rate for the whole contact. Drag uses a globally averaged atmosphere held at one level of solar activity, Cd {DRAG_COEFFICIENT} and {spacecraft.dragAreaM2 > 0 ? 'the drag area you entered' : `the largest side of the body plus ${lifetime.panelsTurn ? 'the average area of panels that turn with the Sun' : 'the full panel area'}`}{budget ? ` (${budget.dragAreaM2.toFixed(2)} m²)` : ''}; real density varies several-fold over the solar cycle. For learning and early design, not for operating a spacecraft.</p></div>
   </div>;
 }

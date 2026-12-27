@@ -88,12 +88,12 @@ export default function DesignPanel({ mission, payload, orbit, place, setPlace, 
     <div className="fleet-inputs">
       <Card title="Constellation" icon={<Orbit size={17} />}>
         <div className="field-grid">
-          <NumberField label="SATELLITES" value={design.total} onChange={total => patch({ total })} />
-          <NumberField label="ORBITAL PLANES" value={design.planes} onChange={planes => patch({ planes })} />
-          <NumberField label="PHASING" value={design.phasing} onChange={phasing => patch({ phasing })} />
-          <Choice label="PATTERN" value={design.kind} options={[{ value: 'delta', label: 'Walker delta (planes over 360°)' }, { value: 'star', label: 'Walker star (planes over 180°)' }]} onChange={kind => patch({ kind })} />
-          <NumberField label="ALTITUDE" unit="km" value={design.altitudeKm} onChange={altitudeKm => patch({ altitudeKm })} />
-          <NumberField label="INCLINATION" unit="deg" value={design.inclinationDeg} onChange={inclinationDeg => patch({ inclinationDeg })} />
+          <NumberField label="Satellites" value={design.total} onChange={total => patch({ total })} />
+          <NumberField label="Orbital planes" value={design.planes} onChange={planes => patch({ planes })} />
+          <NumberField label="Phasing" value={design.phasing} onChange={phasing => patch({ phasing })} />
+          <Choice label="Pattern" value={design.kind} options={[{ value: 'delta', label: 'Walker delta (planes over 360°)' }, { value: 'star', label: 'Walker star (planes over 180°)' }]} onChange={kind => patch({ kind })} />
+          <NumberField label="Altitude" unit="km" value={design.altitudeKm} onChange={altitudeKm => patch({ altitudeKm })} />
+          <NumberField label="Inclination" unit="deg" value={design.inclinationDeg} onChange={inclinationDeg => patch({ inclinationDeg })} />
         </div>
         <div className="fleet-examples"><span>Load an example</span>{EXAMPLES.map(example => <button key={example.name} type="button" className="fleet-button" onClick={() => {
           setDesign(example.design); setMode(example.mode); setMinElevationDeg(example.minElevationDeg); setGoalHours(0); setDays(1);
@@ -102,12 +102,12 @@ export default function DesignPanel({ mission, payload, orbit, place, setPlace, 
       </Card>
       <Card title="What it must do" icon={<Target size={17} />}>
         <div className="field-grid">
-          <TextField label="PLACE TO SERVE" value={place} onChange={setPlace} />
-          <NumberField label="LONGEST WAIT ALLOWED" unit="hours" value={goalHours} onChange={setGoalHours} />
-          <Choice label="HOW IT SEES" value={mode} options={[{ value: 'camera', label: 'Camera pointing straight down' }, { value: 'antenna', label: 'Antenna, any direction' }]} onChange={setMode} />
-          <NumberField label="LOWEST ELEVATION" unit="deg" value={minElevationDeg} onChange={setMinElevationDeg} />
-          {mode === 'camera' && <NumberField label="CAMERA VIEW" unit="deg" value={fovDeg} onChange={setFovDeg} />}
-          <Choice label="TIME STUDIED" value={days} options={[1, 3, 7].map(value => ({ value, label: value === 1 ? '1 day' : `${value} days` }))} onChange={setDays} />
+          <TextField label="Place to serve" value={place} onChange={setPlace} />
+          <NumberField label="Longest wait allowed" unit="hours" value={goalHours} onChange={setGoalHours} />
+          <Choice label="How it sees" value={mode} options={[{ value: 'camera', label: 'Camera pointing straight down' }, { value: 'antenna', label: 'Antenna, any direction' }]} onChange={setMode} />
+          <NumberField label="Lowest elevation" unit="deg" value={minElevationDeg} onChange={setMinElevationDeg} />
+          {mode === 'camera' && <NumberField label="Camera view" unit="deg" value={fovDeg} onChange={setFovDeg} />}
+          <Choice label="Time studied" value={days} options={[1, 3, 7].map(value => ({ value, label: value === 1 ? '1 day' : `${value} days` }))} onChange={setDays} />
         </div>
         <p className="fleet-hint">Set the longest wait to 0 for service with no breaks. {target && `A place counts as one point: ${place} is ${target.lat}, ${target.lon}.`}</p>
       </Card>

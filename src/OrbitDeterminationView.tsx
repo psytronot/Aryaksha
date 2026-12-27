@@ -124,7 +124,7 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
   };
 
   return <div className="page od">
-    <div className="page-header"><div><small>ARYAKSHA · FLIGHT DYNAMICS</small><h1>Orbit Determination</h1><p>Work out a satellite’s orbit from ground-station tracking, and find out how well you know it.</p></div></div>
+    <div className="page-header"><div><h1>Orbit Determination</h1><p>Work out a satellite’s orbit from ground-station tracking, and find out how well you know it.</p></div></div>
 
     <section className="od-panel" aria-labelledby="od-tracking">
       <h2 id="od-tracking">Tracking data</h2>

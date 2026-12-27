@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 async function saveOne(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'SAVE', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await open(page, 'Saved Missions');
   await expect(savedItems(page)).toHaveCount(1);
   return page.getByRole('button', { name: /^Delete / });

@@ -109,7 +109,7 @@ export default function DesignSearchView({ design, onUse }: { design: MissionDes
   const stale = shown !== null && !shown.result.picks.some(pick => inUse(pick.candidate)) && (JSON.stringify(shown.base) !== JSON.stringify(design) || JSON.stringify(shown.options) !== JSON.stringify(options));
 
   return <div className="page fleet-page search-page">
-    <div className="page-header"><div><small>MANY DESIGNS, ONE MISSION</small><h1>Design Search</h1><p>Try thousands of orbits, cameras, batteries and radios for {mission.name || 'this mission'}. See which designs pass the most checks and what each one gives up.</p></div></div>
+    <div className="page-header"><div><h1>Design Search</h1><p>Try thousands of orbits, cameras, batteries and radios for {mission.name || 'this mission'}. See which designs pass the most checks and what each one gives up.</p></div></div>
     <Card title="What may change" icon={<SlidersHorizontal size={17} />}>
       <div className="search-switches">{SWITCHES.map(({ key, label, note }) => <label key={key}><input type="checkbox" className="switch" checked={options[key]} disabled={!!busy} onChange={event => setOptions({ ...options, [key]: event.target.checked })} /><span><b>{label}</b><small>{note}</small></span></label>)}
         <label><input type="checkbox" className="switch" checked={options.sunSynchronousOnly} disabled={!!busy || !options.orbit} onChange={event => setOptions({ ...options, sunSynchronousOnly: event.target.checked })} /><span><b>Sun-synchronous orbits only</b><small>Each pass comes at the same time of day</small></span></label>

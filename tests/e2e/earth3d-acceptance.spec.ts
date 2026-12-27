@@ -48,16 +48,16 @@ test('Earth 3D exposes responsive camera modes and lunar layer controls', async 
   await disableContextCoach(page);
   await page.getByRole('button', { name: 'Simulation', exact: true }).click();
 
-  await expect(page.getByRole('heading', { name: 'Earth 3D', exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Simulation', exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel('Interactive 3D Earth with trackable spacecraft')).toBeVisible();
 
   const cameraModes = page.locator('[aria-label="Camera modes"]');
-  await expect(cameraModes.getByRole('button', { name: 'TRACK', exact: true })).toBeVisible();
-  await expect(cameraModes.getByRole('button', { name: 'MOON', exact: true })).toBeVisible();
-  await expect(cameraModes.getByRole('button', { name: 'SYSTEM', exact: true })).toBeVisible();
+  await expect(cameraModes.getByRole('button', { name: 'Track', exact: true })).toBeVisible();
+  await expect(cameraModes.getByRole('button', { name: 'Moon', exact: true })).toBeVisible();
+  await expect(cameraModes.getByRole('button', { name: 'System', exact: true })).toBeVisible();
 
-  await cameraModes.getByRole('button', { name: 'MOON', exact: true }).click();
-  await expect(cameraModes.getByRole('button', { name: 'MOON', exact: true })).toHaveClass(/active/);
+  await cameraModes.getByRole('button', { name: 'Moon', exact: true }).click();
+  await expect(cameraModes.getByRole('button', { name: 'Moon', exact: true })).toHaveClass(/active/);
 
   const referenceGrid = page.getByRole('checkbox', { name: 'Reference grid' });
   const canvasContainer = page.locator('.earth3d-canvas');
@@ -75,8 +75,8 @@ test('Earth 3D exposes responsive camera modes and lunar layer controls', async 
   await lunarLayer.check();
   await expect(lunarLayer).toBeChecked();
 
-  await cameraModes.getByRole('button', { name: 'TRACK', exact: true }).click();
-  await expect(cameraModes.getByRole('button', { name: 'TRACK', exact: true })).toHaveClass(/active/);
+  await cameraModes.getByRole('button', { name: 'Track', exact: true }).click();
+  await expect(cameraModes.getByRole('button', { name: 'Track', exact: true })).toHaveClass(/active/);
 
   expect(pageErrors).toEqual([]);
 });
@@ -89,10 +89,10 @@ test('Earth 3D controls remain usable on a narrow mobile viewport', async ({ pag
   const mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
   await mobileNavigation.getByRole('button', { name: 'Simulation', exact: true }).click();
 
-  await expect(page.getByRole('heading', { name: 'Earth 3D', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Simulation', exact: true })).toBeVisible();
   const cameraModes = page.locator('[aria-label="Camera modes"]');
-  await cameraModes.getByRole('button', { name: 'MOON', exact: true }).click();
-  await expect(cameraModes.getByRole('button', { name: 'MOON', exact: true })).toHaveClass(/active/);
+  await cameraModes.getByRole('button', { name: 'Moon', exact: true }).click();
+  await expect(cameraModes.getByRole('button', { name: 'Moon', exact: true })).toHaveClass(/active/);
 
   await page.getByRole('button', { name: 'Show mission data panels' }).click();
   const lunarLayer = page.getByRole('checkbox', { name: 'Show Moon and lunar orbit' });
@@ -133,7 +133,7 @@ test('AppDeploy PWA install host cannot intercept Earth 3D camera controls', asy
   )).toBe(true);
   await expect(installHost).toBeHidden();
   const system = page.locator('[aria-label="Camera modes"]')
-    .getByRole('button', { name: 'SYSTEM', exact: true });
+    .getByRole('button', { name: 'System', exact: true });
   await system.click();
   await expect(system).toHaveClass(/active/);
 });
@@ -150,7 +150,7 @@ test('Earth 3D camera controls are keyboard-operable and fit a mobile viewport',
 
   await expect(page.getByLabel('Interactive 3D Earth with trackable spacecraft')).toBeVisible();
   const cameraModes = page.locator('[aria-label="Camera modes"]');
-  const moon = cameraModes.getByRole('button', { name: 'MOON', exact: true });
+  const moon = cameraModes.getByRole('button', { name: 'Moon', exact: true });
   await moon.focus();
   await expect(moon).toBeFocused();
   await page.keyboard.press('Enter');
@@ -177,7 +177,7 @@ test('Earth 3D creates a live WebGL canvas and keeps its drawing buffer sized to
   await page.goto('/');
   await disableContextCoach(page);
   await page.getByRole('button', { name: 'Simulation', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Earth 3D', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Simulation', exact: true })).toBeVisible();
   const canvas = page.locator('.earth3d-canvas canvas');
   await expect(canvas).toBeVisible();
   const workspace = page.locator('.earth3d-workspace');
@@ -318,7 +318,7 @@ test('Earth 3D SYSTEM and MOON reset, pinch, resize and drag preserve fitted fra
   };
   const apparentDiameterFraction = (radius: number, distance: number, fov: number) => 2 * Math.asin(radius / distance) / fov;
 
-  await modes.getByRole('button', { name: 'EARTH', exact: true }).click();
+  await modes.getByRole('button', { name: 'Earth', exact: true }).click();
   await expect(container).toHaveAttribute('data-camera-mode', 'EARTH');
   const portraitEarthFit = await earthFit();
   await expect.poll(readDistance).toBeCloseTo(portraitEarthFit, 1);
@@ -330,13 +330,13 @@ test('Earth 3D SYSTEM and MOON reset, pinch, resize and drag preserve fitted fra
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(readDistance).toBeCloseTo(portraitEarthFit, 1);
 
-  await modes.getByRole('button', { name: 'SYSTEM', exact: true }).click();
+  await modes.getByRole('button', { name: 'System', exact: true }).click();
   await expect(container).toHaveAttribute('data-camera-mode', 'SYSTEM');
   const portraitSystemFit = await systemFit();
   await expect.poll(readDistance).toBeCloseTo(portraitSystemFit, 1);
   expect(portraitSystemFit).toBeGreaterThan(systemExtent);
   expect(portraitSystemFit).toBeLessThan(300);
-  await expect(page.locator('.earth3d-hud-card').filter({ hasText: 'PHYSICAL SCALE' })).toContainText('44.4×');
+  await expect(page.locator('.earth3d-hud-card').filter({ hasText: 'Physical scale' })).toContainText('44.4×');
   const portraitFov = await limitingFov();
   expect(apparentDiameterFraction(earthRadius, portraitSystemFit, portraitFov)).toBeGreaterThan(0.4);
   expect(apparentDiameterFraction(moonRadius, portraitSystemFit, portraitFov)).toBeGreaterThan(0.1);
@@ -382,7 +382,7 @@ test('Earth 3D SYSTEM and MOON reset, pinch, resize and drag preserve fitted fra
   await resetAfterResize.click({ timeout: 15_000 });
   await expect.poll(readDistance).toBeCloseTo(landscapeSystemFit, 1);
 
-  await modes.getByRole('button', { name: 'MOON', exact: true }).click();
+  await modes.getByRole('button', { name: 'Moon', exact: true }).click();
   await expect(container).toHaveAttribute('data-camera-mode', 'MOON');
   const landscapeMoonFit = await moonFit();
   await expect.poll(readDistance).toBeCloseTo(landscapeMoonFit, 1);
@@ -432,8 +432,8 @@ test('Earth 3D mission-control rails stay outside the globe and support full scr
   await expect(canvas).toBeVisible();
   await expect(leftRail).toBeVisible();
   await expect(rightRail).toBeVisible();
-  await expect(page.getByText('SIMULATED MISSION OBJECT')).toBeVisible();
-  await expect(page.locator('.earth3d-source-badge')).toHaveText('SIMULATED');
+  await expect(page.getByText('Simulated mission object')).toBeVisible();
+  await expect(page.locator('.earth3d-source-badge')).toHaveText('Simulated');
   await expect(page.getByText('TRACKING OBJECT')).toHaveCount(0);
   expect(await leftRail.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
   expect(await rightRail.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
@@ -485,7 +485,7 @@ test('Earth 3D captures desktop and mobile Earth-Moon visual evidence without sh
   await page.goto('/');
   await page.getByRole('button', { name: 'Simulation', exact: true }).click();
   await page.locator('.earth3d-canvas canvas').scrollIntoViewIfNeeded();
-  await expect(page.getByRole('heading', { name: 'Earth 3D', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Simulation', exact: true })).toBeVisible();
   await expect(page.locator('.earth3d-canvas canvas')).toBeVisible();
   await expect(page.getByTestId('earth-imagery-status')).toHaveAttribute('data-imagery-state', 'nasa', { timeout: 30_000 });
   await expect(page.getByTestId('earth-imagery-status')).toContainText('NASA Blue Marble');
@@ -525,7 +525,7 @@ test('Earth 3D captures desktop and mobile Earth-Moon visual evidence without sh
     expect(planetarySourceState.failures).toMatch(/(?:^|;)moonElevation:/);
   }
   const cameraModes = page.locator('[aria-label="Camera modes"]');
-  await cameraModes.getByRole('button', { name: 'EARTH', exact: true }).click();
+  await cameraModes.getByRole('button', { name: 'Earth', exact: true }).click();
   await page.waitForTimeout(400);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator('.earth3d-workspace')).toBeInViewport();
@@ -533,14 +533,14 @@ test('Earth 3D captures desktop and mobile Earth-Moon visual evidence without sh
   await page.screenshot({ path: desktopPath, timeout: 60_000, animations: 'disabled' });
   await test.info().attach('earth3d-desktop-earth-1536x1024.png', { path: desktopPath, contentType: 'image/png' });
 
-  await cameraModes.getByRole('button', { name: 'MOON', exact: true }).click();
+  await cameraModes.getByRole('button', { name: 'Moon', exact: true }).click();
   await page.waitForTimeout(400);
   const moonPath = test.info().outputPath('earth3d-desktop-moon-1536x1024.png');
   await page.screenshot({ path: moonPath, timeout: 60_000, animations: 'disabled' });
   await test.info().attach('earth3d-desktop-moon-1536x1024.png', { path: moonPath, contentType: 'image/png' });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await cameraModes.getByRole('button', { name: 'SYSTEM', exact: true }).click();
+  await cameraModes.getByRole('button', { name: 'System', exact: true }).click();
   const mobileCanvas = page.locator('.earth3d-canvas');
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(mobileCanvas).toBeInViewport();
@@ -585,7 +585,7 @@ test('Earth 3D uses deterministic local textures when NASA imagery is blocked by
   await page.goto('/');
   await page.getByRole('button', { name: 'Simulation', exact: true }).click();
 
-  await expect(page.getByRole('heading', { name: 'Earth 3D', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Simulation', exact: true })).toBeVisible();
   const imageryStatus = page.getByTestId('earth-imagery-status');
   await expect(imageryStatus).toHaveAttribute('data-imagery-state', 'fallback', { timeout: 15_000 });
   await expect(imageryStatus).toContainText('Cartographic fallback');
@@ -724,7 +724,7 @@ test("Earth 3D mission timeline and scene gallery control the shared simulation 
   await expect(speed.getByRole("button", { name: "Set playback speed 60x" })).toHaveAttribute("aria-pressed", "true");
 
   await timeline.getByRole("button", { name: "Moon scene", exact: true }).click();
-  await expect(page.locator("[aria-label=\"Camera modes\"]").getByRole("button", { name: "MOON", exact: true })).toHaveClass(/active/);
+  await expect(page.locator("[aria-label=\"Camera modes\"]").getByRole("button", { name: "Moon", exact: true })).toHaveClass(/active/);
   await expect(timeline.getByRole("button", { name: "Moon scene", exact: true })).toHaveAttribute("aria-pressed", "true");
   const systemSceneButton = timeline.getByRole("button", { name: "Earth and Moon scene" });
   await systemSceneButton.scrollIntoViewIfNeeded();
@@ -736,7 +736,7 @@ test("Earth 3D mission timeline and scene gallery control the shared simulation 
   });
   expect(systemSceneHitTarget).toBe(true);
   await systemSceneButton.click();
-  await expect(page.locator("[aria-label=\"Camera modes\"]").getByRole("button", { name: "SYSTEM", exact: true })).toHaveClass(/active/);
+  await expect(page.locator("[aria-label=\"Camera modes\"]").getByRole("button", { name: "System", exact: true })).toHaveClass(/active/);
   await expect(timeline.getByRole("button", { name: "Earth and Moon scene" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Hide mission timeline" }).click();
   await expect(timeline).toBeHidden();
@@ -750,7 +750,7 @@ test("Earth 3D Earth scene shortcut selects the Earth camera", async ({ page }) 
   const timeline = page.getByRole("region", { name: "Mission timeline and scene gallery" });
   await page.getByRole("button", { name: "Show mission timeline" }).click();
   await timeline.getByRole("button", { name: "Earth scene", exact: true }).click();
-  await expect(page.locator("[aria-label=\"Camera modes\"]").getByRole("button", { name: "EARTH", exact: true })).toHaveClass(/active/);
+  await expect(page.locator("[aria-label=\"Camera modes\"]").getByRole("button", { name: "Earth", exact: true })).toHaveClass(/active/);
   await expect(timeline.getByRole("button", { name: "Earth scene", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -791,7 +791,7 @@ test("Earth 3D timeline and scene gallery remain touch-usable on mobile", async 
   });
   expect(systemSceneHit.receivesPointer, `SYSTEM scene hit target: ${systemSceneHit.hit}`).toBe(true);
   await page.mouse.click(systemSceneHit.x, systemSceneHit.y);
-  await expect(page.locator("[aria-label=\"Camera modes\"]").getByRole("button", { name: "SYSTEM", exact: true })).toHaveClass(/active/);
+  await expect(page.locator("[aria-label=\"Camera modes\"]").getByRole("button", { name: "System", exact: true })).toHaveClass(/active/);
 });
 
 
@@ -805,7 +805,7 @@ test('Earth 3D Moon camera tracks the Earth-facing hemisphere on desktop and mob
   const canvas = page.locator('.earth3d-canvas');
   const webglCanvas = canvas.locator('canvas');
   await expect(webglCanvas).toBeVisible({ timeout: 15000 });
-  await page.getByRole('button', { name: 'MOON', exact: true }).click();
+  await page.getByRole('button', { name: 'Moon', exact: true }).click();
   const facingDot = () => canvas.getAttribute('data-moon-earth-facing-dot').then(value => Number(value));
   await expect.poll(facingDot, { timeout: 10000 }).toBeGreaterThan(0.999);
 
@@ -850,7 +850,7 @@ test('mobile Earth–Moon mission data panels collapse without hiding scale disc
     .getByRole('button', { name: 'Simulation', exact: true }).click();
 
   const modes = page.locator('[aria-label="Camera modes"]');
-  await modes.getByRole('button', { name: 'SYSTEM', exact: true }).click();
+  await modes.getByRole('button', { name: 'System', exact: true }).click();
   const canvas = page.locator('.earth3d-canvas');
   const workspace = page.locator('.earth3d-workspace');
   const leftHud = page.locator('#earth3d-left-hud');
@@ -876,8 +876,8 @@ test('mobile Earth–Moon mission data panels collapse without hiding scale disc
   await expect(closeToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(leftHud).toBeVisible();
   await expect(rightHud).toBeVisible();
-  await expect(leftHud.getByText('PHYSICAL SCALE · REFERENCE VALUES')).toBeVisible();
-  await expect(rightHud.getByText('LIVE TELEMETRY')).toBeVisible();
+  await expect(leftHud.getByText('Physical scale and reference values')).toBeVisible();
+  await expect(rightHud.getByText('Live telemetry')).toBeVisible();
   const canvasBounds = await canvas.boundingBox();
   const leftBounds = await leftHud.boundingBox();
   const rightBounds = await rightHud.boundingBox();
@@ -920,19 +920,19 @@ test('Earth 3D reference dashboard connects mission setup, controls and derived 
   const controls = page.getByTestId('earth3d-simulation-controls');
   const bottom = page.getByTestId('earth3d-bottom-panels');
   await expect(setup).toBeVisible();
-  await expect(setup.getByText('MISSION SETUP', { exact: true })).toBeVisible();
+  await expect(setup.getByText('Mission setup', { exact: true })).toBeVisible();
   await expect(controls).toBeVisible();
-  await expect(controls.getByText('SIMULATION CONTROLS', { exact: true })).toBeVisible();
-  await expect(page.getByText('LIVE TELEMETRY', { exact: true })).toBeVisible();
+  await expect(controls.getByText('Simulation controls', { exact: true })).toBeVisible();
+  await expect(page.getByText('Live telemetry', { exact: true })).toBeVisible();
   await expect(bottom.getByText('2D Ground Track', { exact: true })).toBeVisible();
   await expect(bottom.getByText('Orbit Parameters', { exact: true })).toBeVisible();
   await expect(bottom.getByText('Mission Info', { exact: true })).toBeVisible();
-  await expect(bottom.getByText('SIMULATED · KEPLER + J2', { exact: true })).toBeVisible();
+  await expect(bottom.getByText('Simulated · Kepler + J2', { exact: true })).toBeVisible();
 
   const preset = setup.getByRole('button', { name: /ISS.*420 km LEO/ });
   await preset.click();
   await expect(preset).toHaveAttribute('aria-pressed', 'true');
-  await setup.getByRole('tab', { name: 'CUSTOM ORBIT' }).click();
+  await setup.getByRole('tab', { name: 'Custom orbit' }).click();
   await expect(setup.getByRole('spinbutton', { name: 'Mission setup altitude' })).toHaveValue('420');
   const altitude = setup.getByRole('spinbutton', { name: 'Mission setup altitude' });
   await altitude.fill('600');
@@ -967,7 +967,7 @@ test('Earth 3D reference dashboard connects mission setup, controls and derived 
   await expect(controls.getByRole('group', { name: 'Simulation playback speed' }).getByRole('button', { name: 'Set playback speed 60x' })).toHaveAttribute('aria-pressed', 'true');
 
   // Capture the full Earth disc, not the default TRACK close-up.
-  const referenceEarthCamera = page.locator('.earth-camera-controls').getByRole('button', { name: 'EARTH', exact: true });
+  const referenceEarthCamera = page.locator('.earth-camera-controls').getByRole('button', { name: 'Earth', exact: true });
   await referenceEarthCamera.click();
   const referenceEarthCanvas = page.locator('.earth3d-canvas');
   await expect(referenceEarthCanvas).toHaveAttribute('data-camera-mode', 'EARTH');
@@ -984,7 +984,7 @@ test('Earth 3D reference dashboard connects mission setup, controls and derived 
   await testInfo.attach('earth3d-reference-dashboard-desktop-1536x1024.png', { path: missionScreenshot, contentType: 'image/png' });
 
   await setup.getByRole('button', { name: 'Open full orbit design' }).click();
-  await expect(page.getByRole('heading', { name: 'Make the orbital mechanics visible.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Orbit & Maneuver', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Simulation', exact: true }).click();
   // The Orbit workspace can leave the document scrolled near its previous
   // lower controls. Restore the document viewport before exercising the
@@ -997,7 +997,7 @@ test('Earth 3D reference dashboard connects mission setup, controls and derived 
     .getByRole('button', { name: 'Edit mission requirements' });
   await assertPointerReachable(editMission, 'edit mission requirements control');
   await editMission.click();
-  await expect(page.getByRole('heading', { name: 'Start with the engineering problem.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mission', exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 
@@ -1018,7 +1018,7 @@ test('Earth 3D reference dashboard reflows to a globe-first mobile layout', asyn
   const bottom = page.getByTestId('earth3d-bottom-panels');
   await expect(canvas.locator('canvas')).toBeVisible();
   await expect(canvas).toHaveAttribute('data-camera-mode', 'EARTH');
-  await expect(page.locator('[aria-label="Camera modes"]').getByRole('button', { name: 'EARTH', exact: true })).toHaveClass(/active/);
+  await expect(page.locator('[aria-label="Camera modes"]').getByRole('button', { name: 'Earth', exact: true })).toHaveClass(/active/);
   const mobileEarthSize = await canvas.evaluate(element => ({ width: element.clientWidth, height: element.clientHeight }));
   const mobileEarthFit = fitCameraDistance(mobileEarthSize.width, mobileEarthSize.height, 5.15, 42, EARTH_CAMERA_MARGIN);
   await expect.poll(async () => Number(await canvas.getAttribute('data-camera-distance'))).toBeCloseTo(mobileEarthFit, 1);
@@ -1058,7 +1058,7 @@ test('Earth 3D reference dashboard reflows to a globe-first mobile layout', asyn
   await page.screenshot({ path: mobileScreenshot, animations: 'disabled' });
   await testInfo.attach('earth3d-reference-dashboard-mobile-390x844.png', { path: mobileScreenshot, contentType: 'image/png' });
 
-  await setup.getByRole('tab', { name: 'CUSTOM ORBIT' }).click();
+  await setup.getByRole('tab', { name: 'Custom orbit' }).click();
   await setup.getByRole('spinbutton', { name: 'Mission setup altitude' }).fill('650');
   await expect(setup.getByRole('spinbutton', { name: 'Mission setup altitude' })).toHaveValue('650');
   expect(pageErrors).toEqual([]);
@@ -1077,14 +1077,14 @@ test('Earth 3D desktop shell matches the reference three-column mission-control 
   const primaryNav = page.getByTestId('simulation-primary-nav');
   const canvas = page.locator('.earth3d-canvas');
   const bottom = page.getByTestId('earth3d-bottom-panels');
-  const earthCamera = page.locator('.earth-camera-controls').getByRole('button', { name: 'EARTH', exact: true });
+  const earthCamera = page.locator('.earth-camera-controls').getByRole('button', { name: 'Earth', exact: true });
   await earthCamera.click();
   await expect(canvas).toHaveAttribute('data-camera-mode', 'EARTH');
   const desktopEarthSize = await canvas.evaluate(element => ({ width: element.clientWidth, height: element.clientHeight }));
   const desktopEarthFit = fitCameraDistance(desktopEarthSize.width, desktopEarthSize.height, 5.15, 42, EARTH_CAMERA_MARGIN);
   await expect.poll(async () => Number(await canvas.getAttribute('data-camera-distance'))).toBeCloseTo(desktopEarthFit, 1);
   await expect(primaryNav).toBeVisible();
-  await expect(primaryNav.getByRole('button', { name: 'Earth 3D', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(primaryNav.getByRole('button', { name: 'Simulation', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.sidebar')).toBeHidden();
   await expect(page.locator('.mission-strip')).toBeHidden();
   await expect(page.locator('.simulation-page > .page-header')).toBeHidden();
@@ -1204,7 +1204,7 @@ test('Earth 3D mobile shell keeps the globe visible and retains navigation in th
   const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobileNav).toBeVisible();
   await mobileNav.getByRole('button', { name: 'Mission', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Start with the engineering problem.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mission', exact: true })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 

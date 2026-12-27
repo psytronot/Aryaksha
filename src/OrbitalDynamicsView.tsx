@@ -7,11 +7,11 @@ import {
 import { chosenActivity, describeDensity, useSpaceWeather, type DensityChoice } from "./spaceWeather";
 import { ButtonProgress } from "./interfaceMotion";
 
-const panel: React.CSSProperties = { background:"rgba(25,31,68,.8)", border:"1px solid rgba(196,190,214,.18)", borderRadius:14, padding:20 };
-const label: React.CSSProperties = { display:"block", color:"#b5b1c6", fontSize:12, letterSpacing:".08em", marginBottom:7 };
+const panel: React.CSSProperties = { background:"rgba(25,31,68,.8)", border:"1px solid rgba(196,190,214,.18)", borderRadius: 12, padding:20 };
+const label: React.CSSProperties = { display:"block", color:"#b5b1c6", fontSize:12, marginBottom:7 };
 const inputStyle: React.CSSProperties = { width:"100%", boxSizing:"border-box", background:"#0f1433", border:"1px solid #3a4178", color:"#f5eedf", borderRadius:8, padding:"11px 12px", fontSize:14 };
 const buttonStyle: React.CSSProperties = { display:"inline-flex", alignItems:"center", gap:8, border:0, borderRadius:8, padding:"11px 15px", background:"#d9a74a", color:"#14183a", fontWeight:700, cursor:"pointer" };
-const field = (name:string, value:string, set:(v:string)=>void, hint?:string) => <div><label style={label}>{name.toUpperCase()}</label><input aria-label={name} style={inputStyle} value={value} onChange={e=>set(e.target.value)}/>{hint&&<small style={{color:"#aba8bd"}}>{hint}</small>}</div>;
+const field = (name:string, value:string, set:(v:string)=>void, hint?:string) => <div><label style={label}>{name}</label><input aria-label={name} style={inputStyle} value={value} onChange={e=>set(e.target.value)}/>{hint&&<small style={{color:"#aba8bd"}}>{hint}</small>}</div>;
 const parseVector = (value:string, name:string): [number,number,number] => {
   const values=value.split(",").map(part=>part.trim()===""?NaN:Number(part));
   if(values.length!==3||!values.every(Number.isFinite)) throw new Error(name+" must contain three comma-separated finite numbers.");
@@ -70,7 +70,7 @@ export default function OrbitalDynamicsView() {
   };
 
   return <div className="page" style={{display:"grid",gap:18}}>
-    <div className="page-header"><div><small>ARYAKSHA · INTEGRATED ENGINEERING WORKSPACE</small><h1>Advanced Orbital Dynamics</h1><p>Numerical propagation with selectable perturbation forces, compared against a two-body reference.</p></div></div>
+    <div className="page-header"><div><h1>Advanced Orbital Dynamics</h1><p>Numerical propagation with selectable perturbation forces, compared against a two-body reference.</p></div></div>
     <section style={{...panel,display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:14}}>
       {field("Initial position (km)",position,setPosition,"ECI Cartesian: x, y, z")}
       {field("Initial velocity (km/s)",velocity,setVelocity,"ECI Cartesian: vx, vy, vz")}
@@ -93,10 +93,10 @@ export default function OrbitalDynamicsView() {
         {field("Drag coefficient Cd",cd,setCd)}
         {field("Reference area (m²)",area,setArea)}
         {field("Spacecraft mass (kg)",mass,setMass)}
-        {drag&&<div><label style={label} htmlFor="air-density">AIR DENSITY</label><select id="air-density" style={inputStyle} value={density} onChange={e=>setDensity(e.target.value as DensityChoice)}><option value="live">Live space weather</option><option value="medium">Medium solar activity</option></select></div>}
+        {drag&&<div><label style={label} htmlFor="air-density">Air density</label><select id="air-density" style={inputStyle} value={density} onChange={e=>setDensity(e.target.value as DensityChoice)}><option value="live">Live space weather</option><option value="medium">Medium solar activity</option></select></div>}
       </div>}
       {drag&&<p role="status" style={{color:"#c8c4d2",margin:0,fontSize:13}}>{densityNote()}</p>}
-      {(thirdSun||thirdMoon||srp)&&<p style={{color:"#fbbf24",margin:0,fontSize:13}}>Sun and Moon position vectors are fixed illustrative references in this first integration slice, not time-tagged ephemerides. Do not treat these force results as mission-grade predictions.</p>}
+      {(thirdSun||thirdMoon||srp)&&<p style={{color:"#fbbf24",margin:0,fontSize:13}}>Sun and Moon position vectors are fixed examples, not their real positions on a date. Do not treat these force results as mission-grade predictions.</p>}
       <button type="button" style={buttonStyle} onClick={run} disabled={busy}>{busy&&<ButtonProgress/>}{busy?<RefreshCw size={16} className="busy-spin"/>:<Play size={16}/>}{busy?"Propagating…":"Propagate and compare"}</button>
     </section>
     {error&&<div role="alert" style={{...panel,borderColor:"#b45353",color:"#fecaca",display:"flex",gap:10}}><AlertTriangle size={18}/><span>{error}</span></div>}
@@ -110,10 +110,10 @@ export default function OrbitalDynamicsView() {
           ["Rejected steps",String(result.perturbed.rejectedSteps)],
           ["Minimum step",result.perturbed.minStepSeconds.toFixed(4)+" s"],
           ["Maximum step",result.perturbed.maxStepSeconds.toFixed(4)+" s"]
-        ].map(([name,value])=><div key={name} style={{...panel,padding:16}}><span style={label}>{name.toUpperCase()}</span><strong style={{fontSize:19}}>{value}</strong></div>)}
+        ].map(([name,value])=><div key={name} style={{...panel,padding:16}}><span style={label}>{name}</span><strong style={{fontSize:20}}>{value}</strong></div>)}
       </div>
       <section style={panel}><h3 aria-level={2} style={{marginTop:0}}>Final propagated state</h3><b>Position (km)</b><p style={{color:"#c8c4d2",overflowWrap:"anywhere"}}>{result.perturbed.finalState.positionKm.map(v=>v.toFixed(6)).join(", ")}</p><b>Velocity (km/s)</b><p style={{color:"#c8c4d2",overflowWrap:"anywhere"}}>{result.perturbed.finalState.velocityKmS.map(v=>v.toFixed(9)).join(", ")}</p><pre style={{whiteSpace:"pre-wrap",color:"#b5b1c6"}}>{JSON.stringify({elapsedSeconds:result.perturbed.elapsedSeconds,relativeTolerance:result.perturbed.relativeTolerance,forceModel:result.perturbed.model},null,2)}</pre></section>
     </>}
-    <div style={{...panel,display:"flex",gap:10}}><AlertTriangle size={17} color="#fbbf24"/><div><b>Model fidelity and release boundary</b><p style={{color:"#c8c4d2",margin:"5px 0 0"}}>This first Aryaksha integration slice uses a client-side RK4 step-doubling integrator, J2, an exponential-atmosphere drag approximation scaled for solar activity, point-mass third-body terms and cylindrical eclipse SRP. Sun/Moon vectors are illustrative fixed inputs. It does not yet include high-accuracy ephemerides, full EOP, a calibrated atmosphere, high-degree gravity, penumbra, attitude coupling or independent reference-ephemeris validation. Educational use only; not flight-certified.</p></div></div>
+    <div style={{...panel,display:"flex",gap:10}}><AlertTriangle size={17} color="#fbbf24"/><div><b>What this model includes and leaves out</b><p style={{color:"#c8c4d2",margin:"5px 0 0"}}>The orbit is calculated in your browser, step by step (RK4). It can include J2, simple air drag scaled for solar activity, the pull of the Sun and Moon, and sunlight pressure with a simple Earth shadow. The Sun and Moon stay at fixed example positions. It leaves out high-accuracy ephemerides, full EOP, a calibrated atmosphere, high-degree gravity, penumbra, attitude coupling or independent reference-ephemeris validation. Educational use only; not flight-certified.</p></div></div>
   </div>;
 }

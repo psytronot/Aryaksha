@@ -17,15 +17,15 @@ test('accessibility audit: critical and serious axe violations are absent in key
     { name: 'Simulation / Earth 3D', open: async () => {
       await page.goto('/');
       await page.getByRole('button', { name: 'Simulation', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Earth 3D', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Simulation', exact: true })).toBeVisible();
     } },
     { name: 'Satellite Tracking', open: async () => {
       await page.getByRole('button', { name: 'Satellite Tracking', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Satellite tracking & pass planning' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Satellite Tracking', exact: true })).toBeVisible();
     } },
     { name: 'Mission Analysis', open: async () => {
       await page.getByRole('button', { name: 'Mission Analysis', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Orbital Mission Analysis' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Mission Analysis', exact: true })).toBeVisible();
     } }
   ];
 
@@ -135,7 +135,7 @@ test('Spacecraft engineering inputs expose explicit accessible labels', async ({
   await page.goto('/');
   await page.getByRole('button', { name: 'Spacecraft', exact: true }).click();
 
-  for (const label of ['TX POWER', 'FREQUENCY', 'THRUST', 'THERMAL AREA', 'BATTERY EFFICIENCY', 'BATTERY DoD']) {
+  for (const label of ['TX power', 'Frequency', 'Thrust', 'Thermal area', 'Battery efficiency', 'Battery DoD']) {
     await expect(page.getByLabel(label, { exact: true })).toBeVisible();
   }
 
