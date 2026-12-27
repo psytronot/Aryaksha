@@ -8,8 +8,8 @@ For an aerospace engineer who has been asked to check Aryaksha's methods. It say
 
 In our view these are the places where an error would mislead a user most:
 
-1. **Solar power** (section 12). One factor, 0.72, stands for heat, angle and wiring, and the result is the most the panels can make. EO-1 gave 22% less, at a voltage we had to assume. Should the factor become an input, and should panels joined straight to the battery get their own loss?
-2. **Drag area** (sections 4 and 17). The propellant budget now uses the average area of panels that turn with the Sun (2/π of it) plus the largest body side. It used to hold the panels flat to the wind, which gave 59% too much height loss for EO-1. It is now 4% too little. Is the average the right default, with the worst case as a choice?
+1. **Solar power** (section 12). One factor, 0.72, stands for heat, angle and wiring, and the result is the most the panels can make. EO-1 gave 22% less, at a voltage we had to assume, and TRMM gave 19% more. Should the factor become an input, and should panels joined straight to the battery get their own loss?
+2. **Drag area** (sections 4 and 17). The propellant budget now uses the average area of panels that turn with the Sun (2/π of it) plus the largest body side. It used to hold the panels flat to the wind, which gave 59% too much height loss for EO-1. It is now 4% too little. For TRMM, the same rule gives 30 m² where the flight history fits about 13 m², so its fuel lasts 3 years instead of 16.6. Should a known drag area become an input, and what should the default be without one?
 3. **Pointing check** (section 11). It passes when the pointing error is under a tenth of the field of view. The tenth is our own choice, not a published standard. It replaced a half-pixel rule that EO-1 would have failed by a factor of 16. Is a tenth right, and should steadiness during an exposure become an input with its own check?
 4. **Sun-synchronous upkeep** (section 9). It now includes the tide the Sun raises in the solid Earth, and is about 3% high against EO-1. Is leaving out ocean tides and the Moon acceptable here?
 5. **Thermal** (section 13). One average temperature with fixed view factors. We have compared it with no real satellite. Is it useful enough to keep as a pass or fail check?
@@ -20,7 +20,7 @@ In our view these are the places where an error would mislead a user most:
 ## How to check it
 
 - Open the app at https://aryaksha-orbital-lab.onrender.com. It can take about a minute to wake.
-- **Model Evaluation** runs every check in this pack in your browser, and shows the EO-1 comparison. "Export results" saves the numbers.
+- **Model Evaluation** runs every check in this pack in your browser, and shows the EO-1 and TRMM comparisons. "Export results" saves the numbers.
 - **Engineering Knowledge** works each equation through with the design you have open.
 - In the code, `npm ci` then `npx vitest run` repeats all of it. The design calculations are in `src/engineering.ts`, orbits in `src/orbit.ts` and `src/orbitalLabDynamics.ts`.
 
@@ -35,7 +35,7 @@ In our view these are the places where an error would mislead a user most:
 
 Published examples were checked against copies other than the original book: [REFERENCE_VALUES.md](REFERENCE_VALUES.md).
 
-**A real mission.** NASA's EO-1 was rebuilt and compared with 14 published figures. Ten match within 5%, two are within 20% and two miss (burn time and new solar panel output). Details and sources: [REAL_MISSION_COMPARISON.md](REAL_MISSION_COMPARISON.md).
+**A real mission.** NASA's EO-1 was rebuilt and compared with 14 published figures. Ten match within 5%, two are within 20% and two miss (burn time and new solar panel output). Details and sources: [REAL_MISSION_COMPARISON.md](REAL_MISSION_COMPARISON.md). NASA's TRMM was then compared with 13 published figures, with nothing changed in the app: eight match, two are within 20% and three miss, all three because of its drag area ([SECOND_MISSION_TRMM.md](SECOND_MISSION_TRMM.md)).
 
 ## The calculations
 
@@ -143,7 +143,7 @@ How much does thin air slow the satellite?
 
 **Good for:** Comparing designs at any altitude, and first drag estimates.
 
-**Not good for:** Predicting when a satellite comes down. For NASA’s EO-1 the drag budget came within 4% of the height tracking showed it lost over 15 years, but it was given the solar activity that was measured. Nobody has that in advance. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.
+**Not good for:** Predicting when a satellite comes down. For NASA’s EO-1 the drag budget came within 4% of the height tracking showed it lost over 15 years, but it was given the solar activity that was measured. Nobody has that in advance. For NASA’s TRMM the area from its outer size was more than twice too large. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.
 
 **Used in:** Advanced Orbital Dynamics, Operations & Resources. **Sources:** Vallado, Fundamentals of Astrodynamics and Applications, section 8.6 and Table 8-4; NRLMSISE-00, for the change with solar activity and the comparison; CelesTrak space weather data, for the live readings.
 

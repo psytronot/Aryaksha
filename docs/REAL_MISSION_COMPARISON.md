@@ -103,4 +103,4 @@ EO-1 is still in orbit, so there is no true date to compare with. NASA expects a
 
 ## Not compared
 
-Time in shadow, battery discharge, temperature, radio link margin and revisit. We found no published figure that matches what the app calculates, or the app does not calculate it. One mission is one test. It says little about very small satellites, high orbits or electric propulsion.
+Time in shadow, battery discharge, temperature, radio link margin and revisit. We found no published figure that matches what the app calculates, or the app does not calculate it. A second and very different satellite is compared in [SECOND_MISSION_TRMM.md](SECOND_MISSION_TRMM.md). Neither says much about very small satellites, high orbits or electric propulsion.

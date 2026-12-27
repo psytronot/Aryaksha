@@ -10,6 +10,7 @@ import type { RealPowerLogResults } from './realPowerLog';
 import realPowerLog from './realPowerLogResults.json';
 import type { Count, RealTelemetryResults } from './realTelemetry';
 import RealMissionSection from './RealMissionSection';
+import TrmmSection from './TrmmSection';
 import realTelemetry from './realTelemetryResults.json';
 import type { BenchmarkResult, Evidence } from './types';
 import { Card, EVIDENCE, formatPercent, formatValue, withUnit } from './ui';
@@ -100,6 +101,8 @@ export default function ModelEvaluationView({ mission, payload, spacecraft, orbi
     </Card>
 
     <RealMissionSection onOpen={onOpen} />
+
+    <TrmmSection onOpen={onOpen} />
 
     <Card title="All checks" icon={<Ruler size={17} />}>
       <dl className="eval-legend">{(Object.keys(EVIDENCE) as Evidence[]).map(key => <div key={key}><dt>{EVIDENCE[key].label}</dt><dd>{EVIDENCE[key].meaning}</dd></div>)}</dl>
