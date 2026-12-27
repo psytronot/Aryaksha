@@ -515,6 +515,7 @@ Ten pass or fail checks in `systemVerification`: valid inputs, mass, revisit, im
 | Fleet & Constellation | Walker patterns, coverage, plane finding, close passes | Brute-force comparison, known GPS and Iridium coverage, CelesTrak's SOCRATES close approaches | Ideal geometry; close passes use public orbits, off by kilometres | [FLEET_CONSTELLATION.md](FLEET_CONSTELLATION.md) |
 | Fault Diagnosis | Names the part that explains broken relations | Its own simulator, and real power logs from four BIRDS CubeSats | Only one stand-in check ran on real data. It can notice 8 of the 39 faults | [FAULT_DIAGNOSIS.md](FAULT_DIAGNOSIS.md) |
 | Telemetry anomalies | Flags unusual readings | Labelled ESA OPS-SAT data: 77% of faulty stretches found, 7% false alarms | Weak on light sensors | [TELEMETRY_DETECTOR.md](TELEMETRY_DETECTOR.md) |
+| Result Confidence | Recalculates the mission with varied inputs, for likely ranges and chances of passing | An exact answer for mass, and the same results as Verification when nothing varies | The starting spreads are our own assumptions, and inputs vary independently | [RESULT_CONFIDENCE.md](RESULT_CONFIDENCE.md) |
 | Mission Analysis | Orekit service, numerical orbit | Orekit's own library, Java tests | Central gravity only, no J2 or drag | [README](../README.md) |
 
 ## What the app does not do
