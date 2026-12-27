@@ -5,11 +5,14 @@ import { dayNightSnapshot, greenwichMeanSiderealAngle, solarEciDirection } from 
 import { applyEarthSurface, applySunlightThroughAir, ATMOSPHERE_TOP, createSunDrivenAtmosphereMaterial, EARTH_ATMOSPHERE_MODEL, makeFallbackNightLightsTexture, makeSeaRoughnessTexture } from './earthVisuals';
 import { usesSoftwareRenderer } from './brand3d/scene';
 import { createSky, STAR_COUNT, sunlitFraction } from './earth3d/sky';
+import { createRidgeTexture, flatRelief, loadRelief, RELIEF_EXAGGERATION, type EarthDetail } from './earth3d/terrain';
 import { createPartLabels } from './earth3d/partLabels';
 import { createTrail } from './earth3d/trail';
 import { FLY_THROUGH_SECONDS, flyThroughPose, keepAboveGround } from './earth3d/flyThrough';
 import { createFrameBudget } from './earth3d/frameBudget';
-import { createEarthshineEnvironment, createSpacecraft, ISS_EXAGGERATION, SPACECRAFT_EXAGGERATION, spacecraftParts, type SpacecraftDesign, type SpacecraftModel } from './earth3d/spacecraft';
+import { createFilmFinish } from './earth3d/finish';
+import { createSurroundings } from './earth3d/surroundings';
+import { createSpacecraft, ISS_EXAGGERATION, SPACECRAFT_EXAGGERATION, spacecraftParts, type SpacecraftDesign, type SpacecraftModel } from './earth3d/spacecraft';
 import { EARTH_IMAGERY_SOURCES, loadEarthImagery } from './earthImagery';
 import { loadPlanetaryImagery, PLANETARY_IMAGERY_SOURCES } from './planetaryImagery';
 import { formatIstDateTime } from './time';
@@ -296,7 +299,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
   const workspaceRef = useRef<HTMLElement | null>(null);
   const modelRef = useRef(model);
   const currentRef = useRef(current);
-  const design: SpacecraftDesign = { busWidthM, busHeightM, busDepthM, panelAreaM2, payloadName, payloadMassKg, payloadPowerW, batteryWh, txPowerW, propellantKg };
+  const design: SpacecraftDesign = { busWidthM, busHeightM, busDepthM, panelAreaM2, payloadName, payloadMassKg, payloadPowerW, batteryWh, txPowerW, propellantKg, missionName: name };
   const designRef = useRef(design);
   const nameRef = useRef(name);
   const secondsRef = useRef(seconds);
@@ -430,9 +433,17 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       // A faint fill keeps the night side readable. Everything else is lit by the Sun, or by sunlight off Earth.
       const ambient = new THREE.HemisphereLight(0x8fa6d8, 0x0a0c18, 0.16);
       const sun = new THREE.DirectionalLight(0xffffff, SUNLIGHT);
-      scene.add(ambient, sun);
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      scene.add(ambient, sun, sun.target);
       const softwareRenderer = usesSoftwareRenderer(renderer.getContext());
+      // Computers without a graphics card get a lighter picture: no part shadows, worn edges, fine ridges, cloud shadows or fly-through finish.
+      renderer.shadowMap.enabled = !softwareRenderer;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      // Only the spacecraft casts shadows, so the map is redrawn just when it is large enough to see them.
+      renderer.shadowMap.autoUpdate = false;
+      sun.castShadow = !softwareRenderer;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const shadowSize = window.matchMedia('(max-width: 720px)').matches ? 1024 : 2048;
+      sun.shadow.mapSize.set(shadowSize, shadowSize);
       const sky = createSky();
       scene.add(sky.group);
       container.dataset.starCount = String(STAR_COUNT);
@@ -450,7 +461,19 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       const earthMaterial = new THREE.MeshPhysicalMaterial({ map: earthTexture, emissive: 0xffffff, emissiveMap: nightTexture, emissiveIntensity: 1.25, roughness: 1, roughnessMap: seaTexture, metalness: 0, ior: 1.333 });
       const earthSunUniform = { value: new THREE.Vector3(1, 0, 0) };
       const seaTime = { value: 0 };
-      applyEarthSurface(earthMaterial, earthSunUniform, seaTime);
+      const detail: EarthDetail = { relief: { value: flatRelief() }, ridges: { value: softwareRenderer ? flatRelief() : createRidgeTexture() }, clouds: { value: cloudTexture }, cloudRotation: { value: 0 }, plain: softwareRenderer };
+      applyEarthSurface(earthMaterial, earthSunUniform, seaTime, detail);
+      const look = { ground: { value: earthTexture }, clouds: detail.clouds, sun: earthSunUniform, earthRotation: { value: 0 }, cloudRotation: detail.cloudRotation };
+      container.dataset.earthRelief = 'loading';
+      loadRelief().then(relief => {
+        if (!mounted) { relief.dispose(); return; }
+        detail.relief.value.dispose();
+        detail.relief.value = relief;
+        container.dataset.earthRelief = 'gmted2010-etopo1';
+      }).catch(() => {
+        // The globe stays smooth, as it was before the relief map existed.
+        if (mounted) container.dataset.earthRelief = 'flat-fallback';
+      });
       const sphere = new THREE.Mesh(new THREE.SphereGeometry(earthRadius, 128, 96), earthMaterial);
       earth.add(sphere);
       const cloudMaterial = new THREE.MeshLambertMaterial({ map: cloudTexture, transparent: true, opacity: 0.8, depthWrite: false });
@@ -486,6 +509,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
           const fallback = earthTexture;
           earthTexture = albedo;
           earthMaterial.map = albedo;
+          look.ground.value = albedo;
           fallback.dispose();
         }
         if (nightLights) {
@@ -495,6 +519,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
           fallback.dispose();
         }
         earthMaterial.needsUpdate = true;
+        surroundings.invalidate();
 
         const nextState = albedo && nightLights ? 'nasa' : albedo || nightLights ? 'partial' : 'fallback';
         const albedoSource = albedo ? EARTH_IMAGERY_SOURCES.albedo.id : 'cartographic-fallback';
@@ -544,6 +569,8 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
           const fallback = cloudTexture;
           cloudTexture = nasaClouds;
           cloudMaterial.map = nasaClouds;
+          detail.clouds.value = nasaClouds;
+          surroundings.invalidate();
           cloudMaterial.needsUpdate = true;
           fallback.dispose();
         }
@@ -576,12 +603,14 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       const orbitLine = new THREE.Line(orbitGeometry, new THREE.LineBasicMaterial({ color: 0x62e7ff, transparent: true, opacity: 0.95 }));
       scene.add(orbitGlow, orbitLine);
 
-      const earthshine = createEarthshineEnvironment(renderer);
+      const surroundings = createSurroundings(renderer, look, earthRadius, SUNLIGHT);
+      // Blurring the whole picture is too slow without a graphics card, and moving pictures are what reduced motion asks to avoid.
+      const film = softwareRenderer ? null : createFilmFinish(earthRadius);
       const buildSpacecraft = (choice: string): SpacecraftModel => choice === 'iss'
-        ? createSpacecraft('iss', designRef.current, earthshine.texture)
+        ? createSpacecraft('iss', designRef.current, softwareRenderer)
         : choice === 'design'
-          ? createSpacecraft('design', designRef.current, earthshine.texture)
-          : createSpacecraft('reference', REFERENCE_SPACECRAFT[choice] ?? designRef.current, earthshine.texture);
+          ? createSpacecraft('design', designRef.current, softwareRenderer)
+          : createSpacecraft('reference', REFERENCE_SPACECRAFT[choice] ?? designRef.current, softwareRenderer);
       let satellite = buildSpacecraft(selectedSatelliteRef.current);
       let builtFrom = JSON.stringify(designRef.current);
       const trail = createTrail(scale);
@@ -813,6 +842,8 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         apartAmount = reducedMotion.matches ? apartTarget : THREE.MathUtils.damp(apartAmount, apartTarget, 4, deltaSeconds);
         if (Math.abs(apartAmount - apartTarget) < 0.002) apartAmount = apartTarget;
         satellite.setApart(THREE.MathUtils.smoothstep(apartAmount, 0, 1));
+        // Taken apart, the view is for reading the parts, so their shadows are softened.
+        sun.shadow.intensity = 1 - 0.7 * apartAmount;
 
         const ground = radial.clone().multiplyScalar(earthRadius * 1.012);
         groundPoint.position.copy(ground);
@@ -837,13 +868,25 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         const earthRotation = greenwichMeanSiderealAngle(date);
         earth.rotation.y = earthRotation;
         clouds.rotation.y = cloudRelativeRotation(earthRotation);
+        look.earthRotation.value = earthRotation;
+        detail.cloudRotation.value = earth.rotation.y + clouds.rotation.y;
         if (!reducedMotion.matches) seaTime.value += deltaSeconds;
 
         const sunVector = solarEciDirection(date);
         // Keep solar illumination in the same scene frame as ECI-to-scene spacecraft coordinates.
         earthSunUniform.value.set(...eciToScene(sunVector.x, sunVector.y, sunVector.z)).normalize();
-        sun.position.copy(earthSunUniform.value).multiplyScalar(30);
-        satellite.update(earthSunUniform.value, sunlitFraction(markerVector, earthSunUniform.value, earthRadius));
+        // The light is parallel, so moving it only places its shadow map around the spacecraft.
+        const shadowReach = Math.max(satellite.radius, satellite.bodyRadius) * 1.6;
+        sun.target.position.copy(markerVector);
+        sun.position.copy(markerVector).addScaledVector(earthSunUniform.value, shadowReach * 1.5);
+        if (sun.shadow.camera.right !== shadowReach) {
+          Object.assign(sun.shadow.camera, { left: -shadowReach, right: shadowReach, top: shadowReach, bottom: -shadowReach, near: shadowReach * 0.2, far: shadowReach * 3 });
+          sun.shadow.camera.updateProjectionMatrix();
+          sun.shadow.normalBias = shadowReach * 0.0015;
+          sun.shadow.bias = -0.0004;
+        }
+        if (cameraModeRef.current !== 'PLANETS') surroundings.update(markerVector, now);
+        satellite.update(earthSunUniform.value, sunlitFraction(markerVector, earthSunUniform.value, earthRadius), surroundings.texture);
         trail.update(modelRef.current, simSeconds, renderer.getPixelRatio());
         const mode = cameraModeRef.current;
         spaceEnvironment.update(simSeconds, mode === 'SYSTEM' ? SYSTEM_DISPLAY_DISTANCE_RATIO : 1);
@@ -854,7 +897,8 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         container.dataset.planetaryVisible = String(spaceEnvironment.planetaryGroup.visible);
         container.dataset.planetarySelectedBody = selectedBodyRef.current;
         earth.visible = !isPlanetaryMode;
-        satellite.root.visible = !isPlanetaryMode;
+        // Drawn once its surroundings are known, a few frames in. Drawing it earlier would prepare its shaders twice.
+        satellite.root.visible = !isPlanetaryMode && surroundings.texture !== null;
         trail.points.visible = !isPlanetaryMode && showTrailRef.current;
         orbitGlow.visible = !isPlanetaryMode;
         orbitLine.visible = !isPlanetaryMode;
@@ -967,6 +1011,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         partLabels.update(satellite.parts, camera, !isPlanetaryMode && mode === 'SATELLITE' && apartAmount > 0.6);
         const markerDistance = camera.position.distanceTo(markerVector);
         marker.visible = !isPlanetaryMode && satellite.radius / markerDistance < 0.06;
+        renderer.shadowMap.needsUpdate = !isPlanetaryMode && satellite.radius / markerDistance > 0.03;
         marker.position.copy(markerVector);
         marker.quaternion.copy(camera.quaternion);
         marker.scale.setScalar(markerDistance);
@@ -975,6 +1020,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         sceneFog.far = sceneFog.near + 28;
         try {
           renderer.render(scene, camera);
+          film?.draw(renderer, camera, markerVector, satellite.radius, flyThroughRef.current && !isPlanetaryMode && !reducedMotion.matches, deltaSeconds);
         } catch (error) {
           setErrorState(error instanceof Error ? error.message : 'The WebGL renderer stopped unexpectedly.');
           if (frameRef.current !== null) {
@@ -1024,10 +1070,13 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         satellite.dispose();
         trail.dispose();
         sky.dispose();
-        earthshine.dispose();
+        surroundings.dispose();
+        film?.dispose();
         marker.geometry.dispose();
         marker.material.dispose();
         seaTexture.dispose();
+        detail.relief.value.dispose();
+        detail.ridges.value.dispose();
         earthTexture.dispose();
         nightTexture.dispose();
         cloudTexture.dispose();
@@ -1190,7 +1239,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
           </div>
           <div className="earth3d-hud-card"><small>POSITION / WGS84</small><b>{Number(current?.lla?.lat || 0).toFixed(3)}°</b><b>{Number(current?.lla?.lon || 0).toFixed(3)}°</b><span>ALT {Number(current?.lla?.alt || 0).toFixed(1)} km</span></div>
           <div className="earth3d-hud-card"><small>FLIGHT STATE</small><span>t+ {Number(seconds || 0).toFixed(1)} s</span><span>V {speed.toFixed(3)} km/s</span><span>{dayNight.isDay ? 'DAY SIDE' : 'NIGHT SIDE'} · {dayNight.localSolar}</span></div>
-          <div className="earth3d-hud-card"><small>PHYSICAL SCALE · REFERENCE VALUES</small><span>EARTH RADIUS 6,378.137 km (WGS-84 equatorial)</span><span>MOON RADIUS 1,737.4 km · 0.2727 R⊕</span><span>EARTH–MOON CENTRES 384,400 km · 60.3 R⊕ mean</span>{cameraMode === 'SYSTEM' && <span>SYSTEM DISPLAY: CENTRE SEPARATION COMPRESSED TO {(SYSTEM_DISPLAY_DISTANCE_RATIO * 100).toFixed(2)}% ({(1 / SYSTEM_DISPLAY_DISTANCE_RATIO).toFixed(1)}×) FOR VISIBILITY; BODY RADII RETAINED; NOT TO SCALE</span>}<span>SUN RADIUS 695,700 km · 109.2 R⊕</span><span>SUN DISTANCE 149.6 million km · 1 AU mean</span><span>SPACECRAFT SIZE IS EXAGGERATED FOR VISIBILITY</span><span>ORBIT {inclinationDeg.toFixed(2)}° inc · e {eccentricity.toFixed(4)}</span></div>
+          <div className="earth3d-hud-card"><small>PHYSICAL SCALE · REFERENCE VALUES</small><span>EARTH RADIUS 6,378.137 km (WGS-84 equatorial)</span><span>MOON RADIUS 1,737.4 km · 0.2727 R⊕</span><span>EARTH–MOON CENTRES 384,400 km · 60.3 R⊕ mean</span>{cameraMode === 'SYSTEM' && <span>SYSTEM DISPLAY: CENTRE SEPARATION COMPRESSED TO {(SYSTEM_DISPLAY_DISTANCE_RATIO * 100).toFixed(2)}% ({(1 / SYSTEM_DISPLAY_DISTANCE_RATIO).toFixed(1)}×) FOR VISIBILITY; BODY RADII RETAINED; NOT TO SCALE</span>}<span>SUN RADIUS 695,700 km · 109.2 R⊕</span><span>SUN DISTANCE 149.6 million km · 1 AU mean</span><span>SPACECRAFT SIZE IS EXAGGERATED FOR VISIBILITY</span><span>MOUNTAIN SLOPES ARE SHADED {RELIEF_EXAGGERATION}× STEEPER</span><span>ORBIT {inclinationDeg.toFixed(2)}° inc · e {eccentricity.toFixed(4)}</span></div>
           <div className="earth3d-hud-card"><small>ORBITAL ELEMENTS</small><span>RAAN {raanDeg.toFixed(2)}°</span><span>ARG PERIAPSIS {argumentOfPerigeeDeg.toFixed(2)}°</span><span>TRUE ANOMALY {trueAnomalyDeg.toFixed(2)}°</span><span>PERIOD {periodMin.toFixed(2)} min</span><span>RANGE FROM EARTH CENTRE {(6378.137 + Number(current?.lla?.alt ?? altitudeKm)).toFixed(2)} km</span></div>
         </div>
         <div id="earth3d-right-hud" className="earth3d-right-hud" data-mobile-open={mobileHudOpen ? "true" : "false"} role="complementary" aria-label="Simulation controls and live telemetry">

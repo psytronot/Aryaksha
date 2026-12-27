@@ -23,6 +23,7 @@ test('Take apart labels the parts of the design and closes again', async ({ page
   await expect(labels.first()).toBeVisible({ timeout: 15_000 });
   await expect(labels.filter({ hasText: 'Solar arrays' })).toContainText('m²');
   await expect(labels.filter({ hasText: 'Battery' })).toContainText('Wh');
+  await expect(canvas).toHaveAttribute('data-earth-relief', 'gmted2010-etopo1');
 
   await mode('EARTH').click();
   await expect(mode('TAKE APART')).toHaveAttribute('aria-pressed', 'false');

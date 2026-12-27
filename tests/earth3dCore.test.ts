@@ -19,6 +19,7 @@ import {
   SYSTEM_DISPLAY_DISTANCE_RATIO
 } from '../src/earth3dMath';
 import { applyEarthSurface, ATMOSPHERE_TOP, createSunDrivenAtmosphereMaterial, EARTH_ATMOSPHERE_MODEL, makeFallbackNightLightsTexture, makeSeaRoughnessTexture, RAYLEIGH_OPTICAL_DEPTH, seaRoughness } from '../src/earthVisuals';
+import { flatRelief } from '../src/earth3d/terrain';
 import { EARTH_IMAGERY_SOURCES, loadEarthImagery } from '../src/earthImagery';
 import { cloudAlphaFromLuminance, loadPlanetaryImagery, PLANETARY_IMAGERY_SOURCES } from '../src/planetaryImagery';
 import { disposeObjectResources, updateFootprint } from '../src/earth3dGeometry';
@@ -178,7 +179,7 @@ describe('Earth 3D lighting, camera and lunar geometry', () => {
   it('injects a world-space Sun direction into the Earth emissive shader', () => {
     const material = new THREE.MeshStandardMaterial();
     const sunUniform = { value: new THREE.Vector3(1, 0, 0) };
-    applyEarthSurface(material, sunUniform);
+    applyEarthSurface(material, sunUniform, { value: 0 }, { relief: { value: flatRelief() }, ridges: { value: flatRelief() }, clouds: { value: flatRelief() }, cloudRotation: { value: 0 } });
     const newline = String.fromCharCode(10);
     const shader: any = {
       uniforms: {},
@@ -196,7 +197,7 @@ describe('Earth 3D lighting, camera and lunar geometry', () => {
     expect(shader.fragmentShader).toContain('float nightLightLuminance = dot(totalEmissiveRadiance, vec3(0.2126, 0.7152, 0.0722));');
     expect(shader.fragmentShader).toContain('float nightLightSignal = smoothstep(0.012, 0.08, nightLightLuminance);');
     expect(shader.fragmentShader).toContain('totalEmissiveRadiance *= nightLightSignal * (1.0 - earthDaylight)');
-    expect(material.customProgramCacheKey()).toBe('earth-surface-v4');
+    expect(material.customProgramCacheKey()).toBe('earth-surface-v5');
     material.dispose();
   });
 

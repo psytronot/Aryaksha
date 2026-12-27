@@ -3,12 +3,16 @@
  * Local axes: +Y along the velocity, -Z towards Earth, X across the track (the solar array boom).
  */
 import * as THREE from 'three';
-import { createMaterials, disposeTree, foilGeometry, type Materials } from '../brand3d/models';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { createMaterials, disposeTree, type Materials } from '../brand3d/models';
+import { ridgedNoise } from './terrain';
 
 export type SpacecraftDesign = {
   busWidthM: number; busHeightM: number; busDepthM: number; panelAreaM2: number;
   payloadName?: string; payloadMassKg?: number; payloadPowerW?: number;
   batteryWh?: number; propellantKg?: number; txPowerW?: number;
+  /** Printed on the body. */
+  missionName?: string;
 };
 export type SpacecraftPart = { name: string; value: string };
 export type SpacecraftKind = 'design' | 'reference' | 'iss';
@@ -34,6 +38,8 @@ export function spacecraftParts(design: SpacecraftDesign): SpacecraftPart[] {
 }
 
 const box = (w: number, h: number, d: number, material: THREE.Material) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+/** A box with rounded edges, which catch the light the way machined parts do. */
+const machined = (w: number, h: number, d: number, material: THREE.Material) => new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.18), material);
 const tube = (radius: number, length: number, material: THREE.Material, sides = 24) => new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, sides), material);
 
 /** One draw call for every solar cell of a wing. Cells are 4 × 8 cm, the size of common space cells, until the count would be wasteful. */
@@ -54,6 +60,66 @@ function solarCells(width: number, height: number, unitsPerMetre: number, materi
   return mesh;
 }
 
+/** A blanket of insulation: thousands of small facets, creased along the ridges of the noise and flat at its pinned edges. */
+function creasedFoil(w: number, h: number, thickness: number, seed: number) {
+  const geometry = new THREE.BoxGeometry(w, h, thickness, 36, Math.round(THREE.MathUtils.clamp(36 * h / w, 24, 90)), 1);
+  const p = geometry.attributes.position;
+  for (let i = 0; i < p.count; i += 1) {
+    const [x, y] = [p.getX(i) / w + 0.5, p.getY(i) / h + 0.5];
+    const free = Math.min(1, 12 * Math.min(x, 1 - x, y, 1 - y));
+    p.setZ(i, p.getZ(i) + (ridgedNoise(x * 0.5 + seed * 0.31, y * 0.5 * h / w + seed * 0.17, 4) - 0.3) * thickness * 2.4 * Math.max(0, free));
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Silver fingers and busbars printed on a cell, repeated on every cell of the wing. */
+function cellTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64; canvas.height = 128;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Solar cell texture could not be created.');
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, 64, 128);
+  context.fillStyle = 'rgba(150,165,205,0.55)';
+  for (let y = 4; y < 128; y += 6) context.fillRect(2, y, 60, 1);
+  context.fillStyle = 'rgb(205,212,232)';
+  for (const x of [15, 47]) context.fillRect(x, 0, 2, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** The mission's name as a decal, dark ink on a pale label. */
+function nameDecal(name: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = 256;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Name decal could not be created.');
+  context.fillStyle = '#f5eedf';
+  context.beginPath(); context.roundRect(8, 8, 1008, 240, 28); context.fill();
+  context.fillStyle = '#10142e';
+  context.textAlign = 'center'; context.textBaseline = 'middle';
+  let text = name.trim();
+  if (text.length > 28) text = text.slice(0, 27).trimEnd() + '…';
+  let size = 150;
+  do { context.font = `600 ${size}px "Anek Latin Variable", "Anek Latin", sans-serif`; size -= 6; } while (context.measureText(text).width > 920 && size > 30);
+  context.fillText(text, 512, 136);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** Places copies of one small part in a single draw call. */
+function scatter(geometry: THREE.BufferGeometry, material: THREE.Material, places: [number, number, number][]) {
+  const mesh = new THREE.InstancedMesh(geometry, material, places.length);
+  const matrix = new THREE.Matrix4();
+  places.forEach((place, index) => mesh.setMatrixAt(index, matrix.makeTranslation(...place)));
+  return mesh;
+}
+
 type LabelledPart = SpacecraftPart & { anchor: THREE.Object3D };
 type Built = {
   root: THREE.Group; wings: THREE.Group[]; radius: number;
@@ -62,7 +128,7 @@ type Built = {
   parts: LabelledPart[]; setApart: (amount: number) => void;
 };
 
-function buildDesign(design: SpacecraftDesign, u: number, m: Materials, cells: THREE.Material): Built {
+function buildDesign(design: SpacecraftDesign, u: number, m: Materials, cells: THREE.Material, frame: THREE.Material): Built {
   const root = new THREE.Group();
   const [w, h, d] = [design.busWidthM, design.busHeightM, design.busDepthM].map(value => Math.max(0.01, value) * u);
   const smallest = Math.min(w, h, d);
@@ -79,12 +145,12 @@ function buildDesign(design: SpacecraftDesign, u: number, m: Materials, cells: T
 
   // Frame: corner rails and end plates carry everything and stay in place.
   for (const x of [1, -1]) for (const z of [1, -1]) {
-    const post = box(rail, h, rail, m.ivory);
+    const post = machined(rail, h, rail, frame);
     post.position.set(x * (w - rail) / 2, 0, z * (d - rail) / 2);
     root.add(post);
   }
   const plates = [1, -1].map(side => {
-    const plate = box(w * 1.02, rail * 0.7, d * 1.02, m.ivory);
+    const plate = machined(w * 1.02, rail * 0.7, d * 1.02, frame);
     plate.position.y = side * h / 2;
     root.add(plate);
     return plate;
@@ -104,11 +170,35 @@ function buildDesign(design: SpacecraftDesign, u: number, m: Materials, cells: T
   // Gold insulation closes the four long sides.
   const skins: [number, number, number, number][] = [[1, 0, d, w], [-1, 0, d, w], [0, 1, w, d], [0, -1, w, d]];
   for (const [x, z, span, offset] of skins) {
-    const skin = new THREE.Mesh(foilGeometry(x ? rail * 0.4 : span - rail * 2, h - rail, x ? span - rail * 2 : rail * 0.4), m.foil);
+    const foil = creasedFoil(span - rail * 2, h - rail, rail * 0.4, skins.findIndex(item => item[0] === x && item[1] === z));
+    if (x) foil.rotateY(Math.PI / 2);
+    const skin = new THREE.Mesh(foil, m.foil);
     skin.position.set(x * (offset - rail) / 2, 0, z * (offset - rail) / 2);
     root.add(skin);
+    // Studs that pin the insulation down.
+    const studs: [number, number, number][] = [];
+    for (const across of [-0.42, 0.42]) for (let step = 0; step < 6; step += 1) {
+      const y = (step / 5 - 0.5) * h * 0.86, offsetOut = rail * 0.24;
+      studs.push(x ? [x * offsetOut, y, across * (span - rail * 2)] : [across * (span - rail * 2), y, z * offsetOut]);
+    }
+    skin.add(scatter(new THREE.SphereGeometry(rail * 0.13, 12, 8), m.brassPale, studs));
+    if (z === 1 && design.missionName?.trim()) {
+      // On the side that faces away from Earth, so it is in view from above.
+      const wide = Math.min(w * 0.72, h * 0.8), decal = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide / 4), new THREE.MeshStandardMaterial({ map: nameDecal(design.missionName), roughness: 0.6, transparent: true }));
+      decal.name = 'Mission name';
+      decal.position.set(0, -h * 0.1, rail * 1.1);
+      skin.add(decal);
+    }
     move(skin, x * w * 0.55, 0, z * d * (z < 0 ? 0.6 : 1.1));
   }
+
+  // Ring that held the spacecraft to its rocket.
+  const ringRadius = Math.min(w, d) * 0.36;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(ringRadius, rail * 0.22, 14, 72), m.brassPale);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -rail * 0.5;
+  plates[1].add(ring, scatter(new THREE.CylinderGeometry(rail * 0.12, rail * 0.12, rail * 0.3, 8), m.brassPale,
+    Array.from({ length: 24 }, (_, i) => [Math.cos(i / 24 * Math.PI * 2) * ringRadius * 1.16, -rail * 0.42, Math.sin(i / 24 * Math.PI * 2) * ringRadius * 1.16])));
 
   // Solar wings turn about their boom to face the Sun.
   const side = Math.sqrt(Math.max(0.01, design.panelAreaM2) / 2) * u;
@@ -120,7 +210,7 @@ function buildDesign(design: SpacecraftDesign, u: number, m: Materials, cells: T
     boom.rotation.z = Math.PI / 2;
     boom.position.x = direction * gap * 0.6;
     const centre = direction * (gap + side / 2);
-    const panel = box(side, side, side * 0.018, m.ivory);
+    const panel = machined(side, side, side * 0.018, frame);
     panel.position.x = centre;
     const front = solarCells(side * 0.96, side * 0.96, u, cells);
     front.position.set(centre, 0, side * 0.0105);
@@ -131,7 +221,11 @@ function buildDesign(design: SpacecraftDesign, u: number, m: Materials, cells: T
     }
     const hinge = box(gap * 0.25, side * 0.3, side * 0.03, m.brass);
     hinge.position.x = direction * gap * 0.95;
-    wing.add(boom, panel, front, hinge);
+    // Cable that carries the power across the hinge, with some slack.
+    const slack = [0, 0.35, 0.7, 1].map((f, i) => new THREE.Vector3(direction * gap * (0.1 + 1.05 * f), side * 0.06, -(i % 3 ? rail * 0.5 : rail * 0.1)));
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(slack), 24, rail * 0.09, 8), m.brassDark);
+    const knuckles = scatter(new THREE.CylinderGeometry(side * 0.017, side * 0.017, side * 0.045, 16), m.brassPale, [-0.13, -0.045, 0.045, 0.13].map(y => [direction * gap * 0.95, y * side, 0]));
+    wing.add(boom, panel, front, hinge, cable, knuckles);
     root.add(wing);
     move(wing, direction * w * 1.1, 0, 0);
     return wing;
@@ -150,6 +244,13 @@ function buildDesign(design: SpacecraftDesign, u: number, m: Materials, cells: T
   const lens = new THREE.Mesh(new THREE.SphereGeometry(aperture * 0.82, 32, 16), m.enamel);
   lens.scale.y = 0.35; lens.position.y = -d * 0.16; hood.position.y = -d * 0.17;
   payload.add(barrel, hood, lens);
+  // Baffles in front of the lens stop stray light.
+  for (const step of [0, 1]) {
+    const baffle = new THREE.Mesh(new THREE.TorusGeometry(aperture * (0.96 - step * 0.06), aperture * 0.035, 10, 48), m.brassDark);
+    baffle.rotation.x = Math.PI / 2;
+    baffle.position.y = -d * (0.2 - step * 0.014);
+    payload.add(baffle);
+  }
   payload.rotation.x = Math.PI / 2;
   payload.position.set(0, h * 0.14, -(d / 2 + d * 0.1));
   root.add(payload);
@@ -173,6 +274,14 @@ function buildDesign(design: SpacecraftDesign, u: number, m: Materials, cells: T
     whip.position.y += h / 2;
   }
   tag('Radio and antenna', antenna);
+
+  // Coarse Sun sensors on the corners facing away from Earth.
+  const sensor = new THREE.SphereGeometry(rail * 0.42, 20, 12);
+  for (const x of [1, -1]) for (const y of [1, -1]) {
+    const eye = new THREE.Mesh(sensor, m.enamel);
+    eye.position.set(x * (w - rail) / 2, y * h * 0.44, d / 2);
+    root.add(eye);
+  }
 
   // Star tracker looks away from Earth.
   const tracker = new THREE.Mesh(new THREE.CylinderGeometry(smallest * 0.13, smallest * 0.07, smallest * 0.24, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#23263a', roughness: 0.7, metalness: 0.2, side: THREE.DoubleSide }));
@@ -280,69 +389,73 @@ function applyOrbitLight(material: THREE.Material, sunlit: { value: number }) {
   material.customProgramCacheKey = () => 'orbit-light-v1';
 }
 
-/** What a spacecraft in low orbit sees: bright Earth filling most of the view below, black sky above. */
-export function createEarthshineEnvironment(renderer: THREE.WebGLRenderer) {
-  const scene = new THREE.Scene();
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 32), new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    vertexShader: 'varying vec3 vDirection; void main() { vDirection = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `
-      varying vec3 vDirection;
-      void main() {
-        float down = -normalize(vDirection).y;
-        vec3 earth = mix(vec3(0.62, 0.82, 1.15), vec3(0.75, 0.84, 0.95), smoothstep(0.45, 0.9, down));
-        gl_FragColor = vec4(mix(vec3(0.012, 0.014, 0.02), earth, smoothstep(0.34, 0.4, down)), 1.0);
-      }`,
-  }));
-  scene.add(sphere);
-  const generator = new THREE.PMREMGenerator(renderer);
-  const target = generator.fromScene(scene, 0.02);
-  generator.dispose();
-  sphere.geometry.dispose();
-  sphere.material.dispose();
-  return target;
+/** Paint worn thin along rounded edges, showing bare aluminium. The wear is broken up so it does not look drawn on. */
+function wornFrame(ivory: THREE.MeshStandardMaterial, sunlit: { value: number }) {
+  const material = ivory.clone();
+  applyOrbitLight(material, sunlit);
+  const orbitLight = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    orbitLight(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPartNormal;\nvarying vec3 vPartPosition;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvPartNormal = normal;\nvPartPosition = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vPartNormal;
+        varying vec3 vPartPosition;
+        float wear() {
+          vec3 n = abs(normalize(vPartNormal));
+          float edge = 1.0 - max(n.x, max(n.y, n.z));
+          float patches = 0.5 + 0.5 * sin(vPartPosition.x * 190.0 + 3.0 * sin(vPartPosition.y * 83.0)) * sin(vPartPosition.y * 131.0 + 2.0 * sin(vPartPosition.z * 97.0));
+          return smoothstep(0.1, 0.24, edge * (0.55 + 0.75 * patches));
+        }`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        float bare = wear();
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.79, 0.81), bare);
+        roughnessFactor = mix(roughnessFactor, 0.32, bare);
+        metalnessFactor = mix(metalnessFactor, 0.95, bare);`);
+  };
+  material.customProgramCacheKey = () => 'worn-frame-v1';
+  return material;
 }
 
-export function createSpacecraft(kind: SpacecraftKind, design: SpacecraftDesign, environment: THREE.Texture) {
+export function createSpacecraft(kind: SpacecraftKind, design: SpacecraftDesign, plain = false) {
   const materials = createMaterials();
   // Blue-black multi-junction cells under cover glass.
-  const cells = new THREE.MeshPhysicalMaterial({ color: '#1a2a66', metalness: 0.45, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06 });
+  const cells = new THREE.MeshPhysicalMaterial({ color: '#1f3278', map: cellTexture(), metalness: 0.45, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06 });
+  const sunlit = { value: 1 };
+  // The worn edges need a shader of their own, which is slow to prepare without a graphics card.
+  const frame = plain ? materials.ivory : wornFrame(materials.ivory, sunlit);
   const exaggeration = kind === 'iss' ? ISS_EXAGGERATION : SPACECRAFT_EXAGGERATION;
   const unitsPerMetre = EARTH_UNITS_PER_METRE * exaggeration;
-  const built = kind === 'iss' ? buildStation(unitsPerMetre, materials, cells) : buildDesign(design, unitsPerMetre, materials, cells);
+  const built = kind === 'iss' ? buildStation(unitsPerMetre, materials, cells) : buildDesign(design, unitsPerMetre, materials, cells, frame);
   const { root, wings, radius, bodyRadius, setApart } = built;
 
-  const sunlit = { value: 1 };
   const lit = new Set<THREE.MeshStandardMaterial>();
   root.traverse(object => {
     if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshStandardMaterial) lit.add(object.material);
   });
-  const all = new Set<THREE.Material>([...lit, ...Object.values(materials), cells]);
-  for (const material of lit) {
-    material.envMap = environment;
-    applyOrbitLight(material, sunlit);
-  }
+  const all = new Set<THREE.Material>([...lit, ...Object.values(materials), cells, frame]);
+  for (const material of lit) if (plain || material !== frame) applyOrbitLight(material, sunlit);
+  // Parts shade each other: the wings on the body, the body on the wings.
+  root.traverse(object => {
+    if (!(object instanceof THREE.Mesh)) return;
+    object.receiveShadow = true;
+    object.castShadow = object.material !== cells && object.name !== 'Mission name';
+  });
 
-  const down = new THREE.Vector3();
-  const environmentDown = new THREE.Vector3(0, -1, 0);
-  const turn = new THREE.Quaternion();
-  const euler = new THREE.Euler();
   const localSun = new THREE.Vector3();
   return {
     root, radius, bodyRadius, setApart,
     /** Only the user's own design has values to show. */
     parts: kind === 'design' ? built.parts : [],
     /** Call after the root has its position and attitude. */
-    update(sun: THREE.Vector3, sunlight: number) {
-      down.copy(root.position).normalize().negate();
+    update(sun: THREE.Vector3, sunlight: number, surroundings: THREE.Texture | null) {
       sunlit.value = sunlight;
-      // Earth below is only bright where it is day.
-      const earthshine = 0.1 + 1.15 * THREE.MathUtils.smoothstep(-down.dot(sun), -0.12, 0.7);
-      euler.setFromQuaternion(turn.setFromUnitVectors(down, environmentDown));
       for (const material of lit) {
-        // Three.js negates each angle of this rotation before using it.
-        material.envMapRotation.set(-euler.x, -euler.y, -euler.z);
-        material.envMapIntensity = earthshine;
+        material.envMap = surroundings;
+        // A little over 1 allows for sunlight bounced from part to part, which is not traced. Chosen by eye.
+        material.envMapIntensity = 1.3;
       }
       localSun.copy(sun).applyQuaternion(root.quaternion.clone().invert());
       const angle = kind === 'iss' ? null : Math.atan2(-localSun.y, localSun.z);
