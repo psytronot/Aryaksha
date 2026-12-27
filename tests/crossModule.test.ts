@@ -1,6 +1,6 @@
 import { gstime } from 'satellite.js';
 import { describe, expect, it } from 'vitest';
-import { driftedState, orbitTrack, siteOnEllipsoid, elevationDeg, totalSeconds } from '../src/access';
+import { driftedState, opsDate, orbitTrack, sampleOrbit, siteOnEllipsoid, elevationDeg, stateOverEarth, stationContacts, totalSeconds } from '../src/access';
 import { greenwichMeanSiderealAngle } from '../src/daynight';
 import { communicationsAnalysis, groundStation, missionGeometry, orbitFromAltitude, systemVerification } from '../src/engineering';
 import { REFERENCE_MISSION as mission, REFERENCE_PAYLOAD as payload, REFERENCE_SPACECRAFT as spacecraft } from '../src/evaluation/benchmarks';
@@ -32,6 +32,19 @@ describe('workspaces agree with each other', () => {
     const { contacts } = computeAccess(mission, orbit, { days: 3, stations: [station], maxOffNadirDeg: 30 });
     expect(contacts.length / 3).toBeCloseTo(link.contactsPerDay, 9);
     expect(totalSeconds(contacts) / 60 / 3).toBeCloseTo(link.contactMinutesPerDay, 6);
+  });
+
+  it('puts the satellite on the Simulation map where the pass times say it is', () => {
+    const tilted = { ...orbit, e: 0.01 }, station = STATION_PRESETS[0], mask = 10, contacts = stationContacts(tilted, station, mask, 3 * 86400);
+    expect(contacts.length).toBeGreaterThan(3);
+    for (const { start, end } of contacts.filter(c => c.start > 0 && c.end < 3 * 86400)) for (const t of [start, end]) {
+      const { r } = stateOverEarth(tilted, t);
+      expect(elevationDeg(siteOnEllipsoid(station.lat, station.lon), eciToEcef(r, opsDate(t)))).toBeCloseTo(mask, 1);
+    }
+    // The path that is drawn and the marker that moves along it are the same orbit.
+    const path = sampleOrbit(tilted, 6000, 20);
+    expect(path).toHaveLength(301);
+    expect(path[300]).toEqual(stateOverEarth(tilted, 6000));
   });
 
   it('gives a one-satellite fleet the same contact time and target passes as the mission pages', () => {

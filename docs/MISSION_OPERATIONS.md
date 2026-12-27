@@ -30,4 +30,4 @@ The workspace covers pass and image scheduling, battery and recorder use over ti
 
 ## Limits
 
-No drag or manoeuvres in the propagated orbit, so passes move by up to about a minute in 7 days at 550 km if the altitude is not held. The wobble of a few kilometres within each orbit is left out. The Simulation map still uses the plain two-body orbit. There is no penumbra, no panel pointing, no rate change with elevation, no weather, no station booking. Drag density is a global average held at one activity level for the whole mission, while the real level changes over the 11-year solar cycle. Educational use only.
+No drag or manoeuvres in the propagated orbit, so passes move by up to about a minute in 7 days at 550 km if the altitude is not held. The wobble of a few kilometres within each orbit is left out. The Simulation map uses the same orbit (`stateOverEarth` in `src/access.ts`). There is no penumbra, no panel pointing, no rate change with elevation, no weather, no station booking. Drag density is a global average held at one activity level for the whole mission, while the real level changes over the 11-year solar cycle. Educational use only.

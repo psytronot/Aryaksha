@@ -115,3 +115,20 @@ test('the catalogue keeps the chosen group and separates objects that share a na
   await expect(picker).toHaveValue('502');
   await expect(page.getByTestId('world-land')).toHaveAttribute('d', /^M/);
 });
+
+test('coding gain and pointing loss change the link margin', async ({ page }) => {
+  await page.goto('/');
+  const margin = async () => {
+    await open(page, 'Engineering Analysis');
+    const text = await page.locator('.analysis-card [data-context-label="Link margin"]').innerText();
+    return Number(text.match(/(-?[\d.]+) dB/)![1]);
+  };
+  const before = await margin();
+  await open(page, 'Spacecraft');
+  await page.getByLabel('CODING GAIN', { exact: true }).fill('5.5');
+  await page.getByLabel('POINTING LOSS', { exact: true }).fill('2');
+  expect(await margin()).toBeCloseTo(before + 3.5, 1);
+  await open(page, 'Spacecraft');
+  await page.getByLabel('CODING GAIN', { exact: true }).fill('15');
+  await expect(page.getByRole('alert')).toContainText('Coding gain must be between 0 and 11.6 dB');
+});

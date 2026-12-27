@@ -57,7 +57,7 @@ export const EO1: MissionDesign = {
   payload: { name: 'Advanced Land Imager', massKg: PAYLOAD_KG, powerW: 100, dataRateMbps: 300, fovDeg: 3, resolutionM: 30, dutyCyclePct: 2, focalLengthMm: 937.5, detectorPitchUm: 39.6 },
   spacecraft: {
     busWidthM: 1.4, busHeightM: 2, busDepthM: 1.4, dryMassKg: LAUNCH_MASS_KG - PAYLOAD_KG - FUEL_KG, panelAreaM2: 5.405, solarEfficiency: 0.15,
-    batteryWh: 1400, basePowerW: 327.5, txPowerW: 5, frequencyMHz: 8225, bandwidthMHz: 105, txGainDb: 15, rxGainDb: 57, downlinkMbps: 105, dataStorageGb: 6,
+    batteryWh: 1400, basePowerW: 327.5, txPowerW: 5, frequencyMHz: 8225, bandwidthMHz: 105, txGainDb: 15, rxGainDb: 57, codingGainDb: 0, pointingLossDb: 0, downlinkMbps: 105, dataStorageGb: 6,
     thrustN: 4, ispS: ISP_S, propellantKg: FUEL_KG, inertiaX: 200, inertiaY: 200, inertiaZ: 200, pointingAccuracyDeg: 0.02, settlingTimeS: 60,
     thermalAreaM2: 5, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 25, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
   },

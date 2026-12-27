@@ -12,21 +12,22 @@ export type MissionDesign = {
 
 export const MISSION_TYPES = ['Earth Observation', 'Communications', 'Weather & Climate', 'Science', 'Technology Demonstration'];
 
-const VERSION = 1;
+const VERSION = 2;
 const MAX_TEXT = 120;
 /** A real mission is well under 2,000 characters, even with long names in a non-Latin script. */
 const MAX_CODE = 8_000;
 const LINK_PREFIX = '#mission=';
 
 type TextField = { key: string; label: string; options?: string[] };
-type NumberField = { key: string; label: string; unit: string; min: number; max: number };
+/** `added` marks an input that older missions do not hold: the first version with it, and the value that leaves an older mission's results unchanged. */
+type NumberField = { key: string; label: string; unit: string; min: number; max: number; added?: { version: number; before: number } };
 export type InputField = TextField | NumberField;
 const text = (key: string, label: string, options?: string[]): TextField => ({ key, label, options });
 const num = (key: string, label: string, unit: string, max: number, min = 0): NumberField => ({ key, label, unit, min, max });
 
 /**
- * Every input of a design, in the order it is stored. Links already sent depend on this order: never reorder,
- * insert or remove an entry without raising VERSION and still reading version 1. The limits only keep out
+ * Every input of a design, in the order it is stored. Links already sent depend on this order: never reorder or
+ * remove an entry. To insert one, raise VERSION and mark the entry with `added`. The limits only keep out
  * values that no page can use. Whether a design is any good is for Verification to say.
  */
 export const INPUT_FIELDS = {
@@ -47,6 +48,7 @@ export const INPUT_FIELDS = {
     num('batteryWh', 'Battery', 'Wh', 1e9), num('basePowerW', 'Base power', 'W', 1e6), num('txPowerW', 'TX power', 'W', 1e6),
     num('frequencyMHz', 'Frequency', 'MHz', 1e9), num('bandwidthMHz', 'Bandwidth', 'MHz', 1e6),
     num('txGainDb', 'TX gain', 'dBi', 200, -200), num('rxGainDb', 'RX gain', 'dBi', 200, -200),
+    { ...num('codingGainDb', 'Coding gain', 'dB', 200, -200), added: { version: 2, before: 0 } }, { ...num('pointingLossDb', 'Pointing loss', 'dB', 200, -200), added: { version: 2, before: 0 } },
     num('downlinkMbps', 'Downlink rate', 'Mbps', 1e6), num('dataStorageGb', 'Data storage', 'GB', 1e9),
     num('thrustN', 'Thrust', 'N', 1e8), num('ispS', 'Isp', 's', 1e6), num('propellantKg', 'Propellant', 'kg', 1e7),
     num('inertiaX', 'Inertia X', 'kg·m²', 1e9), num('inertiaY', 'Inertia Y', 'kg·m²', 1e9), num('inertiaZ', 'Inertia Z', 'kg·m²', 1e9),
@@ -94,12 +96,14 @@ export function decodeMission(code: string): MissionDesign {
   if (!code || code.length > MAX_CODE || !/^[\w-]+$/.test(code)) throw new Error('The mission code is damaged.');
   const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0));
   const stored: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-  if (!Array.isArray(stored) || stored[0] !== VERSION || stored.length !== PARTS.length + 1) throw new Error('The mission code has an unknown format.');
+  if (!Array.isArray(stored) || !Number.isInteger(stored[0]) || stored[0] < 1 || stored[0] > VERSION || stored.length !== PARTS.length + 1) throw new Error('The mission code has an unknown format.');
+  const version: number = stored[0], addedLater = (field: InputField) => 'min' in field && field.added !== undefined && field.added.version > version;
   // Only the keys listed above are ever created, so a code cannot add or replace anything else.
   const design = Object.fromEntries(PARTS.map((part, index) => {
     const fields: InputField[] = INPUT_FIELDS[part], values: unknown = stored[index + 1];
-    if (!Array.isArray(values) || values.length !== fields.length) throw new Error('The mission code is incomplete.');
-    return [part, Object.fromEntries(fields.map((field, position) => [field.key, checkedValue(field, values[position])]))];
+    const held = fields.filter(field => !addedLater(field));
+    if (!Array.isArray(values) || values.length !== held.length) throw new Error('The mission code is incomplete.');
+    return [part, Object.fromEntries(fields.map(field => [field.key, 'min' in field && addedLater(field) ? field.added!.before : checkedValue(field, values[held.indexOf(field)])]))];
   })) as unknown as MissionDesign;
   design.orbit = { ...orbitFromAltitude(design.orbit.altitudeKm, design.orbit.i), ...design.orbit };
   const issue = orbitInputError(design.orbit);

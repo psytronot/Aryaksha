@@ -1,9 +1,9 @@
 import { secularRates } from './fleet/walker';
-import { EARTH_E2, EARTH_RADIUS, MU, SIMULATION_EPOCH, eciToEcef, propagateState, type Elements } from './orbit';
+import { EARTH_E2, EARTH_RADIUS, MU, SIMULATION_EPOCH, eciToEcef, propagateState, stateToLla, type Elements } from './orbit';
 
 /**
- * When a satellite can see a place on the ground. Engineering Analysis, Verification and Operations &
- * Resources all use this, so their passes and contacts agree. Times are seconds from SIMULATION_EPOCH.
+ * Where the satellite is, and when it can see a place on the ground. The Simulation map, Engineering Analysis,
+ * Verification and Operations & Resources all use this, so they agree. Times are seconds from SIMULATION_EPOCH.
  */
 
 export type Station = { id: string; name: string; lat: number; lon: number };
@@ -97,6 +97,19 @@ export function driftedState(orbit: Elements, t: number) {
   const rates = secularRates(orbit.a, orbit.i * RAD, orbit.e), alongOrbit = rates.argLat - rates.argPerigee;
   // Moving along the orbit slightly faster or slower is the same as moving it for a slightly different time.
   return propagateState({ ...orbit, raan: orbit.raan + rates.raan * t / RAD, argp: orbit.argp + rates.argPerigee * t / RAD }, t * alongOrbit / rates.meanMotion);
+}
+
+/** The drifted orbit after t seconds, with the place on Earth below it. */
+export const stateOverEarth = (orbit: Elements, t: number) => {
+  const state = driftedState(orbit, t);
+  return { t, ...state, ...stateToLla(state.r, opsDate(t)) };
+};
+
+/** The path the Simulation draws, from the start to the end of its timeline. */
+export function sampleOrbit(orbit: Elements, duration: number, step: number) {
+  const samples = [];
+  for (let t = 0; t <= duration + 1e-9; t += step) samples.push(stateOverEarth(orbit, t));
+  return samples;
 }
 
 /**
