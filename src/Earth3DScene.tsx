@@ -897,7 +897,8 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
         container.dataset.planetaryVisible = String(spaceEnvironment.planetaryGroup.visible);
         container.dataset.planetarySelectedBody = selectedBodyRef.current;
         earth.visible = !isPlanetaryMode;
-        satellite.root.visible = !isPlanetaryMode;
+        // Drawn once its surroundings are known, a few frames in. Drawing it earlier would prepare its shaders twice.
+        satellite.root.visible = !isPlanetaryMode && surroundings.texture !== null;
         trail.points.visible = !isPlanetaryMode && showTrailRef.current;
         orbitGlow.visible = !isPlanetaryMode;
         orbitLine.visible = !isPlanetaryMode;
