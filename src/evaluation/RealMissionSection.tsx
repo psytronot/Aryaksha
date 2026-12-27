@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Satellite } from 'lucide-react';
 import type { MissionDesign } from '../missionFile';
-import { ASSUMED, CLOSE_LIMIT, compareRealMission, EO1, heightHistory, MATCH_LIMIT, NOT_COMPARED, SOURCES, type Comparison, type HeightHistory, type HeightPoint } from './realMission';
-import { Card, formatPercent, withUnit } from './ui';
+import { CLOSE_LIMIT, MATCH_LIMIT } from './comparison';
+import ComparisonRows, { countOf } from './ComparisonRows';
+import { ASSUMED, compareRealMission, EO1, heightHistory, NOT_COMPARED, SOURCES, type HeightHistory, type HeightPoint } from './realMission';
+import { Card, formatPercent } from './ui';
 
-const VERDICT_CLASS = { MATCHES: 'pass-text', CLOSE: '', MISSES: 'eval-outside' } as const;
-const digits = (row: Comparison) => row.quantity.startsWith('Fuel for') || row.id === 'RM-TILT' || row.id === 'RM-PLANE' ? 3 : Math.abs(row.published) >= 600 ? 0 : row.id === 'RM-ORBITS' ? 2 : 1;
-const show = (value: number, row: Comparison) => withUnit(value.toLocaleString('en-US', { minimumFractionDigits: digits(row), maximumFractionDigits: digits(row) }).replace('-', '−'), row.unit).replace(' °', '°').trim();
 const day = (time: number) => new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** Straight line between the points either side of a time. */
@@ -69,26 +68,12 @@ function HeightChart({ history }: { history: HeightHistory }) {
 export default function RealMissionSection({ onOpen }: { onOpen: (design: MissionDesign) => void }) {
   const { history, result } = useMemo(() => { const history = heightHistory(); return { history, result: compareRealMission(history) }; }, []);
   const { rows, pointing } = result;
-  const count = (verdict: Comparison['verdict']) => rows.filter(row => row.verdict === verdict).length;
 
   return <Card title="A real mission: NASA’s EO-1" icon={<Satellite size={17} />}>
-    <p className="eval-text">EO-1 photographed Earth from 2000 to 2017. We rebuilt it here from its published figures and compared the results. Of {rows.length} results, {count('MATCHES')} match within {formatPercent(MATCH_LIMIT)}, {count('CLOSE')} are within {formatPercent(CLOSE_LIMIT)} and {count('MISSES')} miss. Orbit, air drag, camera, total ΔV and ground contact come out well. Burn time and the output of new solar panels do not, so leave extra margin there.</p>
+    <p className="eval-text">EO-1 photographed Earth from 2000 to 2017. We rebuilt it here from its published figures and compared the results. Of {rows.length} results, {countOf(rows, 'MATCHES')} match within {formatPercent(MATCH_LIMIT)}, {countOf(rows, 'CLOSE')} are within {formatPercent(CLOSE_LIMIT)} and {countOf(rows, 'MISSES')} miss. Orbit, air drag, camera, total ΔV and ground contact come out well. Burn time and the output of new solar panels do not, so leave extra margin there.</p>
     <div className="know-links real-open"><button type="button" onClick={() => onOpen(EO1)}>Open EO-1 in the app</button></div>
 
-    {[...new Set(rows.map(row => row.group))].map(group => <section key={group} className="eval-group" aria-label={`EO-1: ${group}`}>
-      <h2>{group}</h2>
-      <div className="verification-table">{rows.filter(row => row.group === group).map(row => <div className="eval-row" key={row.id} data-testid={row.id}>
-        <div><b>{row.quantity}</b><p>{row.meaning}</p>
-          <p>Source: {row.sources.map((id, i) => <span key={id}>{i > 0 && ', '}<a href={SOURCES[id].url} target="_blank" rel="noreferrer">{SOURCES[id].label}</a></span>)}</p></div>
-        <dl>
-          <dt>EO-1</dt><dd>{show(row.published, row)}</dd>
-          <dt>Aryaksha</dt><dd>{show(row.app, row)}</dd>
-          <dt>Difference</dt><dd>{formatPercent(Math.abs(row.difference))} {row.difference < 0 ? 'lower' : 'higher'}</dd>
-        </dl>
-        <strong className={VERDICT_CLASS[row.verdict]}>{row.verdict}</strong>
-      </div>)}</div>
-      {group === 'Orbit' && <><h3 className="real-heading">Falling after the fuel ran out</h3><HeightChart history={history} /></>}
-    </section>)}
+    <ComparisonRows satellite="EO-1" rows={rows} sources={SOURCES} after={{ Orbit: <><h3 className="real-heading">Falling after the fuel ran out</h3><HeightChart history={history} /></> }} />
 
     <section className="eval-group" aria-label="EO-1: pointing">
       <h2>Pointing</h2>
@@ -98,7 +83,7 @@ export default function RealMissionSection({ onOpen }: { onOpen: (design: Missio
     <section className="eval-group" aria-label="EO-1: not compared">
       <h2>What we could not compare</h2>
       <dl className="real-gaps">{NOT_COMPARED.map(([name, reason]) => <div key={name}><dt>{name}</dt><dd>{reason}</dd></div>)}</dl>
-      <p className="eval-text">Some inputs had to be assumed because we found no published figure: {ASSUMED}. One mission is one test. A very different satellite could agree better or worse.</p>
+      <p className="eval-text">Some inputs had to be assumed because we found no published figure: {ASSUMED}. TRMM, below, is a very different satellite.</p>
     </section>
   </Card>;
 }

@@ -6,6 +6,7 @@ import type { MissionDesign } from '../missionFile';
 import { LIFETIME_DEFAULTS, lifetimeBudget, raanForAscendingHour, STATION_PRESETS, sunSynchronous, thrusterTimeS } from '../missionOperations';
 import { EARTH_RADIUS, elementsToState, MU } from '../orbit';
 import { activityIndex, propagatePerturbed, type Vec3 } from '../orbitalLabDynamics';
+import { compareRow, type Comparison } from './comparison';
 import solarByMonth from './realMissionSolar.json';
 
 /**
@@ -27,15 +28,6 @@ export const SOURCES = {
   solar: { label: 'CelesTrak space weather data', url: 'https://celestrak.org/SpaceData/' }
 } as const;
 export type SourceId = keyof typeof SOURCES;
-
-/** The same limits for every row. */
-export const MATCH_LIMIT = 0.05, CLOSE_LIMIT = 0.2;
-export type Verdict = 'MATCHES' | 'CLOSE' | 'MISSES';
-export type Comparison = {
-  id: string; group: string; quantity: string; unit: string; published: number; app: number;
-  /** (app − published) / published */
-  difference: number; verdict: Verdict; meaning: string; sources: SourceId[];
-};
 
 const LAUNCH_MASS_KG = 571, PAYLOAD_KG = 90, FUEL_KG = 22.3;
 /** Halfway between the thruster's published 202 and 224 s. */
@@ -73,7 +65,7 @@ export const NOT_COMPARED: [string, string][] = [
   ['Temperature', 'No published figure found that matches the app’s single average temperature.'],
   ['Radio link strength', 'The paper gives the receiver quality it needed, but not the elevation angle that goes with it.'],
   ['Revisit', 'EO-1 repeated its path every 16 days and could tilt to look sideways. Verification searches two days and looks straight down, so it cannot judge this.'],
-  ['Re-entry date', 'It is still in orbit. NASA expects re-entry around 2056. The app says around 2080, with a range of 2058 to 2114, so the two disagree and nobody knows yet which is closer.']
+  ['Re-entry date', 'It is still in orbit. NASA expects re-entry around 2056. The app says around 2064, with a range of 2046 to 2090. The date depends mostly on how active the Sun will be, which nobody knows.']
 ];
 
 /** Mean distance from Earth's centre and inclination, worked out from public tracking data after the fuel ran out. */
@@ -114,7 +106,7 @@ function planeTurnDegPerDay() {
   return Math.atan2(Math.sin(turn), Math.cos(turn)) * 180 / Math.PI / days;
 }
 
-export function compareRealMission(history = heightHistory()): { rows: Comparison[]; pointing: { allowedDeg: number; actualM: number; steadinessDegPerS: number }; checksPassed: string[]; checksFailed: string[] } {
+export function compareRealMission(history = heightHistory()): { rows: Comparison<SourceId>[]; pointing: { allowedDeg: number; actualM: number; steadinessDegPerS: number }; checksPassed: string[]; checksFailed: string[] } {
   const { mission, payload, spacecraft, orbit } = EO1;
   const propulsion = propulsionAnalysis(spacecraft, payload.massKg), adcs = adcsAnalysis(spacecraft, payload, orbit);
   const verification = systemVerification(mission, payload, spacecraft, orbit);
@@ -133,39 +125,34 @@ export function compareRealMission(history = heightHistory()): { rows: Compariso
   const tilt = sunSynchronous({ ...orbitFromAltitude(from.semiMajorKm - EARTH_RADIUS, from.inclinationDeg), raan: raanForAscendingHour(21.85) })!.inclinationDegPerYear;
   const fall = (points: HeightPoint[]) => points[0].heightKm - points[points.length - 1].heightKm;
 
-  const row = (id: string, group: string, quantity: string, unit: string, published: number, app: number, meaning: string, sources: SourceId[]): Comparison => {
-    const difference = (app - published) / Math.abs(published), size = Math.abs(difference);
-    return { id, group, quantity, unit, published, app, difference: published < 0 ? -difference : difference, verdict: size <= MATCH_LIMIT ? 'MATCHES' : size <= CLOSE_LIMIT ? 'CLOSE' : 'MISSES', meaning, sources };
-  };
-
-  const rows = [
-    row('RM-ORBITS', 'Orbit', 'Orbits per day', '', 87205 / 5973, 1440 / powerAnalysis(mission, payload, spacecraft, orbit).periodMin,
+  const rows: Comparison<SourceId>[] = [
+    compareRow('RM-ORBITS', 'Orbit', 'Orbits per day', '', 87205 / 5973, 1440 / powerAnalysis(mission, payload, spacecraft, orbit).periodMin,
       'EO-1 made 87,205 orbits in 5,973 days. It sank slowly late in life, so its average is slightly faster than at the start.', ['decommission']),
-    row('RM-PLANE', 'Orbit', 'Turn of the orbit plane', '° per day', 360 / 365.2422, planeTurnDegPerDay(),
+    compareRow('RM-PLANE', 'Orbit', 'Turn of the orbit plane', '° per day', 360 / 365.2422, planeTurnDegPerDay(),
       'EO-1 was kept in step with the Sun, which needs exactly one turn a year. The small gap is why real satellites trim their tilt.', ['eoportal']),
-    row('RM-TILT', 'Orbit', 'Tilt change with no fuel, 2011 to 2013', '° per year', (to.inclinationDeg - from.inclinationDeg) / years, tilt,
+    compareRow('RM-TILT', 'Orbit', 'Tilt change with no fuel, 2011 to 2013', '° per year', (to.inclinationDeg - from.inclinationDeg) / years, tilt,
       'The Sun’s pull slowly changes the orbit’s tilt. The app used to leave out the tide the Sun raises in the solid Earth, and was 12% low.', ['tracking']),
-    row('RM-FALL', 'Orbit', 'Height lost to air drag, 2011 to 2026', 'km', fall(history.tracked), fall(history.app),
+    compareRow('RM-FALL', 'Orbit', 'Height lost to air drag, 2011 to 2026', 'km', fall(history.tracked), fall(history.app),
       'The app used to hold the solar panels flat to the wind all the time, and gave 59% too much. Panels that follow the Sun turn through the wind, so it now uses their average area. Part of this close match is luck: air density alone is uncertain by more than 4%.', ['tracking', 'solar']),
-    row('RM-GSD', 'Camera', 'Size of one image pixel on the ground', 'm', 30, verification.performance.gsdM,
+    compareRow('RM-GSD', 'Camera', 'Size of one image pixel on the ground', 'm', 30, verification.performance.gsdM,
       'From the detector size, focal length and height.', ['camera', 'eoportal']),
-    row('RM-SWATH', 'Camera', 'Width of the strip it images', 'km', 37, 2 * EARTH_RADIUS * footprintCentralAngleDeg(orbit.altitudeKm, payload.fovDeg) * Math.PI / 180,
+    compareRow('RM-SWATH', 'Camera', 'Width of the strip it images', 'km', 37, 2 * EARTH_RADIUS * footprintCentralAngleDeg(orbit.altitudeKm, payload.fovDeg) * Math.PI / 180,
       'From the 3° field of view and the height.', ['camera']),
-    row('RM-DV', 'Propellant', 'Total ΔV', 'm/s', 85, propulsion.deltaVms,
+    compareRow('RM-DV', 'Propellant', 'Total ΔV', 'm/s', 85, propulsion.deltaVms,
       `From 22.3 kg of hydrazine and the middle of the thruster’s published range, ${ISP_S} s.`, ['eoportal', 'flight', 'thruster']),
-    row('RM-BURN', 'Propellant', 'Fuel for the first 60-second burn', 'kg', 0.056, LAUNCH_MASS_KG * (1 - Math.exp(-firstBurn / (ISP_S * G0))),
+    compareRow('RM-BURN', 'Propellant', 'Fuel for the first 60-second burn', 'kg', 0.056, LAUNCH_MASS_KG * (1 - Math.exp(-firstBurn / (ISP_S * G0))),
       'The burn raised the orbit by about 400 m. Both figures are rounded, so this is a check of scale.', ['flight']),
-    row('RM-FLOW', 'Propellant', 'Change in fuel flow, first burn to seventh', '%', flowDrop.published, flowDrop.app,
+    compareRow('RM-FLOW', 'Propellant', 'Change in fuel flow, first burn to seventh', '%', flowDrop.published, flowDrop.app,
       'The gas that pushes the fuel out weakens as the tank empties. The app gets this from the size of the tank and the fuel in it.', ['flight', 'tank']),
-    row('RM-BURNTIME', 'Propellant', 'Burn time to use 3.695 kg', 's', BURNS.reduce((sum, [seconds]) => sum + seconds, 0), burnS(burned),
+    compareRow('RM-BURNTIME', 'Propellant', 'Burn time to use 3.695 kg', 's', BURNS.reduce((sum, [seconds]) => sum + seconds, 0), burnS(burned),
       'The app now counts the falling tank pressure and the time thrusters are switched off to steer. That closed less than half of the gap. The rest fits thrusters giving about 0.65 N with a full tank, not the 1 N in their name. The real figure is not published, so we did not guess it. Enter measured thrust, not the thruster’s name.', ['flight', 'tank', 'eoportal']),
-    row('RM-FUELLIFE', 'Propellant', 'Years of orbit upkeep from the fuel', 'years', 10.2, fuelYears,
+    compareRow('RM-FUELLIFE', 'Propellant', 'Years of orbit upkeep from the fuel', 'years', 10.2, fuelYears,
       'EO-1 used its fuel until February 2011. The app first said 76 years, because it left out keeping the orbit in step with the Sun, and then 14. It now also counts the Sun’s tide and the 3.4 kg spent reaching the working orbit. Flying in formation with Landsat 7 is still left out.', ['history', 'decommission', 'flight']),
-    row('RM-POWER', 'Power', 'Solar panel output when new', 'W', 22.1 * 28, powerAnalysis(mission, payload, { ...spacecraft, solarDegradationPct: 0 }, orbit).sunlitGenerationW,
+    compareRow('RM-POWER', 'Power', 'Solar panel output when new', 'W', 22.1 * 28, powerAnalysis(mission, payload, { ...spacecraft, solarDegradationPct: 0 }, orbit).sunlitGenerationW,
       'Not fixed, because the published figure is not exact enough. The report gives 22.1 A but no voltage, and we assume 28 V. The battery ran between 24 and 34 V and early readings reached 24 A, so the truth lies between about 530 and 820 W. EO-1 also joined its panels straight to the battery, which cannot draw their full power. The app gives the most the panels could make, so allow extra area.', ['bus', 'eoportal']),
-    row('RM-POWEREOL', 'Power', 'Solar panel output at end of life', 'W', 600, powerAnalysis(mission, payload, spacecraft, orbit).sunlitGenerationW,
+    compareRow('RM-POWEREOL', 'Power', 'Solar panel output at end of life', 'W', 600, powerAnalysis(mission, payload, spacecraft, orbit).sunlitGenerationW,
       'This uses the app’s usual 15% wear, which is our assumption and not a published EO-1 figure.', ['eoportal']),
-    row('RM-CONTACT', 'Data', 'Contact with one Alaska station', 'min per day', 585e9 / 105e6 / 60, contactMin,
+    compareRow('RM-CONTACT', 'Data', 'Contact with one Alaska station', 'min per day', 585e9 / 105e6 / 60, contactMin,
       'Worked out from the paper’s 585 gigabits a day at 105 Mbps. Its table is headed gigabytes, but that would need over 12 hours of contact a day.', ['downlink'])
   ];
 

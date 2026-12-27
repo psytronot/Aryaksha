@@ -27,6 +27,10 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId('RM-BURNTIME')).toContainText('MISSES');
     await page.getByText('Show the heights as a table').click();
     await expect(page.getByRole('region', { name: 'EO-1 height by date' }).getByRole('rowheader', { name: '25 December 2026' })).toBeVisible();
+    await expect(page.getByTestId('TR-SWATH2')).toContainText('MATCHES');
+    await expect(page.getByTestId('TR-FUEL')).toContainText('MISSES');
+    await expect(page.getByRole('region', { name: 'Drag area that fits each TRMM date' }).getByRole('row', { name: /It re-entered/ })).toContainText('13.7 m²');
+    await expect(page.getByRole('button', { name: 'Open TRMM in the app' })).toBeVisible();
     await fits();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export results' }).click();

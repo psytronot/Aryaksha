@@ -7,7 +7,7 @@ import { solarSubpoint } from '../daynight';
 import { MU, orbitalSummary, propagateState, SIMULATION_EPOCH, stateToLla } from '../orbit';
 import { atmosphericDensity, EARTH_J2, EARTH_RADIUS_KM, j2Acceleration } from '../orbitalLabDynamics';
 import { sunSynchronous } from '../missionOperations';
-import { decay, tumblingAreaM2 } from '../reentry';
+import { reentryWindow, tumblingAreaM2 } from '../reentry';
 import type { ModelId } from '../evaluation/types';
 
 export type Design = { mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign };
@@ -96,7 +96,7 @@ export const modelCards: ModelCard[] = [
     symbols: 'ρ density, h altitude, h₀ and ρ₀ the nearest table altitude below and its density, H scale height for that layer, S change with solar activity (1 at medium activity), v speed through the air, Cd drag coefficient, A area, m mass',
     assumptions: ['Average density for medium solar activity, from a table of 28 altitudes', 'S comes from the measured solar flux F10.7 and magnetic index Ap, through a table fitted to NRLMSISE-00', 'Density does not change with season, place or time of day', 'The air turns with Earth'],
     useFor: 'Comparing designs at any altitude, and first drag estimates.',
-    doNotUseFor: 'Predicting when a satellite comes down. For NASA’s EO-1 the drag budget came within 4% of the height tracking showed it lost over 15 years, but it was given the solar activity that was measured. Nobody has that in advance. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.',
+    doNotUseFor: 'Predicting when a satellite comes down. For NASA’s EO-1 the drag budget came within 4% of the height tracking showed it lost over 15 years, but it was given the solar activity that was measured. Nobody has that in advance. For NASA’s TRMM the area from its outer size was more than twice too large. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.',
     usedIn: [{ view: 'orbitalDynamics', label: 'Advanced Orbital Dynamics' }, { view: 'operations', label: 'Operations & Resources' }],
     sources: [`${VALLADO}, section 8.6 and Table 8-4`, 'NRLMSISE-00, for the change with solar activity and the comparison', 'CelesTrak space weather data, for the live readings'],
     worked: ({ orbit, spacecraft, payload }) => {
@@ -306,16 +306,16 @@ export const modelCards: ModelCard[] = [
     id: 'reentry', name: 'Falling back to Earth', question: 'When does a satellite come down after its mission ends?',
     equation: 'da/dt = −(2a²v/μ) · ½ρ·(Cd·A/m)·v²     averaged over each orbit',
     symbols: 'a average distance from Earth’s centre, v speed through the air, ρ air density, A area facing the wind, m mass. The shape of the orbit changes in the same way',
-    assumptions: ['The satellite tumbles, so it shows a quarter of its body’s surface and half of its panel area on average', 'Cd is 2.2', 'The Sun’s activity is measured, then predicted to 2041, then repeats every 11 years', 'The air is the same at every longitude and turns with Earth', 'It has fallen when its lowest point reaches 120 km'],
+    assumptions: ['The satellite tumbles, so it shows a quarter of its body’s surface and half of its panel area on average', 'Cd is 2.2', 'The Sun’s activity is measured, then predicted to 2041, then follows the last five measured solar cycles', 'The air is the same at every longitude and turns with Earth', 'It has fallen when its lowest point reaches 120 km'],
     useFor: 'Checking a low orbit against the 5-year disposal rule, and comparing disposal burns.',
-    doNotUseFor: 'Saying where or on which day something lands. Orbits that reach above 2,000 km, where the Sun and Moon matter. Dates decades ahead are rough: for EO-1 this method says about 2080, while NASA expects about 2056.',
+    doNotUseFor: 'Saying where or on which day something lands. Orbits that reach above 2,000 km, where the Sun and Moon matter. Dates decades ahead are rough: for EO-1 this method says about 2064, anywhere from 2046 to 2090, while NASA expects about 2056.',
     usedIn: [{ view: 'operations', label: 'Operations & Resources' }],
     sources: ['King-Hele, Satellite Orbits in an Atmosphere', 'CelesTrak space weather data'],
     worked: ({ mission, payload, spacecraft, orbit }) => {
       const massKg = spacecraft.dryMassKg + payload.massKg, areaM2 = tumblingAreaM2(spacecraft);
       const end = new Date(Date.parse(SIMULATION_EPOCH) + mission.lifetimeYears * 365.25 * 86400_000);
       const low = orbit.a * (1 + orbit.e) <= EARTH_RADIUS_KM + 2000;
-      const fall = low && massKg > 0 ? decay({ a: orbit.a, e: orbit.e, i: orbit.i, start: end, massKg, areaM2 }) : null;
+      const fall = low && massKg > 0 ? reentryWindow({ a: orbit.a, e: orbit.e, i: orbit.i, start: end, massKg, areaM2 }).likely : null;
       return [
         { label: 'Area facing the wind', working: 'Body surface ÷ 4 + panel area ÷ 2', result: `${f(areaM2, 3)} m²` },
         { label: 'Drag area per mass', working: `2.2 × ${f(areaM2, 3)} ÷ ${f(massKg, 1)}`, result: `${(2.2 * areaM2 / massKg).toPrecision(2)} m²/kg` },
