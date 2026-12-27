@@ -38,6 +38,8 @@ import org.springframework.web.bind.annotation.*;
 public class AccessAnalysisController {
     private static final double MAX_DURATION_SECONDS = 40.0 * Constants.JULIAN_DAY;
     private static final int MAX_EVENTS = 20_000;
+    /** Work grows with the number of checks, so without a limit one request could keep the CPU busy for years. */
+    private static final double MAX_CHECKS = 120_000;
     private static volatile boolean referenceDataRegistered;
 
     public record AccessRequest(
@@ -203,6 +205,9 @@ public class AccessAnalysisController {
         if (input.maxCheckSeconds() <= 0.0 || input.maxCheckSeconds() > 600.0
             || input.eventThresholdSeconds() <= 0.0 || input.eventThresholdSeconds() > 60.0) {
             throw new IllegalArgumentException("Event max-check must be in (0, 600] seconds and convergence threshold in (0, 60] seconds.");
+        }
+        if (input.durationSeconds() / input.maxCheckSeconds() > MAX_CHECKS) {
+            throw new IllegalArgumentException("Duration divided by event max-check must be no more than 120,000. Use a shorter duration or a larger max-check.");
         }
     }
 

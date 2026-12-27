@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -60,6 +61,23 @@ class AccessAnalysisControllerTest {
                 .content(ISSUE_136_REQUEST.replace("\"durationSeconds\": 3456000.0", "\"durationSeconds\": 3456001.0")))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("40 Julian days")));
+    }
+
+    @Test
+    @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void rejectsRequestsThatWouldKeepTheEngineBusy() throws Exception {
+        // 40 days checked every 28.7 s is just over the limit; every microsecond would never finish.
+        for (String step : new String[] {"28.7", "0.000001"}) {
+            http.perform(post("/api/v1/access/analysis")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(ISSUE_136_REQUEST.replace("\"maxCheckSeconds\": 120.0", "\"maxCheckSeconds\": " + step)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("120,000")));
+        }
+        http.perform(post("/api/v1/access/analysis")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(ISSUE_136_REQUEST.replace("\"maxCheckSeconds\": 120.0", "\"maxCheckSeconds\": 28.8")))
+            .andExpect(status().isOk());
     }
 
     @Test
