@@ -33,12 +33,15 @@ Integrate the separately developed Orbital Lab engineering capabilities into the
 ### Fleet and constellation intelligence
 - Constellation design and coverage, and reading real fleets from CelesTrak. See [FLEET_CONSTELLATION.md](FLEET_CONSTELLATION.md).
 
+### Design search
+- Tries many orbits, cameras, batteries, solar panels and radios, and shows the designs that pass the most checks with what each gives up. See [DESIGN_SEARCH.md](DESIGN_SEARCH.md).
+
 ### Mission operations and resource assessment
 - Event-by-event plan of images, contacts, eclipses, battery, recorder and propellant. See [MISSION_OPERATIONS.md](MISSION_OPERATIONS.md).
 
 ### Model evaluation and engineering knowledge
 - Each model checked against a reference answer (`src/evaluation/`), and one page per model with its equation, assumptions, limits and a worked example (`src/knowledge/`).
-- NASA's EO-1 satellite rebuilt and compared with its published figures ([REAL_MISSION_COMPARISON.md](REAL_MISSION_COMPARISON.md)), and a review pack for an aerospace engineer ([ENGINEERING_REVIEW_PACK.md](ENGINEERING_REVIEW_PACK.md)).
+- NASA's EO-1 and TRMM satellites rebuilt and compared with their published figures ([REAL_MISSION_COMPARISON.md](REAL_MISSION_COMPARISON.md), [SECOND_MISSION_TRMM.md](SECOND_MISSION_TRMM.md)), and a review pack for an aerospace engineer ([ENGINEERING_REVIEW_PACK.md](ENGINEERING_REVIEW_PACK.md)).
 
 ## How the workspaces stay consistent
 - `src/access.ts` finds target passes and ground contacts for Engineering Analysis, Verification and Operations & Resources, and holds the one list of reference stations.

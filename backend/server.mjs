@@ -73,14 +73,16 @@ app.post('/api/mission-analysis/orbit', apiRateLimit, async (req, res) => {
 app.get('/api/live/iss', apiRateLimit, createIssFeedHandler());
 
 app.post('/api/simulation/propagate', apiRateLimit, (req, res) => {
-  const seconds = Number(req.body?.seconds ?? 0);
+  const seconds = req.body?.seconds ?? 0;
+  if (typeof seconds !== 'number') return res.status(400).json({ error: 'Simulation time must be a JSON number.' });
   if (!Number.isFinite(seconds) || seconds < 0) return res.status(400).json({ error: 'Simulation time must be finite and non-negative.' });
   if (seconds > MAX_TLE_PREDICTION_S) return res.status(400).json({ error: 'Simulation time must be at most 2,592,000 seconds (30 days).' });
   const input = req.body ?? {};
   try {
     if (input.mode === 'tle') {
-      const line1 = String(input.tle?.line1 ?? '').trim();
-      const line2 = String(input.tle?.line2 ?? '').trim();
+      const { name = '', line1: first = '', line2: second = '' } = input.tle ?? {};
+      if (![name, first, second].every(value => typeof value === 'string')) return res.status(400).json({ error: 'The TLE name and lines must be text.' });
+      const line1 = first.trim(), line2 = second.trim();
       if (!line1 || !line2) return res.status(400).json({ error: 'Both TLE lines are required.' });
       if (!/^1 .{67}$/.test(line1) || !/^2 .{67}$/.test(line2)) return res.status(400).json({ error: 'Each TLE line must be 69 characters long, starting with its line number.' });
       const satrec = satellite.twoline2satrec(line1, line2);
@@ -92,7 +94,7 @@ app.post('/api/simulation/propagate', apiRateLimit, (req, res) => {
       if (!state?.position || !state?.velocity || ![...Object.values(state.position), ...Object.values(state.velocity)].every(Number.isFinite)) return res.status(422).json({ error: 'SGP4 propagation failed.' });
       const geo = satellite.eciToGeodetic(state.position, satellite.gstime(date));
       return res.json({ valid: true, source: 'backend', propagator: 'SGP4', epoch: epoch.toISOString(),
-        name: String(input.tle?.name || 'TLE Satellite').slice(0, 100),
+        name: (name || 'TLE Satellite').slice(0, 100),
         r: [state.position.x, state.position.y, state.position.z],
         v: [state.velocity.x, state.velocity.y, state.velocity.z],
         lla: { lat: satellite.degreesLat(geo.latitude), lon: satellite.degreesLong(geo.longitude), alt: geo.height } });
@@ -108,7 +110,8 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Unknown API route.
 app.use(express.static(path.resolve('dist')));
 // Only page addresses fall back to the app. A missing file must be a 404, not HTML with a 200 status.
 app.get('*', (req, res) => {
-  if (path.extname(req.path)) return res.status(404).type('text').send('Not found');
+  // extname() finds nothing in names such as .env, so look for any dot.
+  if (path.posix.basename(req.path).includes('.')) return res.status(404).type('text').send('Not found');
   return res.sendFile(path.resolve('dist/index.html'));
 });
 

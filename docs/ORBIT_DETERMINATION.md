@@ -11,6 +11,7 @@ The Orbit Determination workspace estimates a satellite's position and velocity 
 | Best fit | Weighted least squares with Levenberg-Marquardt damping, then setting outliers aside | `batch.ts` |
 | Also estimated, if asked | A constant bias per station and measurement type, the drag coefficient, a steady push in one inertial direction, and the size of each manoeuvre | `unknowns.ts` |
 | Manoeuvres | Instant changes of velocity at times you enter | `burns.ts` |
+| Unplanned manoeuvre, if asked | Finds when one engine burn nobody entered happened, and how large it was | `burnSearch.ts` |
 | Signal effects | Two-way travel time, refraction and delay in the lower air. On by default, and used by the simulator too | `observations.ts` |
 | Sequential | Extended Kalman filter with process noise | `filter.ts` |
 | Trust | Covariance, reduced chi-square test, residuals, prediction 6 and 24 hours ahead | `estimate.ts` |
@@ -31,7 +32,24 @@ It reuses the force models and integrator of Advanced Orbital Dynamics (`src/orb
 - The directions follow the motion just before the manoeuvre.
 - Each is an instant change of velocity. For a long burn, enter the middle of it.
 - The size is estimated only when there is tracking on both sides. Otherwise the entered size is used and the page says so. A manoeuvre after the last observation counts in the predictions.
-- The time is not estimated and unknown manoeuvres are not searched for. When one is missing, the page says that the orbit does not explain the data.
+- The time you enter is not adjusted. When a manoeuvre is missing, the page says that the orbit does not explain the data and suggests the search below.
+
+## Finding an unplanned manoeuvre
+
+Turn on "An unplanned manoeuvre, if there is one". The search looks for one manoeuvre besides those you entered.
+
+1. When one orbit nearly fits, only a small burn can be hidden. Its effect is then proportional to its size, so the search works out from the finished fit how much a burn at each moment would help.
+2. Otherwise the tracking is split between passes. The orbit before and the orbit after are fitted separately, and they cross where the engine fired: same place, different velocity.
+3. The best moments start a fit of all the tracking with the size and the time of the burn estimated together with the orbit.
+4. The burn is then moved earlier and later until the fit suffers. This gives the time range, at about 3σ. It is often wider on one side.
+
+What the page can say:
+
+- **Found.** The burn is in the results. Other times that fit almost as well are listed, often half an orbit away.
+- **Possible, with a poor fit.** A burn helps a lot but the tracking still does not match.
+- **Possible, but small.** Forces that this model leaves out could look the same, so the results do not include it. For tracking files the limit is about 1 m/s in low orbit and 0.3 m/s in geostationary orbit. It is our own estimate, from a kilometre of unmodelled gravity and the pull of the Sun and Moon. A burn must also help clearly more than a second burn would.
+- **A steady push fits as well.** Drag or a leak is more likely than a burn.
+- **None found**, or fewer than three passes.
 
 ## Tracking file
 
@@ -53,6 +71,9 @@ Timestamps are UTC. Leave a value empty when it was not measured. Station names 
 - Manoeuvres: a Hohmann transfer reaches the planned orbit, and going back in time undoes them. In three simulated setups with 20 noise samples each, actual errors in size were 0.7 to 1.2 times the reported uncertainty. In 24 random setups, 23 gave a result consistent with the truth or said that the manoeuvre was poorly known or not estimated. The other had only two passes before the manoeuvre, settled on a wrong orbit and was reported as a poor fit.
 - A real space-station reboost on 15 June 2024, from NASA's orbit file: 22 minutes long and listed as 2.0 m/s. Given only its time, the estimate was 2.05 m/s along the motion. The measurements are calculated from NASA's orbit. The next day was still predicted 16 km off, because one day of tracking after the reboost does not separate it well from drag.
 
+- Unplanned manoeuvres: 30 simulated burns of 0.05 to 10 m/s at random times and in random directions, in 12 hours of tracking from three stations with three bad ranges. All 30 were noticed. In 29 the true time was inside the reported range, and in the other it was between two listed alternatives. Two of the 30 were marked uncertain. None of 50 runs without a burn reported one, and a weak steady push was named as a push.
+- The same space-station reboost without its time: found at 04:24 as 2.05 m/s along the motion, where NASA lists 2.0 m/s from 04:10 to 04:32. Two days of NASA's orbit without a reboost first gave a false burn of 0.6 m/s, caused by gravity beyond J2. That is why the limit for small burns exists, and it now reports it as too small to tell. The W3B leak is reported the same way or as a steady push.
+
 Sources of the real data are in `tests/fixtures/README.md`.
 
 ## Limits
@@ -62,6 +83,7 @@ Sources of the real data are in `tests/fixtures/README.md`.
 - No Sun or Moon gravity, sunlight pressure or gravity beyond J2. For a low orbit this leaves errors of about a kilometre.
 - Drag needs a long or low arc. One day of space-station tracking was not enough to show it.
 - A manoeuvre needs about two good passes on each side to be sized well.
+- The search finds one manoeuvre at a time and treats it as instant. It takes a few seconds for half a day of tracking and a few minutes for two days.
 - With only two or three short passes and bad ranges among them, biases and drag can hide each other. The page then warns about the fit or reports a large uncertainty.
 - The filter can lose the orbit when tracking is sparse. The workspace says so when it turns away more than a fifth of the values.
 - Educational use only.

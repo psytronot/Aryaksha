@@ -64,3 +64,54 @@ test('reads a real fleet, and a failed load never keeps the previous one', async
   await page.getByLabel('Open a CSV file').setInputFiles({ name: 'mine.csv', mimeType: 'text/csv', buffer: Buffer.from(fleetCsv) });
   await expect(page.getByTestId('fleet-summary')).toContainText('mine.csv');
 });
+
+test('finds real satellites that pass near the design, and keeps working while it searches', async ({ page }) => {
+  // The first satellite flies the sample mission's own orbit, a little to one side. The second stays far above.
+  const now = '2026-12-26T22:00:00.000', near = (id: number) => `NEAR ${id},2026-001A,${now},15.06,.001,97.6,.05,0,0,0,U,${id},1,1,0,0,0`;
+  const requests: string[] = [];
+  await page.clock.setFixedTime(new Date(`${now}Z`));
+  await page.route(/celestrak\.org.*GROUP=/, route => {
+    requests.push(route.request().url());
+    return route.fulfill({ contentType: 'text/csv', headers: { 'access-control-allow-origin': '*' }, body: [HEADER, near(80001), fleetCsv.split('\n')[1]].join('\n') });
+  });
+  await open(page);
+  await page.getByRole('tab', { name: 'Close passes' }).click();
+  await expect(page.getByText('For study, not for collision warnings.')).toBeVisible();
+  await page.getByRole('button', { name: 'Find close passes' }).click();
+  const results = page.getByTestId('close-passes');
+  await expect(results).toContainText('NEAR 80001 passes on 26 Dec');
+  await expect(results).toContainText('Satellites in the list2');
+  await expect(results).toContainText('Reach your height1');
+  await expect(page.getByRole('table').filter({ hasText: 'Data age then' }).getByRole('row')).toHaveCount(2);
+
+  await page.getByLabel('SHOW PASSES WITHIN', { exact: true }).selectOption('10');
+  await expect(page.getByText('The settings have changed. Find close passes again')).toBeVisible();
+  await page.getByRole('button', { name: 'Find close passes' }).click();
+  await expect(page.getByText('The settings have changed.')).toHaveCount(0);
+  expect(requests).toHaveLength(1);
+
+  // A long list keeps the search running, so it can be stopped, and the page still answers.
+  const many = [HEADER, ...Array.from({ length: 20000 }, (_, k) => near(k + 1))].join('\n');
+  await page.getByLabel('Use a saved list').setInputFiles({ name: 'many.csv', mimeType: 'text/csv', buffer: Buffer.from(many) });
+  await expect(page.getByText('Using many.csv, with 20,000 satellites.')).toBeVisible();
+  await page.getByLabel('TIME AHEAD', { exact: true }).selectOption('7');
+  await page.getByRole('button', { name: 'Find close passes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Comparing with 20,000 satellites' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Design a constellation' }).click();
+  await expect(page.getByTestId('fleet-verdict')).toBeVisible();
+  await page.getByRole('tab', { name: 'Close passes' }).click();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(page.getByRole('button', { name: 'Find close passes' })).toBeEnabled();
+  await expect(results).toHaveCount(0);
+});
+
+test('says when the satellite list cannot be used', async ({ page }) => {
+  await open(page);
+  await page.getByRole('tab', { name: 'Close passes' }).click();
+  await page.getByRole('button', { name: 'Find close passes' }).click();
+  await expect(page.getByRole('alert')).toContainText('could not be reached');
+  const old = [HEADER, 'OLD,2020-001A,2020-01-01T00:00:00.000,15.06,.001,97.6,0,0,0,0,U,80001,1,1,0,0,0'].join('\n');
+  await page.getByLabel('Use a saved list').setInputFiles({ name: 'old.csv', mimeType: 'text/csv', buffer: Buffer.from(old) });
+  await page.getByRole('button', { name: 'Find close passes' }).click();
+  await expect(page.getByRole('alert')).toContainText('more than 14 days old');
+});

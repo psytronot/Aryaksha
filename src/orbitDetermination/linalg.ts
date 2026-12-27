@@ -44,3 +44,18 @@ export function invertSpd(a: Matrix): Matrix | null {
     return sum * scale[i] * scale[j];
   }));
 }
+
+/** Inverse of any square matrix, or null when it has none. */
+export function invert(a: Matrix): Matrix | null {
+  const n = a.length, rows = a.map((row, i) => [...row, ...identity(n)[i]]);
+  for (let k = 0; k < n; k++) {
+    let best = k;
+    for (let i = k + 1; i < n; i++) if (Math.abs(rows[i][k]) > Math.abs(rows[best][k])) best = i;
+    [rows[k], rows[best]] = [rows[best], rows[k]];
+    const pivot = rows[k][k];
+    if (!(Math.abs(pivot) > 0)) return null;
+    rows[k] = rows[k].map(v => v / pivot);
+    for (let i = 0; i < n; i++) if (i !== k && rows[i][k] !== 0) { const f = rows[i][k]; rows[i] = rows[i].map((v, j) => v - f * rows[k][j]); }
+  }
+  return rows.map(row => row.slice(n));
+}

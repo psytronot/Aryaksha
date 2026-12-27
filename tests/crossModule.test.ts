@@ -1,13 +1,16 @@
 import { gstime } from 'satellite.js';
 import { describe, expect, it } from 'vitest';
-import { driftedState, orbitTrack, siteOnEllipsoid, elevationDeg, totalSeconds } from '../src/access';
+import { driftedState, opsDate, orbitTrack, sampleOrbit, siteOnEllipsoid, elevationDeg, stateOverEarth, stationContacts, totalSeconds } from '../src/access';
 import { greenwichMeanSiderealAngle } from '../src/daynight';
 import { communicationsAnalysis, groundStation, missionGeometry, orbitFromAltitude, systemVerification } from '../src/engineering';
 import { REFERENCE_MISSION as mission, REFERENCE_PAYLOAD as payload, REFERENCE_SPACECRAFT as spacecraft } from '../src/evaluation/benchmarks';
+import { DEFAULT_OPTIONS, searchDesigns } from '../src/designSearch/search';
 import { targetCoverage } from '../src/fleet/coverage';
-import { computeAccess, STATION_PRESETS } from '../src/missionOperations';
+import { computeAccess, LIFETIME_DEFAULTS, lifetimeBudget, STATION_PRESETS } from '../src/missionOperations';
+import { disposalForecast } from '../src/reentry';
 import { eciToEcef, EARTH_RADIUS, MU, propagateState, SIMULATION_EPOCH } from '../src/orbit';
 import { Tracker } from '../src/orbitDetermination/observations';
+import { evaluate, QUANTITIES } from '../src/uncertainty';
 import { EARTH_RADIUS_KM, MU_EARTH_KM3_S2, type Vec3 } from '../src/orbitalLabDynamics';
 
 /** The workspaces were built separately. These tests fail if two of them start giving different answers to the same question. */
@@ -32,6 +35,61 @@ describe('workspaces agree with each other', () => {
     const { contacts } = computeAccess(mission, orbit, { days: 3, stations: [station], maxOffNadirDeg: 30 });
     expect(contacts.length / 3).toBeCloseTo(link.contactsPerDay, 9);
     expect(totalSeconds(contacts) / 60 / 3).toBeCloseTo(link.contactMinutesPerDay, 6);
+  });
+
+  it.each([[0, 0], [7, 0], [0, 4], [6.5, 3]])('uses the same radio link and propellant in Verification, Design Search and Result Confidence, with %s dB coding gain and %s dB pointing loss', (codingGainDb, pointingLossDb) => {
+    const craft = { ...spacecraft, codingGainDb, pointingLossDb };
+    const plain = communicationsAnalysis(mission, payload, spacecraft, orbit), checked = systemVerification(mission, payload, craft, orbit);
+    const budget = lifetimeBudget(mission, payload, craft, orbit, LIFETIME_DEFAULTS);
+    const shift = codingGainDb - spacecraft.codingGainDb - (pointingLossDb - spacecraft.pointingLossDb);
+    expect(checked.comms.marginDb).toBeCloseTo(plain.marginDb + shift, 9);
+
+    const { values } = evaluate({ mission, payload, spacecraft: craft, orbit }), value = (id: string) => values[QUANTITIES.findIndex(quantity => quantity.id === id)];
+    expect(value('link')).toBe(checked.comms.marginDb);
+    expect(value('years')).toBe(budget.supportedYears);
+
+    const only = { ...DEFAULT_OPTIONS, orbit: false, camera: false, imagingTime: false, power: false };
+    const steps = searchDesigns({ mission, payload, spacecraft: craft, orbit, maneuver: { altitudeKm: 700, inclinationDeg: 97.6 } }, only);
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    const { base, picks } = step.value;
+    expect(base.checks).toEqual(checked.checks.map(({ id, name, pass }) => ({ id, name, pass })));
+    expect(base.metrics.propellantYears).toBe(budget.supportedYears);
+    for (const { candidate } of picks) {
+      expect(candidate.design.spacecraft).toMatchObject({ codingGainDb, pointingLossDb });
+      expect(candidate.passCount).toBe(systemVerification(mission, candidate.design.payload, candidate.design.spacecraft, candidate.design.orbit).passCount);
+    }
+  });
+
+  it.each([[28, 0], [14, 0], [28, 0.12], [40, 0.9]])('uses the same solar losses and drag area everywhere, with %s%% and %s m²', (solarLossPct, dragAreaM2) => {
+    const craft = { ...spacecraft, solarLossPct, dragAreaM2 }, design = { mission, payload, spacecraft: craft, orbit, maneuver: { altitudeKm: 700, inclinationDeg: 97.6 } };
+    const budget = lifetimeBudget(mission, payload, craft, orbit, LIFETIME_DEFAULTS), power = systemVerification(mission, payload, craft, orbit).power;
+    const { values } = evaluate(design), value = (id: string) => values[QUANTITIES.findIndex(quantity => quantity.id === id)];
+    expect(value('years')).toBe(budget.supportedYears);
+    expect(value('power')).toBe(power.marginW);
+    if (dragAreaM2) expect([budget.dragAreaM2, disposalForecast(mission, payload, craft, orbit, 200)!.areaM2]).toEqual([dragAreaM2, dragAreaM2]);
+    const steps = searchDesigns(design, { ...DEFAULT_OPTIONS, orbit: false, camera: false, imagingTime: false, radio: false });
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    const { base, picks } = step.value;
+    expect([base.metrics.propellantYears, base.metrics.sparePowerW]).toEqual([budget.supportedYears, power.marginW]);
+    for (const { candidate: { design: { spacecraft: found } } } of picks) {
+      expect(found.solarLossPct).toBe(solarLossPct);
+      expect(found.dragAreaM2).toBeCloseTo(dragAreaM2 && Math.max(0.001, dragAreaM2 + 2 / Math.PI * (found.panelAreaM2 - craft.panelAreaM2)), 3);
+    }
+  });
+
+  it('puts the satellite on the Simulation map where the pass times say it is', () => {
+    const tilted = { ...orbit, e: 0.01 }, station = STATION_PRESETS[0], mask = 10, contacts = stationContacts(tilted, station, mask, 3 * 86400);
+    expect(contacts.length).toBeGreaterThan(3);
+    for (const { start, end } of contacts.filter(c => c.start > 0 && c.end < 3 * 86400)) for (const t of [start, end]) {
+      const { r } = stateOverEarth(tilted, t);
+      expect(elevationDeg(siteOnEllipsoid(station.lat, station.lon), eciToEcef(r, opsDate(t)))).toBeCloseTo(mask, 1);
+    }
+    // The path that is drawn and the marker that moves along it are the same orbit.
+    const path = sampleOrbit(tilted, 6000, 20);
+    expect(path).toHaveLength(301);
+    expect(path[300]).toEqual(stateOverEarth(tilted, 6000));
   });
 
   it('gives a one-satellite fleet the same contact time and target passes as the mission pages', () => {

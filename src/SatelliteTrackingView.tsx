@@ -6,7 +6,8 @@ import {
   RefreshCw, Satellite as SatelliteIcon, Search, Target, Waves
 } from 'lucide-react';
 import { generateContinuousGroundTrack, parseTle, SubPoint, Tracking } from './tracking';
-import { parseOmmCsv, toTracking, type OrbitElements } from './orbitElements';
+import { loadCatalogue } from './catalogue';
+import { toTracking, type OrbitElements } from './orbitElements';
 import LandLayer from './LandLayer';
 import './satellite-tracking.css';
 import { Globe2 } from 'lucide-react';
@@ -41,29 +42,6 @@ const GROUPS: { value: CatalogGroup; label: string }[] = [
   { value: 'geosync', label: 'Geostationary' },
   { value: 'gps-ops', label: 'GPS / navigation' }
 ];
-
-// CelesTrak publishes new data every two hours and asks clients to download each set once per update.
-const CATALOG_FRESH_MS = 2 * 60 * 60 * 1000;
-const catalogCache = new Map<CatalogGroup, { rows: OrbitElements[]; fetchedAt: number }>();
-
-function parseTleCatalog(text: string): OrbitElements[] {
-  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  const entries: OrbitElements[] = [];
-  for (let i = 0; i < lines.length - 1; i++) {
-    if (!lines[i].startsWith('1 ') || !lines[i + 1].startsWith('2 ')) continue;
-    const previous = lines[i - 1];
-    const id = lines[i + 1].slice(2, 7).trim();
-    const name = previous && !/^[12]\s/.test(previous) ? previous.replace(/^0\s+/, '') : 'NORAD ' + id;
-    entries.push({ name, id, line1: lines[i], line2: lines[i + 1] });
-    i++;
-  }
-  return entries;
-}
-
-function parseCatalog(text: string): OrbitElements[] {
-  const rows = parseOmmCsv(text);
-  return rows.length ? rows : parseTleCatalog(text);
-}
 
 function lookAt(tracking: Tracking, date: Date, station: Station, frequencyMHz: number): Look | null {
   const lib = satellite as any;
@@ -304,18 +282,8 @@ export default function SatelliteTrackingView() {
     setError('');
     setCatalogStatus('Fetching current orbital elements…');
     try {
-      let entry = catalogCache.get(group);
-      const reused = entry !== undefined && Date.now() - entry.fetchedAt < CATALOG_FRESH_MS;
-      if (!entry || !reused) {
-        const response = await fetch('https://celestrak.org/NORAD/elements/gp.php?GROUP=' + encodeURIComponent(group) + '&FORMAT=csv');
-        if (!response.ok) throw new Error('CelesTrak returned HTTP ' + response.status + '. Wait at least 15 minutes before trying again.');
-        const rows = parseCatalog(await response.text());
-        if (!rows.length) throw new Error('The source returned no valid orbital elements.');
-        entry = { rows, fetchedAt: Date.now() };
-        catalogCache.set(group, entry);
-      }
+      const { rows, fetchedAt, reused } = await loadCatalogue(group);
       if (request !== latestRequest.current) return;
-      const { rows, fetchedAt } = entry;
       shownGroup.current = group;
       setCatalog(rows);
       const preferred = rows.find(item => /ISS\s*\(ZARYA\)|\bISS\b|ZARYA/i.test(item.name)) || rows[0];
