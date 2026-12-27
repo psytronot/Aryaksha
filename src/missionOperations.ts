@@ -73,7 +73,7 @@ export function opsInputError(mission: Mission, payload: Payload, spacecraft: Sp
   if (spacecraft.batteryDoDPct > 100 || spacecraft.batteryEfficiencyPct > 100) return 'Battery DoD and efficiency cannot be more than 100%. Change them on the Spacecraft page.';
   const nonNegative: [number, string][] = [
     [spacecraft.basePowerW, 'Base power'], [spacecraft.txPowerW, 'Transmitter power'], [spacecraft.downlinkMbps, 'Downlink rate'],
-    [spacecraft.panelAreaM2, 'Solar panel area'], [spacecraft.solarEfficiency, 'Solar efficiency'], [spacecraft.solarDegradationPct, 'Solar degradation'],
+    [spacecraft.panelAreaM2, 'Solar panel area'], [spacecraft.solarEfficiency, 'Solar efficiency'], [spacecraft.solarDegradationPct, 'Solar degradation'], [spacecraft.solarLossPct, 'Solar losses'], [spacecraft.dragAreaM2, 'Drag area'],
     [spacecraft.settlingTimeS, 'Settling time'], [payload.powerW, 'Payload power'], [payload.dataRateMbps, 'Payload data rate']
   ];
   for (const [value, name] of nonNegative) if (!Number.isFinite(value) || value < 0) return `${name} cannot be negative.`;
@@ -421,7 +421,7 @@ export function lifetimeBudget(mission: Mission, payload: Payload, spacecraft: S
   const faces = [spacecraft.busWidthM * spacecraft.busHeightM, spacecraft.busWidthM * spacecraft.busDepthM, spacecraft.busHeightM * spacecraft.busDepthM];
   // A panel that faces the Sun turns once per orbit against the wind, so it shows 2/π of its area on average. That is
   // for the Sun in the orbit plane; at any other angle it shows less.
-  const dragAreaM2 = Math.max(0, spacecraft.panelAreaM2) * (settings.panelsTurn ? 2 / Math.PI : 1) + Math.max(0, ...faces);
+  const dragAreaM2 = spacecraft.dragAreaM2 > 0 ? spacecraft.dragAreaM2 : Math.max(0, spacecraft.panelAreaM2) * (settings.panelsTurn ? 2 / Math.PI : 1) + Math.max(0, ...faces);
   // Air density depends on the height above the ground, and the ground is lower away from the equator.
   const airHeightKm = perigeeKm + POLE_DROP_KM * Math.sin(orbit.i * Math.PI / 180) ** 2 / 2;
   const speedMs = Math.sqrt(MU / (perigeeKm + EARTH_RADIUS)) * 1000;

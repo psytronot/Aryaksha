@@ -62,6 +62,7 @@ function changes(base: MissionDesign, candidate: Candidate): { label: string; fr
   add('Time spent imaging', base.payload.dutyCyclePct, payload.dutyCyclePct, '%', 2);
   add('Battery', base.spacecraft.batteryWh, spacecraft.batteryWh, ' Wh', 0);
   add('Solar panels', base.spacecraft.panelAreaM2, spacecraft.panelAreaM2, ' m²', 2);
+  add('Drag area', base.spacecraft.dragAreaM2, spacecraft.dragAreaM2, ' m²', 3);
   if (candidate.radio) list.push({ label: 'Radio', from: `${number(base.spacecraft.downlinkMbps)} Mbps`, to: `${candidate.radio}, ${number(spacecraft.downlinkMbps)} Mbps` });
   add('Recorder', base.spacecraft.dataStorageGb, spacecraft.dataStorageGb, ' GB', 0);
   return list;

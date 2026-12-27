@@ -33,7 +33,7 @@ import { computeDayNightBoundary, solarSubpoint } from './daynight';
 import {
   Mission, Payload, Spacecraft, OrbitDesign, orbitFromAltitude, missionGeometry,
   propulsionAnalysis, maneuverDeltaV, adcsAnalysis, powerAnalysis, thermalAnalysis,
-  communicationsAnalysis, systemVerification, formatNumber, linkInputError, orbitInputError, targetCoordinates, type RevisitStatus
+  communicationsAnalysis, systemVerification, formatNumber, linkInputError, orbitInputError, surfaceInputError, USUAL_SOLAR_LOSS_PCT, targetCoordinates, type RevisitStatus
 } from './engineering';
 import {
   INPUT_FIELDS, isMissionHash, MISSION_TYPES, missionLink, missionName, readMissionHash, saveMission, type MissionDesign
@@ -54,7 +54,7 @@ const spacecraftDefaults: Spacecraft = {
   txPowerW: 5, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5, codingGainDb: 0, pointingLossDb: 0,
   downlinkMbps: 1, dataStorageGb: 8, thrustN: 0.5, ispS: 220, propellantKg: 2,
   inertiaX: 0.08, inertiaY: 0.09, inertiaZ: 0.1, pointingAccuracyDeg: 0.2,
-  settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
+  settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, solarLossPct: USUAL_SOLAR_LOSS_PCT, dragAreaM2: 0, thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 
 type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'confidence' | 'saved' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'evaluation' | 'knowledge' | 'operations' | 'fleet' | 'faultDiagnosis' | 'designSearch';
@@ -545,7 +545,7 @@ function PayloadView({ payload, setPayload, footprintRadiusKm, go }: { payload: 
 
 function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verification }: { spacecraft: Spacecraft; setSpacecraft: React.Dispatch<React.SetStateAction<Spacecraft>>; payload: Payload; mission: Mission; verification: ReturnType<typeof systemVerification> }) {
   const update = (patch: Partial<Spacecraft>) => setSpacecraft(x => ({ ...x, ...patch }));
-  const linkIssue = linkInputError(spacecraft);
+  const linkIssue = linkInputError(spacecraft), surfaceIssue = surfaceInputError(spacecraft);
   return <div className="page">
     <PageHeader eyebrow="03 · SPACECRAFT" title="Build the vehicle around the mission." text="These are preliminary subsystem parameters. Aryaksha uses them to expose coupled mass, power, propulsion, ADCS, thermal and communications consequences." />
     <div className="spacecraft-grid">
@@ -560,7 +560,11 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
           <Field label="BATTERY" value={spacecraft.batteryWh} unit="Wh" type="number" onChange={v => update({ batteryWh: Number(v) })} />
           <Field label="BASE POWER" value={spacecraft.basePowerW} unit="W" type="number" onChange={v => update({ basePowerW: Number(v) })} />
           <Field label="DATA STORAGE" value={spacecraft.dataStorageGb} unit="GB" type="number" onChange={v => update({ dataStorageGb: Number(v) })} />
+          <Field label="SOLAR LOSSES" value={spacecraft.solarLossPct} unit="%" type="number" onChange={v => update({ solarLossPct: Number(v) })} />
+          <Field label="KNOWN DRAG AREA" value={spacecraft.dragAreaM2} unit="m²" type="number" onChange={v => update({ dragAreaM2: Number(v) })} />
         </div>
+        {surfaceIssue && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>{surfaceIssue}</span></div>}
+        <div className="callout"><Battery size={15} /><span>Solar losses cover heat, angle and wiring. Aryaksha starts at {USUAL_SOLAR_LOSS_PCT}%. Two real NASA satellites come out near 14% and 44%, so change it once your panels are measured. Leave the drag area at 0 unless you know the average area your satellite shows to the wind. At 0, Aryaksha works it out from the body and panels.</span></div>
       </Card>
       <Card title="Communications" icon={<Radio size={17} />}>
         <div className="field-grid">

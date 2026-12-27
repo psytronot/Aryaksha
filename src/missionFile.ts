@@ -12,7 +12,7 @@ export type MissionDesign = {
 
 export const MISSION_TYPES = ['Earth Observation', 'Communications', 'Weather & Climate', 'Science', 'Technology Demonstration'];
 
-const VERSION = 2;
+const VERSION = 3;
 const MAX_TEXT = 120;
 /** A real mission is well under 2,000 characters, even with long names in a non-Latin script. */
 const MAX_CODE = 8_000;
@@ -55,7 +55,9 @@ export const INPUT_FIELDS = {
     num('pointingAccuracyDeg', 'Pointing accuracy', 'deg', 180), num('settlingTimeS', 'Settling time', 's', 1e6),
     num('thermalAreaM2', 'Thermal area', 'm²', 1e4), num('absorptivity', 'Absorptivity', 'fraction', 100), num('emissivity', 'Emissivity', 'fraction', 100),
     num('batteryEfficiencyPct', 'Battery efficiency', '%', 1_000), num('batteryDoDPct', 'Battery DoD', '%', 1_000),
-    num('solarDegradationPct', 'Solar EOL degradation', '%', 1_000), num('thermalHotFactor', 'Thermal hot factor', '×', 1_000), num('thermalColdFactor', 'Thermal cold factor', '×', 1_000)
+    num('solarDegradationPct', 'Solar EOL degradation', '%', 1_000),
+    { ...num('solarLossPct', 'Solar losses', '%', 1_000), added: { version: 3, before: 28 } }, { ...num('dragAreaM2', 'Known drag area (0 if not known)', 'm²', 1e4), added: { version: 3, before: 0 } },
+    num('thermalHotFactor', 'Thermal hot factor', '×', 1_000), num('thermalColdFactor', 'Thermal cold factor', '×', 1_000)
   ],
   orbit: [
     num('altitudeKm', 'Altitude', 'km', 50_000), num('e', 'Eccentricity', '', 1), num('i', 'Inclination', 'deg', 180),

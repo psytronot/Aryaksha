@@ -41,4 +41,4 @@ Requirements (revisit, resolution, lifetime, mass limit, elevation) and choices 
 - Inputs vary independently. Real ones can move together.
 - Revisit is searched for two days. With fewer than two passes the gap is shown as "over 2 days" and the check fails, as in Verification.
 - An input drawn at the edge of the Sun-synchronous band can fall outside it. The propellant budget then leaves out the upkeep of the local time for that run. This needs spreads far wider than the starting ones.
-- The link, power and thermal models have fixed factors that are not varied: the 0.72 solar factor, the thermal hot and cold factors and the 10 dB link requirement. The coding gain and pointing loss you enter are used as they are, and are not varied either.
+- The link, power and thermal models have fixed factors that are not varied: the thermal hot and cold factors and the 10 dB link requirement. The coding gain, pointing loss, solar losses and known drag area you enter are used as they are, and are not varied either.

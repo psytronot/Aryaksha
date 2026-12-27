@@ -22,7 +22,7 @@ export default function TrmmSection({ onOpen }: { onOpen: (design: MissionDesign
 
     <ComparisonRows satellite="TRMM" rows={rows} sources={TRMM_SOURCES} after={{ 'Air drag': <>
       <h3 className="real-heading">Why the drag results miss</h3>
-      <p className="eval-text">We asked which area would make the app agree with each date on its own. All four give about 13 m², while the app used {boxAreaM2.toFixed(0)} m² for holding the height and {tumblingAreaM2.toFixed(0)} m² for falling. So the drag method holds up, and the area it was given is wrong. We found no published area to check that against. If you know your satellite’s real drag area, compare it with the one the app shows before you trust its fuel life or re-entry date. None of the results above use the fitted areas.</p>
+      <p className="eval-text">We asked which area would make the app agree with each date on its own. All four give about 13 m², while the app used {boxAreaM2.toFixed(0)} m² for holding the height and {tumblingAreaM2.toFixed(0)} m² for falling. So the drag method holds up, and the area it was given is wrong. We found no published area to check that against. If you know your satellite’s real drag area, enter it on the Spacecraft page. The fuel life and re-entry date then use it. None of the results above use the fitted areas.</p>
       <div className="eval-scroll" tabIndex={0} role="region" aria-label="Drag area that fits each TRMM date"><table className="eval-table real-heights">
         <thead><tr><th scope="col">What happened</th><th scope="col">When</th><th scope="col">Area that fits</th></tr></thead>
         <tbody>{fits.map(([what, when, area]) => <tr key={what}><th scope="row">{what}</th><td>{when}</td><td>{area.toFixed(1)} m²</td></tr>)}</tbody>
