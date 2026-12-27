@@ -82,15 +82,15 @@ test('live deployed UI loads the lazy simulation, tracking and calculator worksp
 
   await page.goto('/');
   await page.getByRole('button', { name: 'Simulation', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Earth 3D', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Simulation', exact: true })).toBeVisible();
   await expect.poll(() => loadedAssets.some(url => /Earth3DScene-[^/]+\.js/.test(url))).toBe(true);
 
   await page.getByRole('button', { name: 'Satellite Tracking', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Satellite tracking & pass planning' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Satellite Tracking', exact: true })).toBeVisible();
   await expect.poll(() => loadedAssets.some(url => /SatelliteTrackingView-[^/]+\.js/.test(url))).toBe(true);
 
   await page.getByRole('button', { name: 'Calculator & Reference', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Engineering tools without leaving the lab.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Calculator & Reference', exact: true })).toBeVisible();
   await expect.poll(() => loadedAssets.some(url => /ScientificCalculator-[^/]+\.js/.test(url))).toBe(true);
   expect(pageErrors).toEqual([]);
 });
@@ -107,9 +107,9 @@ test('CSP audit records no blocked resources across key workspaces', async ({ pa
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Simulation', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Earth 3D', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Simulation', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Mission Analysis', exact: true }).click({ force: true });
-  await expect(page.getByRole('heading', { name: 'Orbital Mission Analysis' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mission Analysis', exact: true })).toBeVisible();
   await page.waitForTimeout(500);
   const violations = await page.evaluate(() => (window as Window & { __cspViolations?: string[] }).__cspViolations ?? []);
   expect(violations).toEqual([]);
@@ -118,7 +118,7 @@ test('CSP audit records no blocked resources across key workspaces', async ({ pa
 test('Earth 3D visible controls expose accessible names and labelled inputs', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Simulation', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Earth 3D', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Simulation', exact: true })).toBeVisible();
 
   const audit = await page.evaluate(() => {
     const visible = (element: Element) => {

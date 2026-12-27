@@ -8,7 +8,7 @@ async function openSimulation(page: import('@playwright/test').Page, mobile: boo
   } else {
     await page.getByRole('button', { name: 'Simulation', exact: true }).click();
   }
-  await expect(page.getByRole('heading', { name: 'Earth 3D', exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Simulation', exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
 test('desktop solar-system overview exposes all bodies, Saturn rings and preserves mission telemetry', async ({ page }, testInfo) => {

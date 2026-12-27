@@ -22,16 +22,16 @@ async function stubCelesTrak(page: Page) {
 test('primary engineering workflow connects design, simulation, analysis, verification and report', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('orbital-lab-coach-enabled', 'false'));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Start with the engineering problem.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Mission', exact: true })).toBeVisible();
 
   const workspaces = [
-    { button: 'Payload', heading: 'Turn the payload into spacecraft constraints.' },
-    { button: 'Spacecraft', heading: 'Build the vehicle around the mission.' },
-    { button: 'Orbit & Maneuver', heading: 'Make the orbital mechanics visible.' },
-    { button: 'Simulation', heading: 'Fly your spacecraft in simulation.' },
-    { button: 'Engineering Analysis', heading: 'See where the spacecraft succeeds or fails.' },
-    { button: 'Verification', heading: 'Prove the design meets the requirements.' },
-    { button: 'Design Report', heading: 'A traceable preliminary spacecraft design.' }
+    { button: 'Payload', heading: 'Payload' },
+    { button: 'Spacecraft', heading: 'Spacecraft' },
+    { button: 'Orbit & Maneuver', heading: 'Orbit & Maneuver' },
+    { button: 'Simulation', heading: 'Simulation' },
+    { button: 'Engineering Analysis', heading: 'Engineering Analysis' },
+    { button: 'Verification', heading: 'Verification' },
+    { button: 'Design Report', heading: 'Design Report' }
   ];
   for (const workspace of workspaces) {
     await page.getByRole('button', { name: workspace.button, exact: true }).click();
@@ -58,7 +58,7 @@ test('satellite tracking validates TLEs and exposes SGP4 look angles and Doppler
   await page.goto('/');
   await page.getByRole('button', { name: 'Satellite Tracking', exact: true }).click();
 
-  await expect(page.getByRole('heading', { name: 'Satellite tracking & pass planning' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Satellite Tracking', exact: true })).toBeVisible({ timeout: 15000 });
   await expect(page.getByText('Live data loaded · 1 objects · Space stations')).toBeVisible();
   await expect(page.getByText('SGP4 / TEME')).toBeVisible();
   await expect(page.locator('.sat-track-doppler-grid').getByText(/km\/s$/)).toBeVisible();
@@ -71,7 +71,7 @@ test('satellite tracking validates TLEs and exposes SGP4 look angles and Doppler
   await page.getByPlaceholder(/ISS \(ZARYA\)/).fill(issTle);
   await page.getByRole('button', { name: 'Load manual TLE' }).click();
   await expect(page.getByText('Manual orbital elements loaded · SGP4 active')).toBeVisible();
-  await page.getByLabel('NOMINAL FREQUENCY · MHz').fill('437.5');
+  await page.getByLabel('Nominal frequency · MHz').fill('437.5');
   await expect(page.locator('.sat-track-doppler-wide b')).toHaveText(/437\.\d{6} MHz/);
 });
 
@@ -102,17 +102,17 @@ test('mobile tracking supports catalogue groups, name filtering and pass CSV exp
   await page.getByRole('navigation', { name: 'Mobile navigation' })
     .getByRole('button', { name: 'Satellite Tracking', exact: true }).click();
 
-  await expect(page.getByRole('heading', { name: 'Satellite tracking & pass planning' })).toBeVisible();
-  const group = page.locator('.sat-track-field').filter({ hasText: 'CATALOG GROUP' }).locator('select');
+  await expect(page.getByRole('heading', { level: 1, name: 'Satellite Tracking', exact: true })).toBeVisible();
+  const group = page.locator('.sat-track-field').filter({ hasText: 'Catalog group' }).locator('select');
   await group.selectOption('active');
   await expect(page.getByText('Live data loaded · 1 objects · Active satellites')).toBeVisible();
 
   await page.getByPlaceholder('Filter by satellite name').fill('ISS');
-  await expect(page.locator('.sat-track-field').filter({ hasText: 'SELECTED OBJECT' }).locator('select option')).toHaveCount(1);
+  await expect(page.locator('.sat-track-field').filter({ hasText: 'Selected object' }).locator('select option')).toHaveCount(1);
 
-  await page.getByLabel('LATITUDE · DEG').fill('0');
-  await page.getByLabel('LONGITUDE · DEG').fill('0');
-  await page.getByLabel('MIN ELEVATION · DEG').fill('0');
+  await page.getByLabel('Latitude · deg').fill('0');
+  await page.getByLabel('Longitude · deg').fill('0');
+  await page.getByLabel('Min elevation · deg').fill('0');
   await page.getByRole('button', { name: 'Predict next 24 hours' }).click();
   await expect(page.locator('.sat-track-pass-card .sat-track-count')).not.toHaveText('0 passes · 24 h', { timeout: 15000 });
 

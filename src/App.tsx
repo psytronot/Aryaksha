@@ -61,29 +61,29 @@ const spacecraftDefaults: Spacecraft = {
 
 type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'confidence' | 'saved' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'evaluation' | 'knowledge' | 'operations' | 'fleet' | 'faultDiagnosis' | 'designSearch' | LegalPage;
 const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] = [
-  { id: 'mission', label: 'Mission', icon: <Target size={16} />, group: 'DESIGN' },
-  { id: 'payload', label: 'Payload', icon: <Globe2 size={16} />, group: 'DESIGN' },
-  { id: 'spacecraft', label: 'Spacecraft', icon: <Satellite size={16} />, group: 'DESIGN' },
-  { id: 'orbit', label: 'Orbit & Maneuver', icon: <Orbit size={16} />, group: 'DESIGN' },
-  { id: 'designSearch', label: 'Design Search', icon: <SlidersHorizontal size={16} />, group: 'DESIGN' },
-  { id: 'simulation', label: 'Simulation', icon: <Gauge size={16} />, group: 'RUN' },
-  { id: 'tracking', label: 'Satellite Tracking', icon: <Radio size={16} />, group: 'RUN' },
-  { id: 'missionAnalysis', label: 'Mission Analysis', icon: <Orbit size={16} />, group: 'RUN' },
-  { id: 'operations', label: 'Operations & Resources', icon: <Battery size={16} />, group: 'RUN' },
-  { id: 'telemetry', label: 'Telemetry Intelligence', icon: <Activity size={16} />, group: 'RUN' },
-  { id: 'faultDiagnosis', label: 'Fault Diagnosis', icon: <Wrench size={16} />, group: 'RUN' },
-  { id: 'orbitalDynamics', label: 'Advanced Orbital Dynamics', icon: <Orbit size={16} />, group: 'RUN' },
-  { id: 'fleet', label: 'Fleet & Constellation', icon: <Satellite size={16} />, group: 'RUN' },
-  { id: 'orbitDetermination', label: 'Orbit Determination', icon: <Radio size={16} />, group: 'RUN' },
-  { id: 'analysis', label: 'Engineering Analysis', icon: <Layers3 size={16} />, group: 'RUN' },
-  { id: 'verification', label: 'Verification', icon: <Check size={16} />, group: 'RUN' },
-  { id: 'confidence', label: 'Result Confidence', icon: <Dices size={16} />, group: 'RUN' },
-  { id: 'evaluation', label: 'Model Evaluation', icon: <Ruler size={16} />, group: 'RUN' },
-  { id: 'saved', label: 'Saved Missions', icon: <FolderOpen size={16} />, group: 'OUTPUT' },
-  { id: 'report', label: 'Design Report', icon: <Download size={16} />, group: 'OUTPUT' },
-  { id: 'instructions', label: 'Instructions & Glossary', icon: <BookOpen size={16} />, group: 'LEARN' },
-  { id: 'knowledge', label: 'Engineering Knowledge', icon: <Library size={16} />, group: 'LEARN' },
-  { id: 'tools', label: 'Calculator & Reference', icon: <Calculator size={16} />, group: 'TOOLS' }
+  { id: 'mission', label: 'Mission', icon: <Target size={16} />, group: 'Design' },
+  { id: 'payload', label: 'Payload', icon: <Globe2 size={16} />, group: 'Design' },
+  { id: 'spacecraft', label: 'Spacecraft', icon: <Satellite size={16} />, group: 'Design' },
+  { id: 'orbit', label: 'Orbit & Maneuver', icon: <Orbit size={16} />, group: 'Design' },
+  { id: 'designSearch', label: 'Design Search', icon: <SlidersHorizontal size={16} />, group: 'Design' },
+  { id: 'simulation', label: 'Simulation', icon: <Gauge size={16} />, group: 'Run' },
+  { id: 'tracking', label: 'Satellite Tracking', icon: <Radio size={16} />, group: 'Run' },
+  { id: 'missionAnalysis', label: 'Mission Analysis', icon: <Orbit size={16} />, group: 'Run' },
+  { id: 'operations', label: 'Operations & Resources', icon: <Battery size={16} />, group: 'Run' },
+  { id: 'telemetry', label: 'Telemetry Intelligence', icon: <Activity size={16} />, group: 'Run' },
+  { id: 'faultDiagnosis', label: 'Fault Diagnosis', icon: <Wrench size={16} />, group: 'Run' },
+  { id: 'orbitalDynamics', label: 'Advanced Orbital Dynamics', icon: <Orbit size={16} />, group: 'Run' },
+  { id: 'fleet', label: 'Fleet & Constellation', icon: <Satellite size={16} />, group: 'Run' },
+  { id: 'orbitDetermination', label: 'Orbit Determination', icon: <Radio size={16} />, group: 'Run' },
+  { id: 'analysis', label: 'Engineering Analysis', icon: <Layers3 size={16} />, group: 'Run' },
+  { id: 'verification', label: 'Verification', icon: <Check size={16} />, group: 'Run' },
+  { id: 'confidence', label: 'Result Confidence', icon: <Dices size={16} />, group: 'Run' },
+  { id: 'evaluation', label: 'Model Evaluation', icon: <Ruler size={16} />, group: 'Run' },
+  { id: 'saved', label: 'Saved Missions', icon: <FolderOpen size={16} />, group: 'Output' },
+  { id: 'report', label: 'Design Report', icon: <Download size={16} />, group: 'Output' },
+  { id: 'instructions', label: 'Instructions & Glossary', icon: <BookOpen size={16} />, group: 'Learn' },
+  { id: 'knowledge', label: 'Engineering Knowledge', icon: <Library size={16} />, group: 'Learn' },
+  { id: 'tools', label: 'Calculator & Reference', icon: <Calculator size={16} />, group: 'Tools' }
 ];
 
 const defaultDesign: MissionDesign = {
@@ -346,7 +346,7 @@ function App() {
       'ADCS',
       `Required torque: ${formatNumber(adcs.requiredTorqueNm, 5)} Nm`, `Required pointing: ${formatNumber(adcs.requiredPointingDeg, 4)} deg`, `Pointing margin: ${formatNumber(adcs.pointingMarginDeg, 4)} deg`, `Steadiness needed while imaging: ${formatNumber(adcs.steadinessDegPerS, 3)} deg/s`, '',
       'VERIFICATION',
-      ...verification.checks.map(check => `${check.pass ? 'PASS' : 'FAIL'} | ${check.id} | ${check.name} | ${formatNumber(check.value, 3)} ${check.unit} | limit ${formatNumber(check.limit, 3)} ${check.unit}`),
+      ...verification.checks.map(check => `${check.pass ? 'PASS' : 'FAIL'} | ${check.id} | ${check.name} | ${checkValue(check.value, check.unit)} | limit ${checkValue(check.limit, check.unit)}`),
       '',
       'ALL INPUTS',
       ...inputRows(design).map(([label, value]) => `${label}: ${value}`), '',
@@ -382,13 +382,13 @@ function App() {
             <button type="button" onClick={() => setView('mission')}><Target size={15} /><span>Mission</span></button>
             <button type="button" onClick={() => setView('spacecraft')}><Satellite size={15} /><span>Spacecraft</span></button>
             <button type="button" onClick={() => setView('orbit')}><Orbit size={15} /><span>Orbits</span></button>
-            <button type="button" aria-current="page" onClick={() => setView('simulation')}><Globe2 size={15} /><span>Earth 3D</span></button>
+            <button type="button" aria-current="page" onClick={() => setView('simulation')}><Globe2 size={15} /><span>Simulation</span></button>
             <button type="button" onClick={() => document.getElementById('earth3d-ground-track-panel')?.scrollIntoView({ block: 'start', behavior: 'smooth' })}><Globe2 size={15} /><span>Ground Track</span></button>
             <button type="button" onClick={() => setView('instructions')}><BookOpen size={15} /><span>Docs</span></button>
           </nav>
         )}
-        <div className="engine-status"><span /> PHYSICS ENGINE <b>READY</b></div>
-        <div className="topbar-actions"><PageFinder pages={nav} onOpen={setView} /><button ref={menuButtonRef} className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}>{mobileNavOpen ? <X size={18} /> : <Menu size={18} />}<span>ALL WORKSPACES</span><span className="menu-word">{mobileNavOpen ? 'Close' : 'Menu'}</span></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-label={`Context Coach ${coachEnabled ? "on" : "off"}`} aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>COACH {coachEnabled ? "ON" : "OFF"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>HELP · DEFINITIONS</span></button></div>
+        <div className="engine-status"><span /> Physics engine <b>ready</b></div>
+        <div className="topbar-actions"><PageFinder pages={nav} onOpen={setView} /><button ref={menuButtonRef} className="mobile-menu-button" type="button" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileNavOpen} aria-controls="mobile-navigation" onClick={() => setMobileNavOpen(v => !v)}>{mobileNavOpen ? <X size={18} /> : <Menu size={18} />}<span>All workspaces</span><span className="menu-word">{mobileNavOpen ? 'Close' : 'Menu'}</span></button><button className={coachEnabled ? "coach-setting active" : "coach-setting"} type="button" aria-label={`Context Coach ${coachEnabled ? "on" : "off"}`} aria-pressed={coachEnabled} onClick={() => setCoachEnabled(v => !v)}><CircleHelp size={15} /><span>Coach {coachEnabled ? "on" : "off"}</span></button><button className="top-help" onClick={() => { setView('instructions'); setMobileNavOpen(false); }}><BookOpen size={16} /> <span>Help and definitions</span></button></div>
       </header>
 
       {view === 'mission' && <>
@@ -411,8 +411,7 @@ function App() {
         {mobileNavOpen && <div className="mobile-nav-backdrop" onClick={() => setMobileNavOpen(false)} />}
         <aside ref={sidebarRef} className={mobileNavOpen ? 'sidebar mobile-open' : 'sidebar'}>
           <span ref={navMarker} className="glide-marker" aria-hidden="true" />
-          <div className="side-title">SPACECRAFT DESIGN</div>
-          {['DESIGN','RUN','OUTPUT','LEARN','TOOLS'].map(group => (
+          {['Design','Run','Output','Learn','Tools'].map(group => (
             <div key={group} className="nav-group">
               <small>{group}</small>
               {nav.filter(item => item.group === group).map(item => (
@@ -423,7 +422,7 @@ function App() {
             </div>
           ))}
           <div className="side-health">
-            <small>SYSTEM HEALTH</small>
+            <small>System health</small>
             <div><span className="dot green" /> Physics engine</div>
             <div><span className="dot green" /> Mission model</div>
             <div><span className={verification.failCount ? 'dot amber' : 'dot green'} /> Verification {verification.failCount ? 'needs work' : 'clear'}</div>
@@ -433,12 +432,12 @@ function App() {
         <main className="main" id="workspace" ref={mainRef} tabIndex={-1} aria-label={pageLabel}>
           <nav id="mobile-navigation" ref={menuRef} onKeyDown={event => { if (event.key === 'Escape') closeMenu(); }} onBlur={event => { const next = event.relatedTarget; if (next && next !== menuButtonRef.current && !event.currentTarget.contains(next)) setMobileNavOpen(false); }} aria-label="Mobile navigation" aria-hidden={!mobileNavOpen} className={mobileNavOpen ? 'mobile-nav-panel is-open' : 'mobile-nav-panel'}>{nav.map(item => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'nav-item active' : 'nav-item'} onClick={() => { closeMenu(); setView(item.id); }}>{item.icon}<span>{item.label}</span></button>)}</nav>
           <div className="mission-strip">
-            <div><small>ACTIVE MISSION</small><b>{mission.name}</b><span>{mission.type} · {mission.target}</span></div>
+            <div><small>Active mission</small><b>{mission.name}</b><span>{mission.type} · {mission.target}</span></div>
             <div className="mission-strip-actions">
-              <button data-context-label="Saved Missions" onClick={() => save()}><SaveMark size={14} saved={savedId !== null && !unsaved} /> SAVE</button>
-              <button data-context-label="Saved Missions" onClick={() => copyLink(design)}><Link2 size={14} /> COPY LINK</button>
-              <button data-context-label="Reset Simulation" onClick={() => { setSeconds(0); setRunning(false); }}><RefreshCw size={14} /> RESET SIM</button>
-              <button data-context-label="Run Mission" className="run-button" onClick={() => { setPlaying(true); setView('simulation'); }}><Play size={14} /> RUN MISSION</button>
+              <button data-context-label="Saved Missions" onClick={() => save()}><SaveMark size={14} saved={savedId !== null && !unsaved} /> Save</button>
+              <button data-context-label="Saved Missions" onClick={() => copyLink(design)}><Link2 size={14} /> Copy link</button>
+              <button data-context-label="Reset Simulation" onClick={() => { setSeconds(0); setRunning(false); }}><RefreshCw size={14} /> Reset sim</button>
+              <button data-context-label="Run Mission" className="run-button" onClick={() => { setPlaying(true); setView('simulation'); }}><Play size={14} /> Run mission</button>
             </div>
           </div>
 
@@ -496,24 +495,24 @@ function inputRows(design: MissionDesign): [string, string][] {
   }));
 }
 
-function PageHeader({ eyebrow, title, text, action }: { eyebrow: string; title: string; text: string; action?: React.ReactNode }) {
-  return <div data-context-label={title} className="page-header"><div><small>{eyebrow}</small><h1>{title}</h1><p>{text}</p></div>{action}</div>;
+function PageHeader({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
+  return <div data-context-label={title} className="page-header"><div><h1>{title}</h1><p>{text}</p></div>{action}</div>;
 }
 
 function MissionView({ mission, setMission, go }: { mission: Mission; setMission: React.Dispatch<React.SetStateAction<Mission>>; go: (v: View) => void }) {
   return <div className="page">
-    <PageHeader eyebrow="01 · MISSION DEFINITION" title="Start with the engineering problem." text="Tell Aryaksha what the satellite must accomplish. These requirements then shape the orbit and the spacecraft." />
+    <PageHeader title="Mission" text="Tell Aryaksha what the satellite must accomplish. These requirements then shape the orbit and the spacecraft." />
     <div className="hero-grid">
       <Card title="Mission requirements" icon={<Target size={17} />}>
         <div className="field-grid">
-          <Field label="MISSION NAME" value={mission.name} onChange={v => setMission(x => ({ ...x, name: v }))} />
-          <SelectField label="MISSION TYPE" value={mission.type} options={MISSION_TYPES} onChange={v => setMission(x => ({ ...x, type: v }))} />
-          <Field label="TARGET / REGION" value={mission.target} onChange={v => setMission(x => ({ ...x, target: v }))} />
-          <Field label="REVISIT REQUIREMENT" value={mission.revisitDays} unit="days" type="number" onChange={v => setMission(x => ({ ...x, revisitDays: Number(v) }))} />
-          <Field label="MISSION LIFETIME" value={mission.lifetimeYears} unit="years" type="number" onChange={v => setMission(x => ({ ...x, lifetimeYears: Number(v) }))} />
-          <Field label="MIN ELEVATION" value={mission.minElevationDeg} unit="deg" type="number" onChange={v => setMission(x => ({ ...x, minElevationDeg: Number(v) }))} />
-          <Field label="MAX MASS" value={mission.maxMassKg} unit="kg" type="number" onChange={v => setMission(x => ({ ...x, maxMassKg: Number(v) }))} />
-          <Field label="LAUNCH SITE" value={mission.launchSite} onChange={v => setMission(x => ({ ...x, launchSite: v }))} />
+          <Field label="Mission name" value={mission.name} onChange={v => setMission(x => ({ ...x, name: v }))} />
+          <SelectField label="Mission type" value={mission.type} options={MISSION_TYPES} onChange={v => setMission(x => ({ ...x, type: v }))} />
+          <Field label="Target / region" value={mission.target} onChange={v => setMission(x => ({ ...x, target: v }))} />
+          <Field label="Revisit requirement" value={mission.revisitDays} unit="days" type="number" onChange={v => setMission(x => ({ ...x, revisitDays: Number(v) }))} />
+          <Field label="Mission lifetime" value={mission.lifetimeYears} unit="years" type="number" onChange={v => setMission(x => ({ ...x, lifetimeYears: Number(v) }))} />
+          <Field label="Min elevation" value={mission.minElevationDeg} unit="deg" type="number" onChange={v => setMission(x => ({ ...x, minElevationDeg: Number(v) }))} />
+          <Field label="Max mass" value={mission.maxMassKg} unit="kg" type="number" onChange={v => setMission(x => ({ ...x, maxMassKg: Number(v) }))} />
+          <Field label="Launch site" value={mission.launchSite} onChange={v => setMission(x => ({ ...x, launchSite: v }))} />
         </div>
         {!targetCoordinates(mission.target) && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>Aryaksha does not know where “{mission.target}” is, so it cannot calculate revisit. Enter latitude, longitude, for example <b>-14.2, -51.9</b> for Brazil. Named targets: India, Bengaluru, Chennai, Mumbai, Delhi.</span></div>}
         <div className="callout"><Target size={15} /><span><b>Engineering rule:</b> mission requirements drive orbit selection. The software will show the assumptions behind every recommendation.</span></div>
@@ -530,17 +529,17 @@ function MissionView({ mission, setMission, go }: { mission: Mission; setMission
 function PayloadView({ payload, setPayload, footprintRadiusKm, go }: { payload: Payload; footprintRadiusKm: number; setPayload: React.Dispatch<React.SetStateAction<Payload>>; go: (v: View) => void }) {
   const avgData = payload.dataRateMbps * payload.dutyCyclePct / 100;
   return <div className="page">
-    <PageHeader eyebrow="02 · PAYLOAD" title="Turn the payload into spacecraft constraints." text="Mass, power, field of view, resolution and data generation propagate into the rest of the spacecraft design." />
+    <PageHeader title="Payload" text="Mass, power, field of view, resolution and data generation propagate into the rest of the spacecraft design." />
     <div className="hero-grid">
       <Card title="Payload definition" icon={<Globe2 size={17} />}>
         <div className="field-grid">
-          <Field label="PAYLOAD NAME" value={payload.name} onChange={v => setPayload(x => ({ ...x, name: v }))} />
-          <Field label="MASS" value={payload.massKg} unit="kg" type="number" onChange={v => setPayload(x => ({ ...x, massKg: Number(v) }))} />
-          <Field label="POWER" value={payload.powerW} unit="W" type="number" onChange={v => setPayload(x => ({ ...x, powerW: Number(v) }))} />
-          <Field label="DATA RATE" value={payload.dataRateMbps} unit="Mbps" type="number" onChange={v => setPayload(x => ({ ...x, dataRateMbps: Number(v) }))} />
-          <Field label="FIELD OF VIEW" value={payload.fovDeg} unit="deg" type="number" onChange={v => setPayload(x => ({ ...x, fovDeg: Number(v) }))} />
-          <Field label="GROUND RESOLUTION" value={payload.resolutionM} unit="m" type="number" onChange={v => setPayload(x => ({ ...x, resolutionM: Number(v) }))} />
-          <Field label="DUTY CYCLE" value={payload.dutyCyclePct} unit="%" type="number" onChange={v => setPayload(x => ({ ...x, dutyCyclePct: Number(v) }))} /><Field label="FOCAL LENGTH" value={payload.focalLengthMm} unit="mm" type="number" onChange={v => setPayload(x => ({ ...x, focalLengthMm: Number(v) }))} /><Field label="DETECTOR PITCH" value={payload.detectorPitchUm} unit="µm" type="number" onChange={v => setPayload(x => ({ ...x, detectorPitchUm: Number(v) }))} />
+          <Field label="Payload name" value={payload.name} onChange={v => setPayload(x => ({ ...x, name: v }))} />
+          <Field label="Mass" value={payload.massKg} unit="kg" type="number" onChange={v => setPayload(x => ({ ...x, massKg: Number(v) }))} />
+          <Field label="Power" value={payload.powerW} unit="W" type="number" onChange={v => setPayload(x => ({ ...x, powerW: Number(v) }))} />
+          <Field label="Data rate" value={payload.dataRateMbps} unit="Mbps" type="number" onChange={v => setPayload(x => ({ ...x, dataRateMbps: Number(v) }))} />
+          <Field label="Field of view" value={payload.fovDeg} unit="deg" type="number" onChange={v => setPayload(x => ({ ...x, fovDeg: Number(v) }))} />
+          <Field label="Ground resolution" value={payload.resolutionM} unit="m" type="number" onChange={v => setPayload(x => ({ ...x, resolutionM: Number(v) }))} />
+          <Field label="Duty cycle" value={payload.dutyCyclePct} unit="%" type="number" onChange={v => setPayload(x => ({ ...x, dutyCyclePct: Number(v) }))} /><Field label="Focal length" value={payload.focalLengthMm} unit="mm" type="number" onChange={v => setPayload(x => ({ ...x, focalLengthMm: Number(v) }))} /><Field label="Detector pitch" value={payload.detectorPitchUm} unit="µm" type="number" onChange={v => setPayload(x => ({ ...x, detectorPitchUm: Number(v) }))} />
         </div>
         <div className="callout"><Zap size={15} /><span>Changing the payload changes system mass, power, data and imaging geometry immediately.</span></div>
       </Card>
@@ -559,58 +558,58 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
   const update = (patch: Partial<Spacecraft>) => setSpacecraft(x => ({ ...x, ...patch }));
   const linkIssue = linkInputError(spacecraft), surfaceIssue = surfaceInputError(spacecraft);
   return <div className="page">
-    <PageHeader eyebrow="03 · SPACECRAFT" title="Build the vehicle around the mission." text="These are preliminary subsystem parameters. Aryaksha uses them to expose coupled mass, power, propulsion, ADCS, thermal and communications consequences." />
+    <PageHeader title="Spacecraft" text="These are preliminary subsystem parameters. Aryaksha uses them to expose coupled mass, power, propulsion, ADCS, thermal and communications consequences." />
     <div className="spacecraft-grid">
       <Card title="Mass, power & data" icon={<Battery size={17} />}>
         <div className="field-grid">
-          <Field label="BUS WIDTH" value={spacecraft.busWidthM} unit="m" type="number" onChange={v => update({ busWidthM: Math.max(0.01, Number(v)) })} />
-          <Field label="BUS HEIGHT" value={spacecraft.busHeightM} unit="m" type="number" onChange={v => update({ busHeightM: Math.max(0.01, Number(v)) })} />
-          <Field label="BUS DEPTH" value={spacecraft.busDepthM} unit="m" type="number" onChange={v => update({ busDepthM: Math.max(0.01, Number(v)) })} />
-          <Field label="DRY MASS" value={spacecraft.dryMassKg} unit="kg" type="number" onChange={v => update({ dryMassKg: Number(v) })} />
-          <Field label="SOLAR PANEL AREA" value={spacecraft.panelAreaM2} unit="m²" type="number" onChange={v => update({ panelAreaM2: Number(v) })} />
-          <Field label="SOLAR EFFICIENCY" value={spacecraft.solarEfficiency} unit="fraction" type="number" onChange={v => update({ solarEfficiency: Number(v) })} />
-          <Field label="BATTERY" value={spacecraft.batteryWh} unit="Wh" type="number" onChange={v => update({ batteryWh: Number(v) })} />
-          <Field label="BASE POWER" value={spacecraft.basePowerW} unit="W" type="number" onChange={v => update({ basePowerW: Number(v) })} />
-          <Field label="DATA STORAGE" value={spacecraft.dataStorageGb} unit="GB" type="number" onChange={v => update({ dataStorageGb: Number(v) })} />
-          <Field label="SOLAR LOSSES" value={spacecraft.solarLossPct} unit="%" type="number" onChange={v => update({ solarLossPct: Number(v) })} />
-          <Field label="KNOWN DRAG AREA" value={spacecraft.dragAreaM2} unit="m²" type="number" onChange={v => update({ dragAreaM2: Number(v) })} />
+          <Field label="Bus width" value={spacecraft.busWidthM} unit="m" type="number" onChange={v => update({ busWidthM: Math.max(0.01, Number(v)) })} />
+          <Field label="Bus height" value={spacecraft.busHeightM} unit="m" type="number" onChange={v => update({ busHeightM: Math.max(0.01, Number(v)) })} />
+          <Field label="Bus depth" value={spacecraft.busDepthM} unit="m" type="number" onChange={v => update({ busDepthM: Math.max(0.01, Number(v)) })} />
+          <Field label="Dry mass" value={spacecraft.dryMassKg} unit="kg" type="number" onChange={v => update({ dryMassKg: Number(v) })} />
+          <Field label="Solar panel area" value={spacecraft.panelAreaM2} unit="m²" type="number" onChange={v => update({ panelAreaM2: Number(v) })} />
+          <Field label="Solar efficiency" value={spacecraft.solarEfficiency} unit="fraction" type="number" onChange={v => update({ solarEfficiency: Number(v) })} />
+          <Field label="Battery" value={spacecraft.batteryWh} unit="Wh" type="number" onChange={v => update({ batteryWh: Number(v) })} />
+          <Field label="Base power" value={spacecraft.basePowerW} unit="W" type="number" onChange={v => update({ basePowerW: Number(v) })} />
+          <Field label="Data storage" value={spacecraft.dataStorageGb} unit="GB" type="number" onChange={v => update({ dataStorageGb: Number(v) })} />
+          <Field label="Solar losses" value={spacecraft.solarLossPct} unit="%" type="number" onChange={v => update({ solarLossPct: Number(v) })} />
+          <Field label="Known drag area" value={spacecraft.dragAreaM2} unit="m²" type="number" onChange={v => update({ dragAreaM2: Number(v) })} />
         </div>
         {surfaceIssue && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>{surfaceIssue}</span></div>}
         <div className="callout"><Battery size={15} /><span>Solar losses cover heat, angle and wiring. Aryaksha starts at {USUAL_SOLAR_LOSS_PCT}%. Two real NASA satellites come out near 14% and 44%, so change it once your panels are measured. Leave the drag area at 0 unless you know the average area your satellite shows to the wind. At 0, Aryaksha works it out from the body and panels.</span></div>
       </Card>
       <Card title="Communications" icon={<Radio size={17} />}>
         <div className="field-grid">
-          <Field label="TX POWER" value={spacecraft.txPowerW} unit="W" type="number" onChange={v => update({ txPowerW: Number(v) })} />
-          <Field label="FREQUENCY" value={spacecraft.frequencyMHz} unit="MHz" type="number" onChange={v => update({ frequencyMHz: Number(v) })} />
-          <Field label="BANDWIDTH" value={spacecraft.bandwidthMHz} unit="MHz" type="number" onChange={v => update({ bandwidthMHz: Number(v) })} />
-          <Field label="DOWNLINK RATE" value={spacecraft.downlinkMbps} unit="Mbps" type="number" onChange={v => update({ downlinkMbps: Number(v) })} />
-          <Field label="TX GAIN" value={spacecraft.txGainDb} unit="dBi" type="number" onChange={v => update({ txGainDb: Number(v) })} />
-          <Field label="RX GAIN" value={spacecraft.rxGainDb} unit="dBi" type="number" onChange={v => update({ rxGainDb: Number(v) })} />
-          <Field label="CODING GAIN" value={spacecraft.codingGainDb} unit="dB" type="number" onChange={v => update({ codingGainDb: Number(v) })} />
-          <Field label="POINTING LOSS" value={spacecraft.pointingLossDb} unit="dB" type="number" onChange={v => update({ pointingLossDb: Number(v) })} />
+          <Field label="TX power" value={spacecraft.txPowerW} unit="W" type="number" onChange={v => update({ txPowerW: Number(v) })} />
+          <Field label="Frequency" value={spacecraft.frequencyMHz} unit="MHz" type="number" onChange={v => update({ frequencyMHz: Number(v) })} />
+          <Field label="Bandwidth" value={spacecraft.bandwidthMHz} unit="MHz" type="number" onChange={v => update({ bandwidthMHz: Number(v) })} />
+          <Field label="Downlink rate" value={spacecraft.downlinkMbps} unit="Mbps" type="number" onChange={v => update({ downlinkMbps: Number(v) })} />
+          <Field label="TX gain" value={spacecraft.txGainDb} unit="dBi" type="number" onChange={v => update({ txGainDb: Number(v) })} />
+          <Field label="RX gain" value={spacecraft.rxGainDb} unit="dBi" type="number" onChange={v => update({ rxGainDb: Number(v) })} />
+          <Field label="Coding gain" value={spacecraft.codingGainDb} unit="dB" type="number" onChange={v => update({ codingGainDb: Number(v) })} />
+          <Field label="Pointing loss" value={spacecraft.pointingLossDb} unit="dB" type="number" onChange={v => update({ pointingLossDb: Number(v) })} />
         </div>
         {linkIssue && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>{linkIssue}</span></div>}
         <div className="callout"><Radio size={15} /><span>Coding gain is how much weaker the signal may be when the data carries error-correcting code: about 5.5 dB for the basic space code, 7.5 dB with Reed-Solomon added and 9 dB for turbo codes (CCSDS 130.1-G). Enter your data rate without the code’s extra bits. Pointing loss covers both antennas, and 0 means perfect aim.</span></div>
       </Card>
       <Card title="Propulsion & ADCS" icon={<Rocket size={17} />}>
         <div className="field-grid">
-          <Field label="THRUST" value={spacecraft.thrustN} unit="N" type="number" onChange={v => update({ thrustN: Number(v) })} />
+          <Field label="Thrust" value={spacecraft.thrustN} unit="N" type="number" onChange={v => update({ thrustN: Number(v) })} />
           <Field label="ISP" value={spacecraft.ispS} unit="s" type="number" onChange={v => update({ ispS: Number(v) })} />
-          <Field label="PROPELLANT" value={spacecraft.propellantKg} unit="kg" type="number" onChange={v => update({ propellantKg: Number(v) })} />
-          <Field label="POINTING ACCURACY" value={spacecraft.pointingAccuracyDeg} unit="deg" type="number" onChange={v => update({ pointingAccuracyDeg: Number(v) })} />
-          <Field label="SETTLING TIME" value={spacecraft.settlingTimeS} unit="s" type="number" onChange={v => update({ settlingTimeS: Number(v) })} />
+          <Field label="Propellant" value={spacecraft.propellantKg} unit="kg" type="number" onChange={v => update({ propellantKg: Number(v) })} />
+          <Field label="Pointing accuracy" value={spacecraft.pointingAccuracyDeg} unit="deg" type="number" onChange={v => update({ pointingAccuracyDeg: Number(v) })} />
+          <Field label="Settling time" value={spacecraft.settlingTimeS} unit="s" type="number" onChange={v => update({ settlingTimeS: Number(v) })} />
         </div>
         <div className="field-grid">
-          <Field label="INERTIA X" value={spacecraft.inertiaX} unit="kg·m²" type="number" onChange={v => update({ inertiaX: Number(v) })} />
-          <Field label="INERTIA Y" value={spacecraft.inertiaY} unit="kg·m²" type="number" onChange={v => update({ inertiaY: Number(v) })} />
-          <Field label="INERTIA Z" value={spacecraft.inertiaZ} unit="kg·m²" type="number" onChange={v => update({ inertiaZ: Number(v) })} />
+          <Field label="Inertia X" value={spacecraft.inertiaX} unit="kg·m²" type="number" onChange={v => update({ inertiaX: Number(v) })} />
+          <Field label="Inertia Y" value={spacecraft.inertiaY} unit="kg·m²" type="number" onChange={v => update({ inertiaY: Number(v) })} />
+          <Field label="Inertia Z" value={spacecraft.inertiaZ} unit="kg·m²" type="number" onChange={v => update({ inertiaZ: Number(v) })} />
         </div>
       </Card>
       <Card title="Thermal" icon={<Thermometer size={17} />}>
         <div className="field-grid">
-          <Field label="THERMAL AREA" value={spacecraft.thermalAreaM2} unit="m²" type="number" onChange={v => update({ thermalAreaM2: Number(v) })} />
-          <Field label="ABSORPTIVITY" value={spacecraft.absorptivity} unit="fraction" type="number" onChange={v => update({ absorptivity: Number(v) })} />
-          <Field label="EMISSIVITY" value={spacecraft.emissivity} unit="fraction" type="number" onChange={v => update({ emissivity: Number(v) })} /><Field label="BATTERY EFFICIENCY" value={spacecraft.batteryEfficiencyPct} unit="%" type="number" onChange={v => update({ batteryEfficiencyPct: Number(v) })} /><Field label="BATTERY DoD" value={spacecraft.batteryDoDPct} unit="%" type="number" onChange={v => update({ batteryDoDPct: Number(v) })} /><Field label="SOLAR EOL DEGRADATION" value={spacecraft.solarDegradationPct} unit="%" type="number" onChange={v => update({ solarDegradationPct: Number(v) })} /><Field label="THERMAL HOT FACTOR" value={spacecraft.thermalHotFactor} unit="×" type="number" onChange={v => update({ thermalHotFactor: Number(v) })} /><Field label="THERMAL COLD FACTOR" value={spacecraft.thermalColdFactor} unit="×" type="number" onChange={v => update({ thermalColdFactor: Number(v) })} />
+          <Field label="Thermal area" value={spacecraft.thermalAreaM2} unit="m²" type="number" onChange={v => update({ thermalAreaM2: Number(v) })} />
+          <Field label="Absorptivity" value={spacecraft.absorptivity} unit="fraction" type="number" onChange={v => update({ absorptivity: Number(v) })} />
+          <Field label="Emissivity" value={spacecraft.emissivity} unit="fraction" type="number" onChange={v => update({ emissivity: Number(v) })} /><Field label="Battery efficiency" value={spacecraft.batteryEfficiencyPct} unit="%" type="number" onChange={v => update({ batteryEfficiencyPct: Number(v) })} /><Field label="Battery DoD" value={spacecraft.batteryDoDPct} unit="%" type="number" onChange={v => update({ batteryDoDPct: Number(v) })} /><Field label="Solar EOL degradation" value={spacecraft.solarDegradationPct} unit="%" type="number" onChange={v => update({ solarDegradationPct: Number(v) })} /><Field label="Thermal hot factor" value={spacecraft.thermalHotFactor} unit="×" type="number" onChange={v => update({ thermalHotFactor: Number(v) })} /><Field label="Thermal cold factor" value={spacecraft.thermalColdFactor} unit="×" type="number" onChange={v => update({ thermalColdFactor: Number(v) })} />
         </div>
         <div className="callout"><Thermometer size={15} /><span>Thermal model is deliberately preliminary. It is a lumped-node estimate, not a spacecraft thermal qualification analysis.</span></div>
       </Card>
@@ -623,25 +622,25 @@ function OrbitView({ orbit, issue, updateOrbit, maneuverAltitude, setManeuverAlt
   const summary = orbitalSummary(orbit);
   const presets = [['LEO Technology Demo',400,51.6],['ISS-class',420,51.6],['Sun-Synchronous Reference',550,97.6],['SAR / SSO Reference',650,98],['Weather / Polar',820,98.7],['GNSS MEO',20200,55],['GEO Communications',35786,0]] as const;
   return <div className="page">
-    <PageHeader eyebrow="04 · ORBIT & MANEUVER" title="Make the orbital mechanics visible." text="Edit the classical elements, inspect the state consequences and design a maneuver from one orbit to another." />
+    <PageHeader title="Orbit & Maneuver" text="Edit the classical elements, inspect the state consequences and design a maneuver from one orbit to another." />
     <div className="orbit-layout">
       <Card title="Classical orbital elements" icon={<Orbit size={17} />}>
         <div className="field-grid">
-          <Field label="ALTITUDE" value={orbit.altitudeKm} unit="km" type="number" onChange={v => updateOrbit({ altitudeKm: Number(v) })} />
-          <Field label="ECCENTRICITY" value={orbit.e} type="number" onChange={v => updateOrbit({ e: Number(v) })} />
-          <Field label="INCLINATION" value={orbit.i} unit="deg" type="number" onChange={v => updateOrbit({ i: Number(v) })} />
+          <Field label="Altitude" value={orbit.altitudeKm} unit="km" type="number" onChange={v => updateOrbit({ altitudeKm: Number(v) })} />
+          <Field label="Eccentricity" value={orbit.e} type="number" onChange={v => updateOrbit({ e: Number(v) })} />
+          <Field label="Inclination" value={orbit.i} unit="deg" type="number" onChange={v => updateOrbit({ i: Number(v) })} />
           <Field label="RAAN" value={orbit.raan} unit="deg" type="number" onChange={v => updateOrbit({ raan: Number(v) })} />
-          <Field label="ARGUMENT OF PERIGEE" value={orbit.argp} unit="deg" type="number" onChange={v => updateOrbit({ argp: Number(v) })} />
-          <Field label="TRUE ANOMALY" value={orbit.nu} unit="deg" type="number" onChange={v => updateOrbit({ nu: Number(v) })} />
+          <Field label="Argument of perigee" value={orbit.argp} unit="deg" type="number" onChange={v => updateOrbit({ argp: Number(v) })} />
+          <Field label="True anomaly" value={orbit.nu} unit="deg" type="number" onChange={v => updateOrbit({ nu: Number(v) })} />
         </div>
         {issue && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>{issue}</span></div>}
         <div className="state-card">
-          <div><small>PERIGEE</small><b>{formatNumber(summary.rp - EARTH_RADIUS,1)} km</b></div>
-          <div><small>APOGEE</small><b>{formatNumber(summary.ra - EARTH_RADIUS,1)} km</b></div>
-          <div><small>PERIOD</small><b>{formatNumber(summary.period/60,3)} min</b></div>
-          <div><small>VELOCITY</small><b>{formatNumber(summary.speed,4)} km/s</b></div>
-          <div><small>ENERGY</small><b>{formatNumber(summary.energy,3)} km²/s²</b></div>
-          <div><small>ANGULAR MOMENTUM</small><b>{formatNumber(summary.h,1)} km²/s</b></div>
+          <div><small>Perigee</small><b>{formatNumber(summary.rp - EARTH_RADIUS,1)} km</b></div>
+          <div><small>Apogee</small><b>{formatNumber(summary.ra - EARTH_RADIUS,1)} km</b></div>
+          <div><small>Period</small><b>{formatNumber(summary.period/60,3)} min</b></div>
+          <div><small>Velocity</small><b>{formatNumber(summary.speed,4)} km/s</b></div>
+          <div><small>Energy</small><b>{formatNumber(summary.energy,3)} km²/s²</b></div>
+          <div><small>Angular momentum</small><b>{formatNumber(summary.h,1)} km²/s</b></div>
         </div>
       </Card>
       <Card title="Orbit presets" icon={<Settings2 size={17} />}>
@@ -656,8 +655,8 @@ function OrbitView({ orbit, issue, updateOrbit, maneuverAltitude, setManeuverAlt
     </Card>
     <Card title="Maneuver designer" icon={<Rocket size={17} />}>
       <div className="maneuver-grid">
-        <div><Field label="TARGET ALTITUDE" value={maneuverAltitude} unit="km" type="number" onChange={v => setManeuverAltitude(Number(v))} /><Field label="TARGET INCLINATION" value={maneuverInclination} unit="deg" type="number" onChange={v => setManeuverInclination(Number(v))} /></div>
-        <div className="maneuver-result"><small>ESTIMATED MANEUVER ΔV</small><b>{formatNumber(maneuver.totalDvMs,1)} m/s</b><span>Altitude transfer: {formatNumber(maneuver.radialDvMs,1)} m/s</span><span>Plane change: {formatNumber(maneuver.planeChangeDvMs,1)} m/s</span><span>Compare this requirement with available propulsion ΔV.</span></div>
+        <div><Field label="Target altitude" value={maneuverAltitude} unit="km" type="number" onChange={v => setManeuverAltitude(Number(v))} /><Field label="Target inclination" value={maneuverInclination} unit="deg" type="number" onChange={v => setManeuverInclination(Number(v))} /></div>
+        <div className="maneuver-result"><small>Estimated maneuver ΔV</small><b>{formatNumber(maneuver.totalDvMs,1)} m/s</b><span>Altitude transfer: {formatNumber(maneuver.radialDvMs,1)} m/s</span><span>Plane change: {formatNumber(maneuver.planeChangeDvMs,1)} m/s</span><span>Compare this requirement with available propulsion ΔV.</span></div>
       </div>
       <div className="callout"><Wrench size={15} /><span><b>Vector rule:</b> a burn changes velocity first. The new orbital elements are the consequence of that vector change. This is why the simulation and maneuver tools share one state model.</span></div>
     </Card>
@@ -667,7 +666,6 @@ function OrbitView({ orbit, issue, updateOrbit, maneuverAltitude, setManeuverAlt
 function SimulationView({ model, current, seconds, duration, running, setRunning, playback, setPlayback, setSeconds, mission, payload, spacecraft, orbit, footprintAngle, applyPreset, selectedPreset, updateOrbit, go }: { model: any[]; current: any; seconds: number; duration: number; running: boolean; setRunning: (v:boolean)=>void; playback:number; setPlayback:(v:number)=>void; setSeconds:(v:number)=>void; mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign; footprintAngle:number; applyPreset:(name:string, altitude:number, inclination:number)=>void; selectedPreset:string; updateOrbit:(p:Partial<OrbitDesign>)=>void; go:(v:View)=>void }) {
   const orbitMetrics = orbitalSummary(orbit);
   return <div className="page simulation-page">
-    <PageHeader eyebrow="05 · SIMULATION" title="Fly your spacecraft in simulation." text="The animation, telemetry and engineering results read from the same propagated state. The orbit turns steadily with Earth’s bulge (J2), as the pass times do. Drag, sunlight pressure, the Sun and Moon, and manoeuvres are left out." />
     <div className="simulation-grid">
       <div className="scene-wrap"><Earth3DScene model={model} current={current} seconds={seconds} name={mission.name} propagator="KEPLER" objectStatus="SIMULATED" missionType={mission.type} missionTarget={mission.target} payloadName={payload.name} payloadMassKg={payload.massKg} payloadPowerW={payload.powerW} spacecraftDryMassKg={spacecraft.dryMassKg} batteryWh={spacecraft.batteryWh} txPowerW={spacecraft.txPowerW} propellantKg={spacecraft.propellantKg} selectedPreset={selectedPreset} onApplyPreset={applyPreset} onUpdateOrbit={updateOrbit} onOpenMissionSetup={() => go('mission')} onOpenOrbitDesign={() => go('orbit')} footprintAngleDeg={footprintAngle} busWidthM={spacecraft.busWidthM} busHeightM={spacecraft.busHeightM} busDepthM={spacecraft.busDepthM} altitudeKm={orbit.altitudeKm} eccentricity={orbit.e} inclinationDeg={orbit.i} raanDeg={orbit.raan} argumentOfPerigeeDeg={orbit.argp} trueAnomalyDeg={orbit.nu} periodMin={orbitMetrics.period / 60} panelAreaM2={spacecraft.panelAreaM2} running={running} setRunning={setRunning} playback={playback} setPlayback={setPlayback} duration={duration} setSeconds={setSeconds} />
       </div>
@@ -676,12 +674,12 @@ function SimulationView({ model, current, seconds, duration, running, setRunning
       <div id="earth3d-ground-track-panel" className="earth3d-bottom-panel earth3d-ground-track-panel"><GroundTrackMap model={model} current={current} /></div>
       <Card title="Orbit Parameters" icon={<Orbit size={17} />}>
         <div className="earth3d-bottom-metrics">
-          <div><small>APOGEE</small><b>{formatNumber(orbitMetrics.ra - EARTH_RADIUS, 1)} km</b></div>
-          <div><small>PERIGEE</small><b>{formatNumber(orbitMetrics.rp - EARTH_RADIUS, 1)} km</b></div>
-          <div><small>INCLINATION</small><b>{formatNumber(orbit.i, 2)}°</b></div>
-          <div><small>ECCENTRICITY</small><b>{formatNumber(orbit.e, 4)}</b></div>
-          <div><small>PERIOD</small><b>{formatNumber(orbitMetrics.period / 60, 2)} min</b></div>
-          <div><small>SEMI-MAJOR AXIS</small><b>{formatNumber(orbit.a, 1)} km</b></div>
+          <div><small>Apogee</small><b>{formatNumber(orbitMetrics.ra - EARTH_RADIUS, 1)} km</b></div>
+          <div><small>Perigee</small><b>{formatNumber(orbitMetrics.rp - EARTH_RADIUS, 1)} km</b></div>
+          <div><small>Inclination</small><b>{formatNumber(orbit.i, 2)}°</b></div>
+          <div><small>Eccentricity</small><b>{formatNumber(orbit.e, 4)}</b></div>
+          <div><small>Period</small><b>{formatNumber(orbitMetrics.period / 60, 2)} min</b></div>
+          <div><small>Semi-major axis</small><b>{formatNumber(orbit.a, 1)} km</b></div>
         </div>
         <p className="earth3d-card-note">Average orbital elements at the scenario epoch. Earth’s bulge (J2) then turns the orbit.</p>
       </Card>
@@ -689,12 +687,12 @@ function SimulationView({ model, current, seconds, duration, running, setRunning
         <div className="earth3d-mission-info">
           <div className="earth3d-mission-identity"><b>{mission.name}</b><span>{mission.type} · {mission.target}</span></div>
           <div className="earth3d-mission-info-grid">
-            <div><small>PAYLOAD</small><b>{payload.name}</b><span>{formatNumber(payload.massKg, 2)} kg · {formatNumber(payload.powerW, 1)} W</span></div>
-            <div><small>SPACECRAFT DRY MASS</small><b>{formatNumber(spacecraft.dryMassKg, 2)} kg</b><span>Bus {spacecraft.busWidthM.toFixed(2)} × {spacecraft.busHeightM.toFixed(2)} × {spacecraft.busDepthM.toFixed(2)} m</span></div>
-            <div><small>FOOTPRINT / FOV</small><b>{formatNumber(footprintAngle, 3)}°</b><span>Payload FOV {formatNumber(payload.fovDeg, 1)}°</span></div>
-            <div><small>STATE PROVENANCE</small><b>SIMULATED · KEPLER + J2</b><span>Two-body orbit turned steadily by Earth’s bulge; Moon and visual bodies are not TLE-tracked objects.</span></div>
+            <div><small>Payload</small><b>{payload.name}</b><span>{formatNumber(payload.massKg, 2)} kg · {formatNumber(payload.powerW, 1)} W</span></div>
+            <div><small>Spacecraft dry mass</small><b>{formatNumber(spacecraft.dryMassKg, 2)} kg</b><span>Bus {spacecraft.busWidthM.toFixed(2)} × {spacecraft.busHeightM.toFixed(2)} × {spacecraft.busDepthM.toFixed(2)} m</span></div>
+            <div><small>Footprint / FOV</small><b>{formatNumber(footprintAngle, 3)}°</b><span>Payload FOV {formatNumber(payload.fovDeg, 1)}°</span></div>
+            <div><small>Where the position comes from</small><b>Simulated · Kepler + J2</b><span>Two-body orbit turned steadily by Earth’s bulge; the Moon and planets are drawings, not tracked objects.</span></div>
           </div>
-          <div className="earth3d-mission-info-footer"><span>SCENARIO EPOCH</span><b>{String(current?.time ?? '2026-01-01T00:00:00.000Z').slice(0, 19)} UTC</b><span>ECI → ECEF → WGS84</span></div>
+          <div className="earth3d-mission-info-footer"><span>Scenario epoch</span><b>{String(current?.time ?? '2026-01-01T00:00:00.000Z').slice(0, 19)} UTC</b><span>ECI → ECEF → WGS84</span></div>
         </div>
       </Card>
     </div>
@@ -787,7 +785,7 @@ function GroundTrackMap({ model, current }: { model: any[]; current: any }) {
         </svg>
       </div>
       <div className="ground-track-footer">
-        <span><i /> SAMPLED TRACK WITH J2 DRIFT</span>
+        <span><i /> Sampled track with J2 drift</span>
         <span>{points.length} samples · {segments.length} disconnected segment{segments.length === 1 ? '' : 's'}</span>
         <span><b style={{ color: '#f59e0b' }}>Dashed line: solar terminator</b> · Yellow marker: sub-solar point / spacecraft state</span>
         <span>Solar geometry: low-precision analytical model; not operational ephemeris</span>
@@ -806,29 +804,32 @@ function AnalysisView({ mission, orbit, geometry, power, thermal, comms, adcs, p
     { title: 'Communications', icon: <Radio size={17} />, status: comms.pass, metrics: [['Link margin', `${formatNumber(comms.marginDb,1)} dB`],['Daily capacity', `${formatNumber(comms.capacityGb,2)} GB`],['Data margin', `${formatNumber(comms.dataMarginGbPerDay,2)} GB/day`]], note: `Preliminary link budget at the lowest usable elevation, with ${formatNumber(comms.contactMinutesPerDay,1)} min of contact a day with ${comms.groundStation}.` },
   ];
   return <div className="page">
-    <PageHeader eyebrow="06 · ENGINEERING ANALYSIS" title="See where the spacecraft succeeds or fails." text="Every module consumes the mission, payload, spacecraft and orbit model. The models are labelled so students know what the numbers mean." />
-    <div className="analysis-banner"><div><b>CONNECTED ENGINEERING MODEL</b><span>Changing one design variable recalculates the dependent modules.</span></div><div><strong style={geometry.passesWithinRequirement ? undefined : { color: 'var(--red)' }}>{geometry.passesWithinRequirement ? 'MISSION GEOMETRY PASS' : 'MISSION GEOMETRY FAIL'}</strong><small>Target: {mission.target} · {orbit.altitudeKm} km</small></div></div>
+    <PageHeader title="Engineering Analysis" text="See where the spacecraft succeeds or fails. Every result comes from your mission, payload, spacecraft and orbit inputs." />
+    <div className="analysis-banner"><div><b>Connected engineering model</b><span>Changing one design variable recalculates the dependent modules.</span></div><div><strong style={geometry.passesWithinRequirement ? undefined : { color: 'var(--red)' }}>{geometry.passesWithinRequirement ? 'Mission geometry passes' : 'Mission geometry fails'}</strong><small>Target: {mission.target} · {orbit.altitudeKm} km</small></div></div>
     <div className="analysis-grid">{modules.map(module => <div className="analysis-card" key={module.title}><div className="analysis-card-head"><span>{module.icon}</span><b role="heading" aria-level={2}>{module.title}</b><em className={module.status ? 'status pass' : 'status fail'}>{module.status ? 'PASS' : 'FAIL'}</em></div>{module.metrics.map(([k,v]) => <div data-context-label={k} className="analysis-metric" key={k}><span className="result-label">{k}<HelpTip label={k} /></span><b>{v}</b></div>)}<p>{module.note}</p></div>)}</div>
-    <div className="coupling-card"><div className="panel-title"><RefreshCw size={16} /> DESIGN CHANGE → CONSEQUENCES</div><div className="coupling-flow" tabIndex={0} role="region" aria-label="How altitude affects the design"><span>Altitude {orbit.altitudeKm} km</span><ArrowRight size={15}/><span>Period {formatNumber(2*Math.PI*Math.sqrt(orbit.a**3/398600.4418)/60,2)} min</span><ArrowRight size={15}/><span>Footprint {formatNumber(geometry.footprintRadiusKm,1)} km</span><ArrowRight size={15}/><span>Revisit {formatNumber(geometry.revisitDays,2)} d</span></div></div>
+    <div className="coupling-card"><div className="panel-title"><RefreshCw size={16} /> Design change → consequences</div><div className="coupling-flow" tabIndex={0} role="region" aria-label="How altitude affects the design"><span>Altitude {orbit.altitudeKm} km</span><ArrowRight size={15}/><span>Period {formatNumber(2*Math.PI*Math.sqrt(orbit.a**3/398600.4418)/60,2)} min</span><ArrowRight size={15}/><span>Footprint {formatNumber(geometry.footprintRadiusKm,1)} km</span><ArrowRight size={15}/><span>Revisit {formatNumber(geometry.revisitDays,2)} d</span></div></div>
   </div>;
 }
 
 function VerificationView({ verification }: { verification: ReturnType<typeof systemVerification> }) {
   return <div className="page">
-    <PageHeader eyebrow="07 · VERIFICATION" title="Prove the design meets the requirements." text="A result is useful only when the requirement, calculated value, limit and model are visible together." />
-    <div className="verification-summary"><div><small>PASS</small><b>{verification.passCount}</b></div><div><small>FAIL</small><b>{verification.failCount}</b></div><div><small>TOTAL</small><b>{verification.checks.length}</b></div><div className="verification-note"><TriangleAlert size={17}/><span>Each failure is a design problem to investigate.</span></div></div>
+    <PageHeader title="Verification" text="A result is useful only when the requirement, calculated value, limit and model are visible together." />
+    <div className="verification-summary"><div><small>Pass</small><b>{verification.passCount}</b></div><div><small>Fail</small><b>{verification.failCount}</b></div><div><small>Total</small><b>{verification.checks.length}</b></div><div className="verification-note"><TriangleAlert size={17}/><span>Each failure is a design problem to investigate.</span></div></div>
     <VerificationTable checks={verification.checks} />
   </div>;
 }
 
+/** A check's number with its unit; the inputs check has no number, only yes or no. */
+function checkValue(value: number, unit: string) { return unit === 'bool' ? value ? 'Valid' : 'Not valid' : `${formatNumber(value, 3)} ${unit}`; }
+
 function VerificationTable({ checks }: { checks: ReturnType<typeof systemVerification>['checks'] }) {
-  return <div className="verification-table">{checks.map(check => <div className="verification-row" key={check.id}><div><small>{check.id}</small><b className="result-label">{check.name}<HelpTip label={check.name} /></b></div><span>{formatNumber(check.value,3)} {check.unit}</span><span>Limit {formatNumber(check.limit,3)} {check.unit}</span><strong className={check.pass ? 'pass-text' : 'fail-text'}>{check.pass ? 'PASS' : 'FAIL'}</strong></div>)}</div>;
+  return <div className="verification-table">{checks.map(check => <div className="verification-row" key={check.id}><div><small>{check.id}</small><b className="result-label">{check.name}<HelpTip label={check.name} /></b></div><span>{checkValue(check.value, check.unit)}</span><span>{check.unit === 'bool' ? 'All must be valid' : `Limit ${checkValue(check.limit, check.unit)}`}</span><strong className={check.pass ? 'pass-text' : 'fail-text'}>{check.pass ? 'PASS' : 'FAIL'}</strong></div>)}</div>;
 }
 
 function ReportView({ mission, payload, spacecraft, orbit, summary, geometry, verification, inputs, link, onExport, onPrint }: { mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign; summary: ReturnType<typeof orbitalSummary>; geometry: ReturnType<typeof missionGeometry>; verification: ReturnType<typeof systemVerification>; inputs: [string, string][]; link: string | null; onExport: () => void; onPrint: () => void }) {
   return <div className="page">
-    <PageHeader eyebrow="08 · DESIGN REPORT" title="A traceable preliminary spacecraft design." text="The report preserves inputs, assumptions, model fidelity, derived results and verification outcomes." action={<div className="report-actions"><button className="primary" onClick={onPrint}><Printer size={15}/> Print or save as PDF</button><button onClick={onExport}><Download size={15}/> Export report</button></div>} />
-    <div className="report-hero"><div><small>MISSION</small><h2>{mission.name}</h2><p>{mission.type} · {mission.target}</p></div><div><small>VERIFICATION</small><b>{verification.passCount}/{verification.checks.length}</b><span>requirements passing</span></div></div>
+    <PageHeader title="Design Report" text="The report preserves inputs, assumptions, model fidelity, derived results and verification outcomes." action={<div className="report-actions"><button className="primary" onClick={onPrint}><Printer size={15}/> Print or save as PDF</button><button onClick={onExport}><Download size={15}/> Export report</button></div>} />
+    <div className="report-hero"><div><small>Mission</small><h2>{mission.name}</h2><p>{mission.type} · {mission.target}</p></div><div><small>Verification</small><b>{verification.passCount}/{verification.checks.length}</b><span>requirements passing</span></div></div>
     <div className="report-grid">
       <Card title="Mission & payload" icon={<Target size={16}/>}><ReportRow k="Revisit requirement" v={`≤ ${mission.revisitDays} days`}/><ReportRow k="Lifetime" v={`${mission.lifetimeYears} years`}/><ReportRow k="Payload" v={payload.name}/><ReportRow k="Payload mass" v={`${payload.massKg} kg`}/><ReportRow k="Resolution requirement" v={`${payload.resolutionM} m`}/><ReportRow k="Estimated nadir GSD" v={`${formatNumber(verification.performance.gsdM,2)} m`}/></Card>
       <Card title="Orbit" icon={<Orbit size={16}/>}><ReportRow k="Altitude" v={`${orbit.altitudeKm} km`}/><ReportRow k="Inclination" v={`${orbit.i}°`}/><ReportRow k="Period" v={`${formatNumber(summary.period/60,3)} min`}/><ReportRow k="Perigee" v={`${formatNumber(summary.rp-EARTH_RADIUS,1)} km`}/><ReportRow k="Apogee" v={`${formatNumber(summary.ra-EARTH_RADIUS,1)} km`}/></Card>
@@ -838,7 +839,7 @@ function ReportView({ mission, payload, spacecraft, orbit, summary, geometry, ve
     <div className="report-section"><Card title="Requirement checks" icon={<Check size={16}/>}><VerificationTable checks={verification.checks} /></Card></div>
     <div className="report-section"><Card title="All inputs" icon={<Settings2 size={16}/>}><div className="report-inputs">{inputs.map(([k, v]) => <ReportRow key={k} k={k} v={v} />)}</div></Card></div>
     {link && <p className="print-only"><a href={link}>Open this mission in Aryaksha</a>. Printed {new Date().toLocaleDateString(undefined, { dateStyle: 'long' })}.</p>}
-    <div className="prototype-banner"><b>FUNCTIONAL PROTOTYPE</b><span>Educational preliminary mission-design software. Not flight-certified engineering software.</span></div><div className="report-disclaimer"><b>MODEL FIDELITY & ASSUMPTIONS</b><p>Keplerian propagation omits J2, drag, SRP and third-body gravity. Geometry is sampled over 48 h. Power, thermal, communications, ADCS and optical GSD are preliminary engineering models. Verification is requirement screening under declared assumptions, not flight certification.</p></div>
+    <div className="prototype-banner"><b>Study tool</b><span>Educational preliminary mission-design software. Not flight-certified engineering software.</span></div><div className="report-disclaimer"><b>Model fidelity & assumptions</b><p>Keplerian propagation omits J2, drag, SRP and third-body gravity. Geometry is sampled over 48 h. Power, thermal, communications, ADCS and optical GSD are preliminary engineering models. Verification is requirement screening under declared assumptions, not flight certification.</p></div>
   </div>;
 }
 
@@ -847,11 +848,11 @@ function InstructionsView(){
   const glossary=getGlossaryEntries();
   const filtered=glossary.filter(e=>[e.term,e.acronym||'',e.definition,e.calculation||'',e.why||''].join(' ').toLowerCase().includes(query.toLowerCase().trim()));
   return <div className="page">
-    <PageHeader eyebrow="09 · LEARNING SYSTEM" title="How Aryaksha works." text="The operating manual and engineering dictionary. Read this before changing parameters."/>
+    <PageHeader title="Instructions & Glossary" text="The operating manual and engineering dictionary. Read this before changing parameters."/>
     <div className="instruction-grid">
       <Card title="What this software is" icon={<BookOpen size={17}/>}>
-        <div className="prototype-banner"><b>FUNCTIONAL PROTOTYPE</b><span>Results support learning, concept studies and trade analysis. They are not flight-certified.</span></div>
-        <div className="instruction-copy"><p><b>Aryaksha is a functional prototype for preliminary spacecraft mission design.</b> It connects mission requirements, payload characteristics, spacecraft budgets, orbital mechanics, simulation, subsystem analysis and verification through one shared spacecraft model.</p><p>When you change an input, dependent engineering quantities are recalculated. The purpose is to teach why a design works, where it fails and which trade-offs caused the result.</p></div>
+        <div className="prototype-banner"><b>Study tool</b><span>Results support learning, concept studies and trade analysis. They are not flight-certified.</span></div>
+        <div className="instruction-copy"><p><b>Aryaksha is a study tool for early spacecraft mission design.</b> It connects mission requirements, payload characteristics, spacecraft budgets, orbital mechanics, simulation, subsystem analysis and verification through one shared spacecraft model.</p><p>When you change an input, dependent engineering quantities are recalculated. The purpose is to teach why a design works, where it fails and which trade-offs caused the result.</p></div>
       </Card>
       <Card title="The one mathematical source of truth" icon={<Cpu size={17}/>}><Flow items={['Mission requirements','Payload + spacecraft inputs','Orbit state','Physics calculations','Simulation state','Subsystem analyses','Verification + report']}/><div className="callout"><Info size={15}/><span><b>Traceability rule:</b> animation, telemetry and engineering views consume the same underlying model state.</span></div></Card>
     </div>
@@ -886,7 +887,7 @@ function InstructionsView(){
     <Card title={`Engineering dictionary · ${filtered.length} terms`} icon={<Search size={17}/>}><div className="glossary-search"><Search size={15}/><input aria-label="Search engineering definitions" placeholder="Search acronym, keyword or calculation…" value={query} onChange={e=>setQuery(e.target.value)}/></div><div className="glossary-grid">{filtered.map(e=><GlossaryRow key={e.term} entry={e}/>)}</div></Card>
   </div>;
 }
-function GlossaryRow({entry}:{entry:GlossaryEntry}){return <div className="glossary-row"><div className="glossary-term"><b>{entry.term}</b>{entry.acronym&&<small>{entry.acronym}</small>}</div><p>{entry.definition}</p>{entry.calculation&&<div><small>CALCULATION</small><span>{entry.calculation}</span></div>}{entry.why&&<div><small>WHY IT MATTERS</small><span>{entry.why}</span></div>}<div className="glossary-meta"><span>{entry.units||'N/A'}</span><span>{entry.fidelity||'Engineering definition'}</span></div></div>}
+function GlossaryRow({entry}:{entry:GlossaryEntry}){return <div className="glossary-row"><div className="glossary-term"><b>{entry.term}</b>{entry.acronym&&<small>{entry.acronym}</small>}</div><p>{entry.definition}</p>{entry.calculation&&<div><small>Calculation</small><span>{entry.calculation}</span></div>}{entry.why&&<div><small>Why it matters</small><span>{entry.why}</span></div>}<div className="glossary-meta"><span>{entry.units||'N/A'}</span><span>{entry.fidelity||'Engineering definition'}</span></div></div>}
 function HelpTip({ label }: { label: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
@@ -965,25 +966,21 @@ function ContextCoach({ view }: { view: View }) {
         aria-label={expanded ? 'Close Context Coach' : 'Open Context Coach'}
         onClick={() => setExpanded(value => !value)}
       >
-        <span className="coach-heading">
-          <span className="coach-kicker">Context Coach</span>
-          <strong>{active.term}</strong>
-        </span>
-        <span className="coach-toggle" aria-hidden="true">{expanded ? '−' : '+'}</span>
+        {expanded ? <><span className="coach-kicker">Context Coach</span><X size={18} aria-hidden="true" /></> : <CircleHelp size={20} aria-hidden="true" />}
       </button>
       {expanded && <div className="coach-body" id="context-coach-body">
         <div className="coach-location">
           <span className="coach-dot" />
           <span>{nav.find(item => item.id === view)?.label || 'Aryaksha'}</span>
-          {label && !manual && <small>POINTING AT: {label}</small>}
+          {label && !manual && <small>Pointing at: {label}</small>}
         </div>
         <div className="coach-title">
           <b>{active.term}</b>
           {active.acronym && <span>{active.acronym}</span>}
         </div>
         <p>{active.definition}</p>
-        {active.calculation && <div className="coach-section"><small>HOW IT WORKS</small><span>{active.calculation}</span></div>}
-        {active.why && <div className="coach-section"><small>WHY IT MATTERS</small><span>{active.why}</span></div>}
+        {active.calculation && <div className="coach-section"><small>How it works</small><span>{active.calculation}</span></div>}
+        {active.why && <div className="coach-section"><small>Why it matters</small><span>{active.why}</span></div>}
         <div className="coach-meta">
           <span>{active.units || 'N/A'}</span>
           <span>{active.fidelity || 'Engineering guidance'}</span>
@@ -1110,11 +1107,11 @@ function contextEntry(label: string | null, view: View): GlossaryEntry {
     'Design Search': { term: 'Design search', definition: 'Tries many combinations of orbit, camera, battery, solar panels and radio, and keeps the ones that pass the most checks.', calculation: 'Each combination runs through the same checks as Verification. Ties go to designs whose passes hold for 60 days and whose propellant lasts.', why: 'Improving one part of a spacecraft usually costs another. Comparing many designs shows those trades early.', fidelity: 'A set list of options per input, with round estimates for added mass; the best possible design may lie between them.' },
     Simulation: { term: 'Simulation workspace', definition: 'Propagates the spacecraft state through time and exposes that same state to the globe and telemetry.', calculation: 'The propagator produces position and velocity, then converts the state to Earth-fixed geographic coordinates.', why: 'The visualization and telemetry should always represent the same mathematical state.', fidelity: 'Two-body model with the steady turning from Earth’s bulge (J2); drag and other forces are not included.' },
     'Satellite Tracking': { term: 'Satellite tracking', definition: 'Tracks catalogue objects and predicts when they are visible from a ground station.', calculation: 'Two-line element sets are propagated with SGP4, then converted to azimuth, elevation and range.', why: 'Pass times and look angles determine when a station can observe or contact a satellite.', fidelity: 'Accuracy depends on the age and quality of the element set.' },
-    'Mission Analysis': { term: 'Orbital mission analysis', definition: 'Computes orbital metrics and a timestamped state vector through the hosted Orekit service.', calculation: 'Orekit numerically propagates the orbit under Newtonian central gravity.', why: 'An independent engine gives a check on the in-browser orbit model.', fidelity: 'Two-body only; no J2, drag, solar radiation pressure or third-body forces.' },
+    'Mission Analysis': { term: 'Orbital mission analysis', definition: 'Computes orbital metrics and a timestamped state vector with the Orekit orbit engine.', calculation: 'Orekit numerically propagates the orbit under Newtonian central gravity.', why: 'An independent engine gives a check on the in-browser orbit model.', fidelity: 'Two-body only; no J2, drag, solar radiation pressure or third-body forces.' },
     'Operations & Resources': { term: 'Mission operations and resources', definition: 'Schedules images and ground contacts, and follows battery, recorder and propellant through the plan.', calculation: 'Passes, contacts and eclipses are found on the propagated orbit. Battery and recorder are then integrated between events.', why: 'A design can pass on daily averages and still run out of battery, storage or contact time on a given day.', fidelity: 'Orbit with the steady turning from Earth’s bulge, cylindrical shadow and constant loads; not flight planning software.' },
     'Telemetry Intelligence': { term: 'Telemetry intelligence', definition: 'Checks a telemetry CSV for timing problems, missing data and unusual values.', calculation: 'Timestamps, cadence and missing fractions are validated, then each channel is screened for anomalies.', why: 'Data quality must be understood before telemetry is used to judge spacecraft health.', fidelity: 'Local screening; not calibrated fault diagnosis.' },
     'Fault Diagnosis': { term: 'Fault detection and isolation', acronym: 'FDI', definition: 'Finds which part of a spacecraft has failed by checking relations between its telemetry channels.', calculation: 'Each relation is learned from a healthy period. Faults are matched to the set of relations that break afterwards.', why: 'One fault can disturb many readings. Isolation separates the cause from its side effects, and a failed part from a failed sensor.', fidelity: 'Educational fault library; not validated on flight data.' },
-    'Advanced Orbital Dynamics': { term: 'Advanced orbital dynamics', definition: 'Propagates a state with selectable perturbation forces and compares it with a two-body reference.', calculation: 'A client-side RK4 step-doubling integrator applies the selected force models.', why: 'The difference shows how much each perturbation changes the orbit.', fidelity: 'Educational model; Sun and Moon vectors are illustrative fixed inputs.' },
+    'Advanced Orbital Dynamics': { term: 'Advanced orbital dynamics', definition: 'Propagates a state with selectable perturbation forces and compares it with a two-body reference.', calculation: 'A step-by-step (RK4) calculation in your browser applies the forces you select.', why: 'The difference shows how much each perturbation changes the orbit.', fidelity: 'Educational model; Sun and Moon vectors are illustrative fixed inputs.' },
     'Fleet & Constellation': { term: 'Fleet and constellation', definition: 'Several satellites arranged to serve places that one satellite cannot serve often enough.', calculation: 'A Walker pattern written T/P/F shares T satellites between P planes; F sets how far each plane is shifted from the last. Coverage counts the satellites in view of each place over time.', why: 'The number and arrangement of satellites set the longest wait for service, and how much one failure hurts.', units: 'satellites, hours', fidelity: 'Circular orbits with secular J2 drift; real fleets and close passes from public orbital elements, for study only.' },
     'Orbit Determination': { term: 'Orbit determination', definition: 'Estimates a satellite’s position and velocity, with their uncertainty, from range, angle and range-rate tracking.', calculation: 'Three position fixes give a first orbit. Weighted least squares then fits every observation, and an extended Kalman filter repeats the work one observation at a time.', why: 'Every prediction, manoeuvre and pass plan depends on knowing where the satellite is and how sure you are.', fidelity: 'Central gravity, J2 and simple drag; no light-time, refraction or station-bias corrections.' },
     'Engineering Analysis': { term: 'Engineering analysis', definition: 'Evaluates mission geometry and coupled subsystem budgets from the current design inputs.', calculation: 'ADCS, power, thermal, communications, propulsion and payload checks consume shared model inputs.', why: 'A coupled model shows how one design choice affects the other subsystems.', fidelity: 'Mixed analytical and preliminary subsystem models.' },
@@ -1122,19 +1119,19 @@ function contextEntry(label: string | null, view: View): GlossaryEntry {
     'Result Confidence': { term: 'Result confidence', definition: 'The range a result is likely to fall in, and the chance of passing a check, when the inputs are not known exactly.', calculation: 'The mission is calculated many times. Each time, every input is drawn at random from its own spread. This is called a Monte Carlo study.', why: 'A design that only just passes can fail once its real mass, power or orbit is known.', fidelity: 'Covers uncertainty in the inputs only, not errors in the models.' },
     'Saved Missions': { term: 'Saved missions', definition: 'Keeps designs in this browser and turns a design into a link that anyone can open.', calculation: 'The link carries every input. Results are calculated again when it is opened, so they always match the current models.', why: 'A design that can be reopened and passed on can be reviewed, compared and improved.', fidelity: 'Stored on this device only; there is no account or online copy.' },
     'Design Report': { term: 'Design report', definition: 'Packages the current requirements, inputs, derived results, assumptions and verification status.', calculation: 'Report values are read from the same shared model used by simulation and analysis.', why: 'Traceability makes a design study reproducible and reviewable.', fidelity: 'Study/report output; not flight certification.' },
-    'Instructions & Glossary': { term: 'On-board tutor & glossary', definition: 'Explains engineering terms, calculations, workflow and model limitations used throughout Aryaksha.', calculation: 'The Coach resolves the UI item under the cursor or keyboard focus to a canonical engineering definition.', why: 'The lab teaches the reasoning behind each result.', fidelity: 'Educational guidance layer.' },
+    'Instructions & Glossary': { term: 'On-board tutor & glossary', definition: 'Explains engineering terms, calculations, workflow and model limitations used throughout Aryaksha.', calculation: 'The Coach shows the definition of the item you point at or select with the keyboard.', why: 'The lab teaches the reasoning behind each result.', fidelity: 'Educational guidance layer.' },
     'Calculator & Reference': { term: 'Engineering calculator & reference', definition: 'Provides local calculations and reference material for independently checking engineering quantities.', calculation: 'Calculator outputs are independent checks; the simulation state remains the source of truth for propagated spacecraft state.', why: 'Independent reproduction is a core engineering practice.', fidelity: 'Educational reference tool.' }
   };
   return (page && (pageMap[page.label] || getGlossaryEntry(page.label))) || {
     term: label || 'Aryaksha',
-    definition: 'This item is part of the current mission-design workflow. Move over a labeled engineering field or result to see its canonical definition and calculation basis.',
+    definition: 'This item is part of the current mission-design workflow. Move over a labeled engineering field or result to see what it means and how it is calculated.',
     calculation: 'The Coach uses the same engineering glossary and shared model used by the application.',
     why: 'Context is provided so the displayed result can be interpreted before making a design decision.',
     fidelity: 'Educational guidance layer.'
   };
 }
 function ToolsView() {
-  return <div className="page"><PageHeader eyebrow="10 · TOOLS" title="Engineering tools without leaving the lab." text="Use the calculator to reproduce a number from the simulation. This is intentionally local and API-free." /><div className="tools-grid"><ScientificCalculator /><Card title="Reference model chain" icon={<Cpu size={17}/>}><Flow items={['Requirements','Inputs','Physics model','State vector','Derived quantities','Verification']} /><div className="reference-list"><p><b>Keplerian:</b> transparent two-body propagation.</p><p><b>SGP4:</b> available in the preserved tracking engine for TLE-based satellite analysis.</p><p><b>Coordinates:</b> ECI → ECEF → WGS84 latitude/longitude/altitude.</p><p><b>Traceability:</b> animation and result sheets should read from the same propagated state.</p></div></Card></div></div>;
+  return <div className="page"><PageHeader title="Calculator & Reference" text="Use the calculator to reproduce a number from the simulation. It runs entirely in your browser." /><div className="tools-grid"><ScientificCalculator /><Card title="Reference model chain" icon={<Cpu size={17}/>}><Flow items={['Requirements','Inputs','Physics model','State vector','Derived quantities','Verification']} /><div className="reference-list"><p><b>Keplerian:</b> transparent two-body propagation.</p><p><b>SGP4:</b> used on the Satellite Tracking page, with published orbital elements (TLEs).</p><p><b>Coordinates:</b> ECI → ECEF → WGS84 latitude/longitude/altitude.</p><p><b>Traceability:</b> the animation and the results use the same calculated orbit.</p></div></Card></div></div>;
 }
 
 function Card({ title, icon, children }: { title:string; icon:React.ReactNode; children:React.ReactNode }) { return <section data-context-label={title} className="card"><div className="card-head"><span>{icon}</span><b role="heading" aria-level={2}>{title}</b></div>{children}</section>; }

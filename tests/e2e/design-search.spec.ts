@@ -22,7 +22,7 @@ test('finds a better design, uses it and puts the old one back', async ({ page }
   await expect(page.getByText('Your mission now uses the design “Closest to yours”.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'In use now' })).toBeDisabled();
   await page.getByRole('button', { name: 'Open Verification' }).click();
-  await expect(page.locator('main')).toContainText('FAIL0');
+  await expect(page.locator('main')).toContainText('Fail0');
 
   await page.locator('aside.sidebar').getByRole('button', { name: 'Design Search', exact: true }).click();
   await expect(page.getByTestId('search-verdict')).toBeVisible();

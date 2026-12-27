@@ -31,7 +31,7 @@ for (const [label, hash] of [['Privacy Policy', '#privacy'], ['Terms of Service'
 
 test('leaving a legal page keeps the design and clears the address', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('MISSION NAME').fill('Footer test');
+  await page.getByLabel('Mission name').fill('Footer test');
   await page.locator('.sidebar').getByRole('button', { name: 'Payload', exact: true }).click();
   await legal(page).getByRole('link', { name: 'Terms of Service' }).click();
   await expect(page).toHaveTitle('Terms of Service | Aryaksha');
@@ -41,7 +41,7 @@ test('leaving a legal page keeps the design and clears the address', async ({ pa
   await legal(page).getByRole('link', { name: 'Privacy Policy' }).click();
   await expect(page).toHaveTitle('Privacy Policy | Aryaksha');
   await page.locator('.sidebar').getByRole('button', { name: 'Mission', exact: true }).click();
-  await expect(page.getByLabel('MISSION NAME')).toHaveValue('Footer test');
+  await expect(page.getByLabel('Mission name')).toHaveValue('Footer test');
   expect(new URL(page.url()).hash).toBe('');
 });
 
@@ -54,7 +54,7 @@ test('the browser stores and contacts only what the privacy policy names', async
     await button.click();
     await expect(page.locator('main h1').filter({ visible: true })).toBeVisible();
   }
-  await page.getByRole('button', { name: 'SAVE', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   const allowed = ['celestrak.org', 'assets.science.nasa.gov'];
   expect([...hosts].filter(host => !allowed.includes(host))).toEqual([]);
   const keys = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);

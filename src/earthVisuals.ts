@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { NIGHT_LIGHT_TWILIGHT_END, NIGHT_LIGHT_TWILIGHT_START } from './earth3dMath';
+import { TERRAIN_NORMAL_GLSL, TERRAIN_UNIFORMS_GLSL, type EarthDetail } from './earth3d/terrain';
 
 export function makeFallbackNightLightsTexture() {
   // A black 1x1 texture is intentionally used when NASA Black Marble cannot
@@ -191,16 +192,22 @@ const SEA_GLSL = `
     return 0.6 * seaNoise(p + drift) + 0.4 * seaNoise(p * 3.1 - drift * 2.0);
   }`;
 
-/** Earth's surface: city lights only at night, sunlight filtered by the air, and wind-roughened water. */
+/** Earth's surface: city lights only at night, sunlight filtered by the air, wind-roughened water, mountain relief and cloud shadows. */
 export function applyEarthSurface(
   material: THREE.MeshStandardMaterial,
   sunDirectionUniform: { value: THREE.Vector3 },
-  timeUniform: { value: number } = { value: 0 }
+  timeUniform: { value: number },
+  detail: EarthDetail
 ) {
+  if (detail.plain) material.defines = { ...material.defines, EARTH_PLAIN: '' };
   const newline = String.fromCharCode(10);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uEarthSunDirection = sunDirectionUniform;
     shader.uniforms.uSeaTime = timeUniform;
+    shader.uniforms.uRelief = detail.relief;
+    shader.uniforms.uRidges = detail.ridges;
+    shader.uniforms.uCloudCover = detail.clouds;
+    shader.uniforms.uCloudRotation = detail.cloudRotation;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       ['#include <common>', 'varying vec3 vEarthWorldNormal;', 'varying vec3 vEarthLocal;'].join(newline)
@@ -211,7 +218,7 @@ export function applyEarthSurface(
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <common>',
-      ['#include <common>', 'uniform vec3 uEarthSunDirection;', 'uniform float uSeaTime;', 'varying vec3 vEarthWorldNormal;', 'varying vec3 vEarthLocal;', AIR_GLSL, SEA_GLSL].join(newline)
+      ['#include <common>', 'uniform vec3 uEarthSunDirection;', 'uniform float uSeaTime;', 'varying vec3 vEarthWorldNormal;', 'varying vec3 vEarthLocal;', AIR_GLSL, SEA_GLSL, TERRAIN_UNIFORMS_GLSL].join(newline)
     );
     const maskedEmissive = [
       '#include <emissivemap_fragment>',
@@ -228,13 +235,15 @@ export function applyEarthSurface(
       '#include <roughnessmap_fragment>',
       ['#include <roughnessmap_fragment>', 'if (roughnessFactor < 0.9) roughnessFactor *= 0.86 + 0.28 * seaPatches(vEarthLocal * 14.0, uSeaTime);'].join(newline)
     );
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + TERRAIN_NORMAL_GLSL);
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_end>',
       ['#include <lights_fragment_end>',
-        'vec3 earthSunlight = sunlightThroughAir(1.0, dot(normalize(vEarthWorldNormal), normalize(uEarthSunDirection)));',
+        'vec3 earthSunlight = sunlightThroughAir(1.0, dot(normalize(vEarthWorldNormal), normalize(uEarthSunDirection)))',
+        '  * cloudShade(normalize(vEarthWorldNormal), normalize(uEarthSunDirection));',
         'reflectedLight.directDiffuse *= earthSunlight;',
         'reflectedLight.directSpecular *= earthSunlight;'].join(newline)
     );
   };
-  material.customProgramCacheKey = () => 'earth-surface-v4';
+  material.customProgramCacheKey = () => 'earth-surface-v5';
 }

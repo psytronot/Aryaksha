@@ -45,7 +45,7 @@ export default function SavedMissionsView({ design, savedId, unsaved, onSave, on
 
   return <div className="page">
     <div data-context-label="Saved Missions" className="page-header">
-      <div><small>SAVED MISSIONS</small><h1>Keep a design, or send it to someone.</h1><p>Saved missions stay in this browser, on this device. Clearing the browser’s data removes them. To keep one elsewhere or show it to someone, use its link.</p></div>
+      <div><h1>Saved Missions</h1><p>Saved missions stay in this browser, on this device. Clearing the browser’s data removes them. To keep one elsewhere or show it to someone, use its link.</p></div>
     </div>
 
     <div className="report-grid">

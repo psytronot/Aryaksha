@@ -375,8 +375,7 @@ export default function SatelliteTrackingView() {
     <div className="page sat-track-page">
       <div className="sat-track-heading">
         <div>
-          <small>ARYAKSHA · SATELLITE OPS</small>
-          <h1>Satellite tracking & pass planning</h1>
+          <h1>Satellite Tracking</h1>
           <p>Track catalog objects, inspect the sky from your station, estimate radio Doppler shift and export visibility windows.</p>
         </div>
         <a href="https://celestrak.org/" target="_blank" rel="noreferrer">Orbital data source <ExternalLink size={13} /></a>
@@ -385,8 +384,8 @@ export default function SatelliteTrackingView() {
       <div className="sat-track-banner">
         <Radio size={17} />
         <div>
-          <b>Aryaksha Tracking Engine · SGP4 / TLE</b>
-          <span>Original browser-native implementation using the existing orbital engine and public orbital elements. Radio hardware control and SDR decoding are not connected in this release.</span>
+          <b>Calculated in your browser with SGP4</b>
+          <span>Positions come from public orbital elements (TLEs). Aryaksha does not control a radio or decode signals.</span>
         </div>
       </div>
 
@@ -395,7 +394,7 @@ export default function SatelliteTrackingView() {
           <div className="card-head"><span><SatelliteIcon size={17} /></span><b role="heading" aria-level={2}>Satellite catalogue</b></div>
           <div className="sat-track-source-controls">
             <label className="sat-track-field">
-              <span>CATALOG GROUP</span>
+              <span>Catalog group</span>
               <select value={catalogGroup} onChange={event => {
                 const group = event.target.value as CatalogGroup;
                 setCatalogGroup(group);
@@ -411,12 +410,12 @@ export default function SatelliteTrackingView() {
           </div>
           <div className="sat-track-status"><span className={catalog.length ? 'sat-track-status-dot' : 'sat-track-status-dot amber'} />{catalogStatus}</div>
           <label className="sat-track-field sat-track-search">
-            <span>FIND AN OBJECT</span>
+            <span>Find an object</span>
             <div><Search size={14} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Filter by satellite name" /></div>
           </label>
           {catalog.length > 0 && (
             <label className="sat-track-field">
-              <span>SELECTED OBJECT · {catalogOptions.length.toLocaleString()} SHOWN</span>
+              <span>Selected object · {catalogOptions.length.toLocaleString()} shown</span>
               <select value={selected?.id || ''} onChange={event => {
                 setSelectedId(event.target.value);
                 setPasses([]);
@@ -428,17 +427,17 @@ export default function SatelliteTrackingView() {
           )}
           {tracking && (
             <div className="sat-track-stats">
-              <div><small>OBJECT</small><b>{tracking.name}</b></div>
-              <div><small>ELEMENT EPOCH</small><b>{formatIST(tracking.epoch)}</b></div>
-              <div><small>ELEMENT AGE</small><b className={tleAgeHours! > 72 ? 'sat-track-warning' : ''}>{tleAgeHours! < 1 ? Math.round(tleAgeHours! * 60) + ' min' : tleAgeHours!.toFixed(1) + ' h'}</b></div>
-              <div><small>PROPAGATOR</small><b>SGP4 / TEME</b></div>
+              <div><small>Object</small><b>{tracking.name}</b></div>
+              <div><small>Element epoch</small><b>{formatIST(tracking.epoch)}</b></div>
+              <div><small>Element age</small><b className={tleAgeHours! > 72 ? 'sat-track-warning' : ''}>{tleAgeHours! < 1 ? Math.round(tleAgeHours! * 60) + ' min' : tleAgeHours!.toFixed(1) + ' h'}</b></div>
+              <div><small>Propagator</small><b>SGP4 / TEME</b></div>
             </div>
           )}
           {tleAgeHours !== null && tleAgeHours > 72 && (
             <div className="sat-track-warning-panel">Orbital elements are over 72 hours old. Refresh before relying on pass timing.</div>
           )}
           <label className="sat-track-field">
-            <span>IMPORT TLE · NAME + TWO LINES</span>
+            <span>Import TLE · Name + two lines</span>
             <textarea rows={4} value={manualTle} onChange={event => setManualTle(event.target.value)} placeholder={'ISS (ZARYA)\n1 25544 …\n2 25544 …'} />
           </label>
           <button className="sat-track-secondary" onClick={useManualTle}>Load manual TLE</button>
@@ -448,29 +447,29 @@ export default function SatelliteTrackingView() {
         <section className="card">
           <div className="card-head"><span><MapPin size={17} /></span><b role="heading" aria-level={2}>Station & live look angles</b></div>
           <div className="sat-track-fields">
-            <label className="sat-track-field"><span>LATITUDE · DEG</span><input type="number" min="-90" max="90" step="0.0001" value={lat} onChange={event => setLat(event.target.value)} /></label>
-            <label className="sat-track-field"><span>LONGITUDE · DEG</span><input type="number" min="-180" max="180" step="0.0001" value={lon} onChange={event => setLon(event.target.value)} /></label>
-            <label className="sat-track-field"><span>HEIGHT · METRES</span><input type="number" min="-500" max="10000" step="1" value={heightM} onChange={event => setHeightM(event.target.value)} /></label>
-            <label className="sat-track-field"><span>MIN ELEVATION · DEG</span><input type="number" min="0" max="90" step="1" value={minElevation} onChange={event => setMinElevation(event.target.value)} /></label>
+            <label className="sat-track-field"><span>Latitude · deg</span><input type="number" min="-90" max="90" step="0.0001" value={lat} onChange={event => setLat(event.target.value)} /></label>
+            <label className="sat-track-field"><span>Longitude · deg</span><input type="number" min="-180" max="180" step="0.0001" value={lon} onChange={event => setLon(event.target.value)} /></label>
+            <label className="sat-track-field"><span>Height · metres</span><input type="number" min="-500" max="10000" step="1" value={heightM} onChange={event => setHeightM(event.target.value)} /></label>
+            <label className="sat-track-field"><span>Min elevation · deg</span><input type="number" min="0" max="90" step="1" value={minElevation} onChange={event => setMinElevation(event.target.value)} /></label>
           </div>
           <p className="sat-track-note">Default station: Bengaluru city centre. Enter your own coordinates for local pass predictions.</p>
           <div className="sat-track-look">
-            <div><small>AZIMUTH</small><b>{current ? current.azimuth.toFixed(1) + '°' : '–'}</b><span>{current ? compass(current.azimuth) : 'Waiting for orbital elements'}</span></div>
-            <div><small>ELEVATION</small><b className={current && current.elevation >= Number(minElevation) ? 'sat-track-visible' : ''}>{current ? current.elevation.toFixed(1) + '°' : '–'}</b><span>{current && current.elevation >= Number(minElevation) ? 'Above elevation mask' : 'Below elevation mask'}</span></div>
-            <div><small>SLANT RANGE</small><b>{current ? current.rangeKm.toFixed(1) + ' km' : '–'}</b><span>Station to object</span></div>
-            <div><small>SUBSATELLITE POINT</small><b>{current ? current.latitude.toFixed(2) + '°, ' + current.longitude.toFixed(2) + '°' : '–'}</b><span>Latitude / longitude</span></div>
+            <div><small>Azimuth</small><b>{current ? current.azimuth.toFixed(1) + '°' : '–'}</b><span>{current ? compass(current.azimuth) : 'Waiting for orbital elements'}</span></div>
+            <div><small>Elevation</small><b className={current && current.elevation >= Number(minElevation) ? 'sat-track-visible' : ''}>{current ? current.elevation.toFixed(1) + '°' : '–'}</b><span>{current && current.elevation >= Number(minElevation) ? 'Above elevation mask' : 'Below elevation mask'}</span></div>
+            <div><small>Slant range</small><b>{current ? current.rangeKm.toFixed(1) + ' km' : '–'}</b><span>Station to object</span></div>
+            <div><small>Subsatellite point</small><b>{current ? current.latitude.toFixed(2) + '°, ' + current.longitude.toFixed(2) + '°' : '–'}</b><span>Latitude / longitude</span></div>
           </div>
           <div className="sat-track-radio">
             <div className="card-head"><span><Waves size={16} /></span><b role="heading" aria-level={2}>Radio Doppler estimate</b></div>
-            <label className="sat-track-field"><span>NOMINAL FREQUENCY · MHz</span><input type="number" min="0.001" step="0.001" value={frequencyMHz} onChange={event => setFrequencyMHz(event.target.value)} /></label>
+            <label className="sat-track-field"><span>Nominal frequency · MHz</span><input type="number" min="0.001" step="0.001" value={frequencyMHz} onChange={event => setFrequencyMHz(event.target.value)} /></label>
             <div className="sat-track-doppler-grid">
-              <div><small>RANGE RATE</small><b>{current ? (current.rangeRateKmS >= 0 ? '+' : '') + current.rangeRateKmS.toFixed(3) + ' km/s' : '–'}</b></div>
-              <div><small>EXPECTED SHIFT</small><b className={current && current.dopplerHz >= 0 ? 'sat-track-visible' : ''}>{current ? (current.dopplerHz >= 0 ? '+' : '') + current.dopplerHz.toFixed(0) + ' Hz' : '–'}</b></div>
-              <div className="sat-track-doppler-wide"><small>EXPECTED RECEIVED FREQUENCY</small><b>{current && frequency > 0 ? (frequency + current.dopplerHz / 1e6).toFixed(6) + ' MHz' : '–'}</b></div>
+              <div><small>Range rate</small><b>{current ? (current.rangeRateKmS >= 0 ? '+' : '') + current.rangeRateKmS.toFixed(3) + ' km/s' : '–'}</b></div>
+              <div><small>Expected shift</small><b className={current && current.dopplerHz >= 0 ? 'sat-track-visible' : ''}>{current ? (current.dopplerHz >= 0 ? '+' : '') + current.dopplerHz.toFixed(0) + ' Hz' : '–'}</b></div>
+              <div className="sat-track-doppler-wide"><small>Expected received frequency</small><b>{current && frequency > 0 ? (frequency + current.dopplerHz / 1e6).toFixed(6) + ' MHz' : '–'}</b></div>
             </div>
             <p className="sat-track-note">First-order geometric estimate from range change. Receiver tuning, radio hardware and signal acquisition are not controlled by this page.</p>
           </div>
-          <div className="sat-track-clock"><Clock3 size={14} /> LIVE UTC <b>{now.toISOString().replace('T', ' ').slice(0, 19)} Z</b><span>{formatIST(now, true)}</span></div>
+          <div className="sat-track-clock"><Clock3 size={14} /> Live UTC <b>{now.toISOString().replace('T', ' ').slice(0, 19)} Z</b><span>{formatIST(now, true)}</span></div>
           <button className="sat-track-button sat-track-wide" onClick={runPrediction} disabled={!tracking || predicting}>
             <Target size={14} />{predicting ? 'Computing pass windows…' : 'Predict next 24 hours'}
           </button>
@@ -480,7 +479,7 @@ export default function SatelliteTrackingView() {
       {error && <div className="sat-track-error" role="alert"><Activity size={15} /><span>{error}</span></div>}
 
       <section className="card sat-track-visual-card">
-        <div className="card-head"><span><Globe2 size={17} /></span><b role="heading" aria-level={2}>Orbital visualizer</b><small className="sat-track-count">SGP4 · NEXT 90 MIN</small></div>
+        <div className="card-head"><span><Globe2 size={17} /></span><b role="heading" aria-level={2}>Orbital visualizer</b><small className="sat-track-count">SGP4 · Next 90 min</small></div>
         <p className="sat-track-note">Live Earth-fixed ground track for the selected object. The line is split at the date line to avoid a false wraparound across the map.</p>
         <div className="sat-track-world-wrap">
           <svg className="sat-track-world" viewBox="0 0 720 360" role="img" aria-label="Equirectangular Earth map with predicted satellite ground track and ground station">
@@ -499,11 +498,11 @@ export default function SatelliteTrackingView() {
             </g>
             {currentMapPoint && <g className="sat-track-world-current"><circle cx={currentMapPoint.x} cy={currentMapPoint.y} r="9" /><circle cx={currentMapPoint.x} cy={currentMapPoint.y} r="3.2" /><title>Current subsatellite point</title></g>}
             <g className="sat-track-world-station"><circle cx={stationMapPoint.x} cy={stationMapPoint.y} r="7" /><circle cx={stationMapPoint.x} cy={stationMapPoint.y} r="2.2" /><title>Ground station</title></g>
-            <g className="sat-track-world-labels"><text x="10" y="17">90°N</text><text x="10" y="197">0°</text><text x="10" y="352">90°S</text><text x="360" y="350" textAnchor="middle">0° LONGITUDE</text></g>
+            <g className="sat-track-world-labels"><text x="10" y="17">90°N</text><text x="10" y="197">0°</text><text x="10" y="352">90°S</text><text x="360" y="350" textAnchor="middle">0° Longitude</text></g>
           </svg>
         </div>
         <div className="sat-track-world-legend"><span><i className="sat-track-world-line" /> Predicted ground track</span><span><i className="sat-track-world-current-key" /> Current satellite subpoint</span><span><i className="sat-track-world-station-key" /> Ground station</span></div>
-        <div className="sat-track-timeline-head"><div><b>24-hour visibility timeline</b><span>{passes.length ? passes.length + ' predicted pass' + (passes.length === 1 ? '' : 'es') : 'Run pass prediction to populate windows'}</span></div><small>RELATIVE TO NOW · IST TABLE BELOW</small></div>
+        <div className="sat-track-timeline-head"><div><b>24-hour visibility timeline</b><span>{passes.length ? passes.length + ' predicted pass' + (passes.length === 1 ? '' : 'es') : 'Run pass prediction to populate windows'}</span></div><small>Relative to now · IST table below</small></div>
         <svg className="sat-track-timeline" viewBox="0 0 720 96" role="group" aria-label="24-hour timeline of predicted satellite passes">
           {timelineTicks.map(hour => <g key={hour}><line x1={hour / 24 * 720} y1="12" x2={hour / 24 * 720} y2="76" className="sat-track-timeline-grid" /><text x={hour / 24 * 720} y="91" textAnchor={hour === 0 ? 'start' : hour === 24 ? 'end' : 'middle'}>{String(hour).padStart(2, '0') + ':00'}</text></g>)}
           <line x1="0" y1="44" x2="720" y2="44" className="sat-track-timeline-base" />
@@ -530,14 +529,14 @@ export default function SatelliteTrackingView() {
           ) : (
             <>
               <label className="sat-track-field">
-                <span>PASS PREVIEW</span>
+                <span>Pass preview</span>
                 <select value={selectedPassIndex} onChange={event => setSelectedPassIndex(Number(event.target.value))}>
                   {passes.map((pass, index) => <option key={pass.aos.toISOString()} value={index}>Pass {String(index + 1).padStart(2, '0')} · {formatIST(pass.aos)} · peak {pass.maxElevation.toFixed(0)}°</option>)}
                 </select>
               </label>
               <div className="sat-track-table-wrap" tabIndex={0} role="region" aria-label="Predicted passes">
                 <table className="sat-track-table">
-                  <thead><tr><th>#</th><th>AOS · IST</th><th>PEAK</th><th>PEAK · IST</th><th>LOS · IST</th><th>DURATION</th></tr></thead>
+                  <thead><tr><th>#</th><th>AOS · IST</th><th>Peak</th><th>Peak · IST</th><th>LOS · IST</th><th>Duration</th></tr></thead>
                   <tbody>{passes.map((pass, index) => (
                     <tr key={pass.aos.toISOString()} className={selectedPassIndex === index ? 'selected' : ''} onClick={() => setSelectedPassIndex(index)}>
                       <td>{String(index + 1).padStart(2, '0')}</td>

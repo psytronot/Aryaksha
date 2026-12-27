@@ -55,7 +55,7 @@ test('desktop Simulation reaches every workspace', async ({ page }) => {
     await expect(drawer.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
   }
   await drawer.getByRole('button', { name: 'Satellite Tracking', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /Satellite tracking & pass planning/i })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Satellite Tracking', exact: true })).toBeVisible();
   await expect(drawer).toBeHidden();
   await expect(page.locator('.sidebar')).toBeVisible();
 });

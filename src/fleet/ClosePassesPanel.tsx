@@ -88,8 +88,8 @@ export default function ClosePassesPanel({ orbit }: { orbit: OrbitDesign }) {
     <Card title="Your orbit against real satellites" icon={<Radar size={17} />}>
       <p className="fleet-lead">Your design orbits at {km(orbit.altitudeKm)}, tilted {orbit.i.toFixed(1)}°. This places it there now and finds the real satellites that come nearest.</p>
       <div className="field-grid">
-        <Choice label="TIME AHEAD" value={days} options={[1, 3, 7].map(value => ({ value, label: value === 1 ? '1 day' : `${value} days` }))} onChange={setDays} />
-        <Choice label="SHOW PASSES WITHIN" value={limitKm} options={[10, 25, 50, 100].map(value => ({ value, label: `${value} km` }))} onChange={setLimitKm} />
+        <Choice label="Time ahead" value={days} options={[1, 3, 7].map(value => ({ value, label: value === 1 ? '1 day' : `${value} days` }))} onChange={setDays} />
+        <Choice label="Show passes within" value={limitKm} options={[10, 25, 50, 100].map(value => ({ value, label: `${value} km` }))} onChange={setLimitKm} />
       </div>
       <div className="fleet-actions">
         <button type="button" className="fleet-main" disabled={!!busy} onClick={() => void find()}>{busy && <ButtonProgress fraction={busy.fraction} />}<Radar size={15} /> Find close passes</button>

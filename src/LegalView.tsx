@@ -85,7 +85,7 @@ const INTRO: Record<LegalPage, string> = {
 
 export default function LegalView({ page }: { page: LegalPage }) {
   return <div className="page">
-    <div className="page-header"><div><small>LAST UPDATED {UPDATED.toUpperCase()}</small><h1>{LEGAL_PAGES[page]}</h1><p>{INTRO[page]}</p></div></div>
+    <div className="page-header"><div><h1>{LEGAL_PAGES[page]}</h1><p>{INTRO[page]} Last updated {UPDATED}.</p></div></div>
     <article className="card legal-copy">{page === 'privacy' ? <Privacy /> : <Terms />}</article>
   </div>;
 }

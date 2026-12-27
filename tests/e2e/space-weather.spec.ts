@@ -16,7 +16,7 @@ test('the propellant budget stays cautious under a quiet Sun, and can follow liv
   const drag = async () => Number.parseFloat(await card.locator('.stat-row').filter({ hasText: 'against drag' }).locator('b').innerText());
   await expect(card.getByRole('status')).toContainText(/^Using medium solar activity .*81-day averages to 25 December 2026/);
   const cautious = await drag();
-  await card.getByLabel('AIR DENSITY').selectOption('live');
+  await card.getByLabel('Air density').selectOption('live');
   await expect(card.getByRole('status')).toContainText(/^Live space weather/);
   expect(await drag()).toBeLessThan(cautious / 1.5);
 });

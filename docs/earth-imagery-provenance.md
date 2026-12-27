@@ -8,6 +8,16 @@
 - Source image: https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/january/world.topo.bathy.200401.3x5400x2700.jpg
 - Requested credit: **NASA Earth Observatory**. NASA's Blue Marble page asks users to credit NASA Earth Observatory.
 
+## Mountain relief — USGS GMTED2010 and NOAA ETOPO1
+
+- File: `public/earth/relief.webp` (2,048 × 1,024, about 200 KB), served by the app itself. It holds land slopes, not heights.
+- Source: Terrain Tiles on the AWS Open Data registry (https://registry.opendata.aws/terrain-tiles/), zoom 4. According to the tile documentation (https://github.com/tilezen/joerd/blob/master/docs/data-sources.md), land at that zoom is GMTED2010 and sea is ETOPO1.
+- Credit: **GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1, U.S. National Oceanic and Atmospheric Administration.** Both are public domain.
+- Rebuild with `python3 tools/earth-relief/build.py <folder>`. It is free and needs no account.
+- The slopes only change the shading, 10 times stronger than real, and the ground stays a sphere. They fade out between 80° and 84° latitude, where the source ends.
+- Ridges finer than the data (about 20 km) come from ridged noise and appear only where the data shows rugged ground. They are illustrative and are left out on computers without a graphics card.
+- If the file cannot load, the globe stays smooth.
+
 ## Night lights — NASA Black Marble
 
 - Product: 2016 Color global night-lights map, 0.1° grid (3,600 × 1,800 pixels); the browser downsamples the GPU texture to 2,048 × 1,024.

@@ -19,9 +19,9 @@ test.beforeEach(async ({ page }) => {
 
 test('a mission can be saved, reopened after a reload, copied and deleted', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('MISSION NAME').fill('Monsoon Watch');
-  await page.getByLabel('REVISIT REQUIREMENT').fill('3');
-  await page.getByRole('button', { name: 'SAVE', exact: true }).click();
+  await page.getByLabel('Mission name').fill('Monsoon Watch');
+  await page.getByLabel('Revisit requirement').fill('3');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Monsoon Watch saved in this browser.')).toBeVisible();
 
   await page.reload();
@@ -45,10 +45,10 @@ test('a mission can be saved, reopened after a reload, copied and deleted', asyn
 test('a link opens the same mission in another browser', async ({ page, browser, context, baseURL }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
-  await page.getByLabel('MISSION NAME').fill('कृषि <img src=x onerror=alert(1)>');
+  await page.getByLabel('Mission name').fill('कृषि <img src=x onerror=alert(1)>');
   await open(page, 'Orbit & Maneuver');
-  await page.getByLabel('ALTITUDE', { exact: true }).fill('612');
-  await page.getByRole('button', { name: 'COPY LINK', exact: true }).click();
+  await page.getByLabel('Altitude', { exact: true }).fill('612');
+  await page.getByRole('button', { name: 'Copy link', exact: true }).click();
   await expect(page.getByText('Link copied.')).toBeVisible();
   const link = await page.evaluate(() => navigator.clipboard.readText());
   await open(page, 'Saved Missions');
@@ -67,7 +67,7 @@ test('a link opens the same mission in another browser', async ({ page, browser,
   await expect(other.locator('.report-hero')).toContainText('कृषि');
   await open(other, 'Mission');
   expect(new URL(other.url()).hash).not.toBe('');
-  await other.getByLabel('MISSION NAME').fill('Mine now');
+  await other.getByLabel('Mission name').fill('Mine now');
   await expect.poll(() => new URL(other.url()).hash).toBe('');
   expect(requested.length).toBeGreaterThan(0);
   await other.context().close();
@@ -78,7 +78,7 @@ test('a link never replaces unsaved work without asking', async ({ page }) => {
   await open(page, 'Saved Missions');
   const link = await linkField(page).inputValue();
   await open(page, 'Mission');
-  await page.getByLabel('MISSION NAME').fill('My work');
+  await page.getByLabel('Mission name').fill('My work');
   const paste = () => page.evaluate(address => { window.location.hash = new URL(address).hash; }, link);
   await paste();
   await expect(page.getByRole('alert')).toContainText('Your changes to My work are not saved');
@@ -115,7 +115,7 @@ test('damaged links are refused and extreme ones do not break any workspace', as
       await open(page, workspace);
       await expect(page.locator('.main h1').first(), `${name}: ${workspace}`).toBeVisible({ timeout: 20_000 });
     }
-    await page.getByRole('button', { name: 'RUN MISSION' }).click();
+    await page.getByRole('button', { name: 'Run mission' }).click();
     await expect(page.locator('.earth3d-canvas canvas'), name).toBeVisible();
   }
   expect(errors).toEqual([]);
@@ -123,8 +123,8 @@ test('damaged links are refused and extreme ones do not break any workspace', as
 
 test('an input that cannot be stored is explained instead of saved', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('MAX MASS').fill('-5');
-  await page.getByRole('button', { name: 'SAVE', exact: true }).click();
+  await page.getByLabel('Max mass').fill('-5');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('The mission was not saved. Max mass must be between 0 and 1,000,000 kg.');
 });
 
@@ -145,7 +145,7 @@ test('the report downloads as text with a working link, and prints without the a
 test('saved missions and the report have no serious accessibility problems', async ({ page }) => {
   const axeSource = readFileSync('node_modules/axe-core/axe.min.js', 'utf8');
   await page.goto('/');
-  await page.getByRole('button', { name: 'SAVE', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   for (const workspace of ['Saved Missions', 'Design Report']) {
     await open(page, workspace);
     await expect(page.locator('.page-header h1')).toBeVisible();

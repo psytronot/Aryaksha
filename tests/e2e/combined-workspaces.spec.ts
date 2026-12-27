@@ -22,8 +22,8 @@ test('radio settings reach every page and survive a share link', async ({ page, 
   await page.goto('/');
   const before = await linkMargin(page);
   await open(page, 'Spacecraft');
-  await page.getByLabel('CODING GAIN', { exact: true }).fill('7');
-  await page.getByLabel('POINTING LOSS', { exact: true }).fill('2');
+  await page.getByLabel('Coding gain', { exact: true }).fill('7');
+  await page.getByLabel('Pointing loss', { exact: true }).fill('2');
   expect(await linkMargin(page)).toBeCloseTo(before + 5, 1);
 
   await open(page, 'Design Search');
@@ -32,8 +32,8 @@ test('radio settings reach every page and survive a share link', async ({ page, 
   await expect(page.getByTestId('search-verdict')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Use this design' }).first().click();
   await open(page, 'Spacecraft');
-  await expect(page.getByLabel('CODING GAIN', { exact: true })).toHaveValue('7');
-  await expect(page.getByLabel('POINTING LOSS', { exact: true })).toHaveValue('2');
+  await expect(page.getByLabel('Coding gain', { exact: true })).toHaveValue('7');
+  await expect(page.getByLabel('Pointing loss', { exact: true })).toHaveValue('2');
 
   await open(page, 'Saved Missions');
   const link = await page.getByLabel('Link to this mission').inputValue();

@@ -5,6 +5,7 @@ import { FLY_THROUGH_SECONDS, flyThroughPose, flyThroughShots } from '../src/ear
 import { placeLabels } from '../src/earth3d/partLabels';
 import { STAR_COUNT, starAt, starDirection, sunlitFraction } from '../src/earth3d/sky';
 import { spacecraftParts } from '../src/earth3d/spacecraft';
+import { RELIEF_MAX_SLOPE, reliefSlope, ridgedNoise } from '../src/earth3d/terrain';
 import { pathPositionAt } from '../src/earth3d/trail';
 import { orbitFromAltitude } from '../src/engineering';
 import { propagateState } from '../src/orbit';
@@ -106,5 +107,25 @@ describe('Take apart', () => {
         expect(rows[2] - rows[1]).toBeGreaterThanOrEqual(48);
       }
     }
+  });
+});
+
+describe('Mountain relief', () => {
+  it('reads flat ground and both slope directions from the packed map', () => {
+    expect(reliefSlope(128)).toBeCloseTo(0, 12);
+    expect(reliefSlope(255)).toBeCloseTo(RELIEF_MAX_SLOPE, 12);
+    expect(reliefSlope(1)).toBeCloseTo(-RELIEF_MAX_SLOPE, 12);
+  });
+  it('makes ridges that repeat without a seam', () => {
+    let highest = 0;
+    for (let i = 0; i < 40; i += 1) {
+      const y = i / 40;
+      expect(ridgedNoise(0, y)).toBeCloseTo(ridgedNoise(1, y), 8);
+      expect(ridgedNoise(y, 0)).toBeCloseTo(ridgedNoise(y, 1), 8);
+      highest = Math.max(highest, ridgedNoise(y, 0.37));
+      expect(ridgedNoise(y, 0.37)).toBeGreaterThanOrEqual(0);
+    }
+    expect(highest).toBeLessThanOrEqual(1);
+    expect(highest).toBeGreaterThan(0.3);
   });
 });

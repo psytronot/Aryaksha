@@ -35,15 +35,15 @@ test('finds a constellation that meets the mission revisit and shows the effect 
 
 test('explains inputs that cannot work and marks old results', async ({ page }) => {
   await open(page);
-  await page.getByLabel('ORBITAL PLANES', { exact: true }).fill('3');
+  await page.getByLabel('Orbital planes', { exact: true }).fill('3');
   await expect(page.getByRole('alert')).toContainText('cannot be shared equally');
   await expect(page.getByRole('button', { name: 'Check coverage' })).toBeDisabled();
-  await page.getByLabel('SATELLITES', { exact: true }).fill('6');
+  await page.getByLabel('Satellites', { exact: true }).fill('6');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByText('The settings have changed.')).toBeVisible();
   await page.getByRole('button', { name: 'Check coverage' }).click();
   await expect(page.getByText('The settings have changed.')).toHaveCount(0);
-  await page.getByLabel('PLACE TO SERVE', { exact: true }).first().fill('Atlantis');
+  await page.getByLabel('Place to serve', { exact: true }).first().fill('Atlantis');
   await expect(page.getByRole('alert')).toContainText('Enter latitude, longitude');
 });
 
@@ -56,7 +56,7 @@ test('reads a real fleet, and a failed load never keeps the previous one', async
   await page.getByRole('button', { name: 'Count for the next 24 hours' }).click();
   await expect(page.getByTestId('fleet-overhead')).toContainText('on average');
 
-  await page.getByLabel('FLEET', { exact: true }).selectOption('galileo');
+  await page.getByLabel('Fleet', { exact: true }).selectOption('galileo');
   await page.getByRole('button', { name: 'Load fleet' }).click();
   await expect(page.getByRole('alert')).toContainText('could not be reached');
   await expect(page.getByTestId('fleet-summary')).toHaveCount(0);
@@ -84,7 +84,7 @@ test('finds real satellites that pass near the design, and keeps working while i
   await expect(results).toContainText('Reach your height1');
   await expect(page.getByRole('table').filter({ hasText: 'Data age then' }).getByRole('row')).toHaveCount(2);
 
-  await page.getByLabel('SHOW PASSES WITHIN', { exact: true }).selectOption('10');
+  await page.getByLabel('Show passes within', { exact: true }).selectOption('10');
   await expect(page.getByText('The settings have changed. Find close passes again')).toBeVisible();
   await page.getByRole('button', { name: 'Find close passes' }).click();
   await expect(page.getByText('The settings have changed.')).toHaveCount(0);
@@ -94,7 +94,7 @@ test('finds real satellites that pass near the design, and keeps working while i
   const many = [HEADER, ...Array.from({ length: 20000 }, (_, k) => near(k + 1))].join('\n');
   await page.getByLabel('Use a saved list').setInputFiles({ name: 'many.csv', mimeType: 'text/csv', buffer: Buffer.from(many) });
   await expect(page.getByText('Using many.csv, with 20,000 satellites.')).toBeVisible();
-  await page.getByLabel('TIME AHEAD', { exact: true }).selectOption('7');
+  await page.getByLabel('Time ahead', { exact: true }).selectOption('7');
   await page.getByRole('button', { name: 'Find close passes' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Comparing with 20,000 satellites' })).toBeVisible();
   await page.getByRole('tab', { name: 'Design a constellation' }).click();
