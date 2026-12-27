@@ -435,7 +435,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       const sun = new THREE.DirectionalLight(0xffffff, SUNLIGHT);
       scene.add(ambient, sun, sun.target);
       const softwareRenderer = usesSoftwareRenderer(renderer.getContext());
-      // Computers without a graphics card get a lighter picture: no part shadows, fine ridges, cloud shadows or fly-through finish.
+      // Computers without a graphics card get a lighter picture: no part shadows, worn edges, fine ridges, cloud shadows or fly-through finish.
       renderer.shadowMap.enabled = !softwareRenderer;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       // Only the spacecraft casts shadows, so the map is redrawn just when it is large enough to see them.
@@ -607,10 +607,10 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       // Blurring the whole picture is too slow without a graphics card, and moving pictures are what reduced motion asks to avoid.
       const film = softwareRenderer ? null : createFilmFinish(earthRadius);
       const buildSpacecraft = (choice: string): SpacecraftModel => choice === 'iss'
-        ? createSpacecraft('iss', designRef.current)
+        ? createSpacecraft('iss', designRef.current, softwareRenderer)
         : choice === 'design'
-          ? createSpacecraft('design', designRef.current)
-          : createSpacecraft('reference', REFERENCE_SPACECRAFT[choice] ?? designRef.current);
+          ? createSpacecraft('design', designRef.current, softwareRenderer)
+          : createSpacecraft('reference', REFERENCE_SPACECRAFT[choice] ?? designRef.current, softwareRenderer);
       let satellite = buildSpacecraft(selectedSatelliteRef.current);
       let builtFrom = JSON.stringify(designRef.current);
       const trail = createTrail(scale);

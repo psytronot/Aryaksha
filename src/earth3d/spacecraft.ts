@@ -184,7 +184,7 @@ function buildDesign(design: SpacecraftDesign, u: number, m: Materials, cells: T
     skin.add(scatter(new THREE.SphereGeometry(rail * 0.13, 12, 8), m.brassPale, studs));
     if (z === 1 && design.missionName?.trim()) {
       // On the side that faces away from Earth, so it is in view from above.
-      const wide = Math.min(w * 0.72, h * 0.8), decal = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide / 4), new THREE.MeshStandardMaterial({ map: nameDecal(design.missionName), roughness: 0.6, transparent: true, side: THREE.DoubleSide }));
+      const wide = Math.min(w * 0.72, h * 0.8), decal = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide / 4), new THREE.MeshStandardMaterial({ map: nameDecal(design.missionName), roughness: 0.6, transparent: true }));
       decal.name = 'Mission name';
       decal.position.set(0, -h * 0.1, rail * 1.1);
       skin.add(decal);
@@ -419,12 +419,13 @@ function wornFrame(ivory: THREE.MeshStandardMaterial, sunlit: { value: number })
   return material;
 }
 
-export function createSpacecraft(kind: SpacecraftKind, design: SpacecraftDesign) {
+export function createSpacecraft(kind: SpacecraftKind, design: SpacecraftDesign, plain = false) {
   const materials = createMaterials();
   // Blue-black multi-junction cells under cover glass.
   const cells = new THREE.MeshPhysicalMaterial({ color: '#1f3278', map: cellTexture(), metalness: 0.45, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06 });
   const sunlit = { value: 1 };
-  const frame = wornFrame(materials.ivory, sunlit);
+  // The worn edges need a shader of their own, which is slow to prepare without a graphics card.
+  const frame = plain ? materials.ivory : wornFrame(materials.ivory, sunlit);
   const exaggeration = kind === 'iss' ? ISS_EXAGGERATION : SPACECRAFT_EXAGGERATION;
   const unitsPerMetre = EARTH_UNITS_PER_METRE * exaggeration;
   const built = kind === 'iss' ? buildStation(unitsPerMetre, materials, cells) : buildDesign(design, unitsPerMetre, materials, cells, frame);
@@ -435,7 +436,7 @@ export function createSpacecraft(kind: SpacecraftKind, design: SpacecraftDesign)
     if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshStandardMaterial) lit.add(object.material);
   });
   const all = new Set<THREE.Material>([...lit, ...Object.values(materials), cells, frame]);
-  for (const material of lit) if (material !== frame) applyOrbitLight(material, sunlit);
+  for (const material of lit) if (plain || material !== frame) applyOrbitLight(material, sunlit);
   // Parts shade each other: the wings on the body, the body on the wings.
   root.traverse(object => {
     if (!(object instanceof THREE.Mesh)) return;
