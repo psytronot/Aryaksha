@@ -3,6 +3,8 @@ import * as THREE from 'three';
 /** Take a new picture once the ground below has moved about 100 km, but not more than twice a second. */
 const MOVE_COSINE = Math.cos(100 / 6378);
 const MINIMUM_GAP_MS = 500;
+/** Preparing the first picture takes a moment, so the view appears before it is taken. */
+const FRAMES_BEFORE_FIRST = 3;
 
 /** The same textures and rotations the globe is drawn with, shared so both always match. */
 export type EarthLook = {
@@ -52,6 +54,7 @@ export function createSurroundings(renderer: THREE.WebGLRenderer, look: EarthLoo
   let target: THREE.WebGLRenderTarget | null = null;
   let takenAt = -Infinity;
   let stale = true;
+  let frames = 0;
   const place = new THREE.Vector3();
   const sunThen = new THREE.Vector3();
   return {
@@ -59,6 +62,7 @@ export function createSurroundings(renderer: THREE.WebGLRenderer, look: EarthLoo
     /** Call when Earth itself looks different, such as when its imagery has loaded. */
     invalidate() { stale = true; },
     update(position: THREE.Vector3, now: number) {
+      if (++frames <= FRAMES_BEFORE_FIRST) return;
       const sun = look.sun.value;
       const moved = position.dot(place) < position.length() * place.length() * MOVE_COSINE || Math.abs(position.length() - place.length()) > 0.05 || sun.dot(sunThen) < 0.9999;
       if (!(stale || moved) || (target && now - takenAt < MINIMUM_GAP_MS)) return;
