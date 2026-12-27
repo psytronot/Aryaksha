@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo
 import {
   Activity, ArrowRight, Battery, BookOpen, Calculator, Check, CircleHelp, Cpu, Download, FolderOpen,
   Gauge, Globe2, Info, Layers3, Library, Link2, Menu, Orbit, Play, Printer, Radio, RefreshCw, Rocket, Ruler,
-  Satellite, Search, Settings2, Target, Thermometer, TriangleAlert, Wrench, X, Zap
+  Satellite, Search, Settings2, SlidersHorizontal, Target, Thermometer, TriangleAlert, Wrench, X, Zap
 } from 'lucide-react';
 const Earth3DScene = lazy(() => import('./Earth3DScene'));
 import NumberInput from './NumberInput';
@@ -20,6 +20,7 @@ const LandLayer = lazy(() => import('./LandLayer'));
 const TelemetryIntelligenceView = lazy(() => import('./TelemetryIntelligenceView'));
 const FaultDiagnosisView = lazy(() => import('./FaultDiagnosisView'));
 const FleetConstellationView = lazy(() => import('./fleet/FleetConstellationView'));
+const DesignSearchView = lazy(() => import('./designSearch/DesignSearchView'));
 const ModelEvaluationView = lazy(() => import('./evaluation/ModelEvaluationView'));
 const SavedMissionsView = lazy(() => import('./SavedMissionsView'));
 const EngineeringKnowledgeView = lazy(() => import('./knowledge/EngineeringKnowledgeView'));
@@ -54,12 +55,13 @@ const spacecraftDefaults: Spacecraft = {
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 
-type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'saved' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'evaluation' | 'knowledge' | 'operations' | 'fleet' | 'faultDiagnosis';
+type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'saved' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'evaluation' | 'knowledge' | 'operations' | 'fleet' | 'faultDiagnosis' | 'designSearch';
 const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] = [
   { id: 'mission', label: 'Mission', icon: <Target size={16} />, group: 'DESIGN' },
   { id: 'payload', label: 'Payload', icon: <Globe2 size={16} />, group: 'DESIGN' },
   { id: 'spacecraft', label: 'Spacecraft', icon: <Satellite size={16} />, group: 'DESIGN' },
   { id: 'orbit', label: 'Orbit & Maneuver', icon: <Orbit size={16} />, group: 'DESIGN' },
+  { id: 'designSearch', label: 'Design Search', icon: <SlidersHorizontal size={16} />, group: 'DESIGN' },
   { id: 'simulation', label: 'Simulation', icon: <Gauge size={16} />, group: 'RUN' },
   { id: 'tracking', label: 'Satellite Tracking', icon: <Radio size={16} />, group: 'RUN' },
   { id: 'missionAnalysis', label: 'Mission Analysis', icon: <Orbit size={16} />, group: 'RUN' },
@@ -133,6 +135,8 @@ function App() {
   const [linkKey, setLinkKey] = useState(linked ? currentKey : null);
   const [linkNotice, setLinkNotice] = useState(Boolean(linked));
   const [waiting, setWaiting] = useState<OpenedDesign | null>(null);
+  // The design that one from Design Search took the place of, until either is changed or put back.
+  const [replaced, setReplaced] = useState<{ previous: MissionDesign; key: string; name: string } | null>(null);
   const [problem, setProblem] = useState(link && 'error' in link ? link.error : '');
 
   const summary = useMemo(() => orbitalSummary(orbit), [orbit]);
@@ -231,10 +235,18 @@ function App() {
     noticeTimer.current = window.setTimeout(() => setNotice(''), 2800);
   };
 
-  const openDesign = ({ design: next, savedId: id, builtIn }: OpenedDesign) => {
+  const showDesign = (next: MissionDesign) => {
     setMission(next.mission); setPayload(next.payload); setSpacecraft(next.spacecraft); setOrbitInput(next.orbit);
     setManeuverAltitude(next.maneuver.altitudeKm); setManeuverInclination(next.maneuver.inclinationDeg);
     setSelectedPreset('Custom Orbit'); setSeconds(0); setRunning(false);
+  };
+  // It stays unsaved work on the same mission, and the old values can be put back in one press.
+  const applyFound = (found: MissionDesign, name: string) => {
+    const next = { ...found, mission, maneuver: design.maneuver };
+    showDesign(next); setReplaced({ previous: design, key: designKey(next), name }); window.scrollTo(0, 0);
+  };
+  const openDesign = ({ design: next, savedId: id, builtIn }: OpenedDesign) => {
+    showDesign(next); setReplaced(null);
     setKeptKey(designKey(next)); setSavedId(id);
     setLinkKey(id || builtIn ? null : designKey(next)); setLinkNotice(!id && !builtIn);
     setWaiting(null); setProblem(''); setView('report');
@@ -423,6 +435,7 @@ function App() {
           {orbitIssue && view !== 'orbit' && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span><b>The orbit you entered cannot be used.</b> {orbitIssue} This page uses your last usable orbit: {formatNumber(orbit.altitudeKm, 0)} km at {formatNumber(orbit.i, 1)}°.</span><button type="button" onClick={() => setView('orbit')}>Fix the orbit</button></div>}
           {problem && <div className="orbit-input-alert no-print" role="alert"><TriangleAlert size={16} /><span>{problem}</span><button type="button" onClick={() => setProblem('')}>Dismiss</button></div>}
           {waiting && <div className="orbit-input-alert no-print" role="alert"><TriangleAlert size={16} /><span><b>Open {missionName(waiting.design)}?</b> Your changes to {missionName(design)} are not saved and will be lost.</span><button type="button" onClick={() => setWaiting(null)}>Keep my mission</button><button type="button" onClick={() => openDesign(waiting)}>Open it</button></div>}
+          {replaced?.key === currentKey && !waiting && <div className="orbit-input-alert no-print" role="status"><SlidersHorizontal size={16} /><span><b>Your mission now uses the {replaced.name} design.</b> Verification and every other page follow it. Save the mission to keep it.</span><button type="button" onClick={() => { showDesign(replaced.previous); setReplaced(null); }}>Put mine back</button><button type="button" onClick={() => setView('verification')}>Open Verification</button></div>}
           {linkNotice && !waiting && <div className="orbit-input-alert no-print" role="status"><Link2 size={16} /><span><b>This mission came from a shared link.</b> Someone else chose its inputs. Save it to keep a copy in this browser.</span><button type="button" onClick={() => save()}>Save a copy</button><button type="button" onClick={() => setLinkNotice(false)}>Dismiss</button></div>}
           <Suspense fallback={<PageSkeleton />}>
           {view === 'mission' && <MissionView mission={mission} setMission={setMission} go={setView} />}
@@ -440,6 +453,7 @@ function App() {
           {view === 'orbitDetermination' && <OrbitDeterminationView initialAltitudeKm={orbit.altitudeKm} initialInclinationDeg={orbit.i} initialEccentricity={orbit.e} />}
           {view === 'analysis' && <AnalysisView mission={mission} orbit={orbit} geometry={geometry} power={power} thermal={thermal} comms={comms} adcs={adcs} pointingAccuracyDeg={spacecraft.pointingAccuracyDeg} propulsion={propulsion} />}
           {view === 'verification' && <VerificationView verification={verification} />}
+          {view === 'designSearch' && <DesignSearchView design={design} onUse={applyFound} />}
           {view === 'evaluation' && <ModelEvaluationView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} onOpen={opened => requestOpen({ design: opened, savedId: null, builtIn: true })} />}
           {view === 'knowledge' && <EngineeringKnowledgeView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} go={setView} />}
           {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} summary={summary} geometry={geometry} verification={verification} inputs={inputRows(design)} link={reportLink} onExport={exportReport} onPrint={printReport} />}
@@ -1069,6 +1083,7 @@ function contextEntry(label: string | null, view: View): GlossaryEntry {
     Payload: { term: 'Payload definition', definition: 'Defines the instrument that produces the mission data, including mass, power, data generation and optical parameters.', calculation: 'Payload parameters feed GSD, footprint, data generation, power demand and ADCS pointing checks.', why: 'The payload is the source of mission value and drives several spacecraft resources.', fidelity: 'Preliminary payload model.' },
     Spacecraft: { term: 'Spacecraft configuration', definition: 'Defines the vehicle mass, power, propulsion, attitude, thermal and communications assumptions used by the analysis.', calculation: 'Subsystem parameters are consumed by the shared engineering model and verification checks.', why: 'Spacecraft resources determine whether the mission can actually support its payload and orbit.', fidelity: 'Preliminary subsystem model.' },
     'Orbit & Maneuver': { term: 'Orbit & maneuver design', definition: 'Defines the orbital state and estimates the idealized velocity change required for a target orbit.', calculation: 'Orbital elements define the propagated state; maneuver estimates use two-body transfer and plane-change equations.', why: 'Orbit affects period, coverage, access, lighting and downstream subsystem constraints.', fidelity: 'Two-body Keplerian propagation + analytical maneuver estimate.' },
+    'Design Search': { term: 'Design search', definition: 'Tries many combinations of orbit, camera, battery, solar panels and radio, and keeps the ones that pass the most checks.', calculation: 'Each combination runs through the same checks as Verification. Ties go to designs whose passes hold for 60 days and whose propellant lasts.', why: 'Improving one part of a spacecraft usually costs another. Comparing many designs shows those trades early.', fidelity: 'A set list of options per input, with round estimates for added mass; the best possible design may lie between them.' },
     Simulation: { term: 'Simulation workspace', definition: 'Propagates the spacecraft state through time and exposes that same state to the globe and telemetry.', calculation: 'The propagator produces position and velocity, then converts the state to Earth-fixed geographic coordinates.', why: 'The visualization and telemetry should always represent the same mathematical state.', fidelity: 'Two-body Keplerian model; perturbations are not included.' },
     'Satellite Tracking': { term: 'Satellite tracking', definition: 'Tracks catalogue objects and predicts when they are visible from a ground station.', calculation: 'Two-line element sets are propagated with SGP4, then converted to azimuth, elevation and range.', why: 'Pass times and look angles determine when a station can observe or contact a satellite.', fidelity: 'Accuracy depends on the age and quality of the element set.' },
     'Mission Analysis': { term: 'Orbital mission analysis', definition: 'Computes orbital metrics and a timestamped state vector through the hosted Orekit service.', calculation: 'Orekit numerically propagates the orbit under Newtonian central gravity.', why: 'An independent engine gives a check on the in-browser orbit model.', fidelity: 'Two-body only; no J2, drag, solar radiation pressure or third-body forces.' },
