@@ -24,6 +24,7 @@ const DesignSearchView = lazy(() => import('./designSearch/DesignSearchView'));
 const ModelEvaluationView = lazy(() => import('./evaluation/ModelEvaluationView'));
 const ResultConfidenceView = lazy(() => import('./ResultConfidenceView'));
 const SavedMissionsView = lazy(() => import('./SavedMissionsView'));
+const LegalView = lazy(() => import('./LegalView'));
 const EngineeringKnowledgeView = lazy(() => import('./knowledge/EngineeringKnowledgeView'));
 import { opsDate, sampleOrbit, stateOverEarth } from './access';
 import { EARTH_RADIUS, orbitalSummary } from './orbit';
@@ -39,6 +40,7 @@ import {
   INPUT_FIELDS, isMissionHash, MISSION_TYPES, missionLink, missionName, readMissionHash, saveMission, type MissionDesign
 } from './missionFile';
 import { fileName } from './files';
+import { isLegalPage, LEGAL_PAGES, legalPageIn, type LegalPage } from './legalPages';
 
 const missionDefaults: Mission = {
   name: 'AgriWatch-01', type: 'Earth Observation', target: 'India',
@@ -57,7 +59,7 @@ const spacecraftDefaults: Spacecraft = {
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, solarLossPct: USUAL_SOLAR_LOSS_PCT, dragAreaM2: 0, thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 
-type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'confidence' | 'saved' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'evaluation' | 'knowledge' | 'operations' | 'fleet' | 'faultDiagnosis' | 'designSearch';
+type View = 'mission' | 'payload' | 'spacecraft' | 'orbit' | 'simulation' | 'tracking' | 'missionAnalysis' | 'analysis' | 'verification' | 'confidence' | 'saved' | 'report' | 'instructions' | 'tools' | 'orbitalDynamics' | 'orbitDetermination' | 'telemetry' | 'evaluation' | 'knowledge' | 'operations' | 'fleet' | 'faultDiagnosis' | 'designSearch' | LegalPage;
 const nav: { id: View; label: string; icon: React.ReactNode; group: string }[] = [
   { id: 'mission', label: 'Mission', icon: <Target size={16} />, group: 'Design' },
   { id: 'payload', label: 'Payload', icon: <Globe2 size={16} />, group: 'Design' },
@@ -116,7 +118,7 @@ function App() {
   const usableOrbit = useRef(orbitInput);
   if (!orbitIssue) usableOrbit.current = orbitInput;
   const orbit = usableOrbit.current;
-  const [view, setView] = useState<View>(linked ? 'report' : 'mission');
+  const [view, setView] = useState<View>(legalPageIn(window.location.hash) ?? (linked ? 'report' : 'mission'));
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [coachEnabled, setCoachEnabled] = useState(() => localStorage.getItem('orbital-lab-coach-enabled') !== 'false');
   const [running, setRunning] = useState(false);
@@ -165,7 +167,8 @@ function App() {
   // Any route to another workspace dismisses the navigation drawer.
   useEffect(() => { setMobileNavOpen(false); }, [view]);
 
-  const pageLabel = nav.find(item => item.id === view)?.label;
+  const legalPage = isLegalPage(view) ? view : null;
+  const pageLabel = legalPage ? LEGAL_PAGES[legalPage] : nav.find(item => item.id === view)?.label;
   useEffect(() => {
     document.title = view === 'mission' ? HOME_TITLE : `${pageLabel} | Aryaksha`;
   }, [view, pageLabel]);
@@ -259,9 +262,13 @@ function App() {
 
   // A link pasted into a tab that already shows the app changes the address without reloading the page.
   const onLink = useRef(() => {});
+  const beforeLegalPage = useRef<View>('mission');
   onLink.current = () => {
+    const opened = legalPageIn(window.location.hash);
+    if (opened) { if (!legalPage) beforeLegalPage.current = view; setView(opened); return; }
     const pasted = readMissionHash(window.location.hash);
-    if (!pasted) return;
+    // The browser's Back button leaves a legal page for the workspace it was opened from.
+    if (!pasted) { if (legalPage) setView(beforeLegalPage.current); return; }
     if ('error' in pasted) { clearMissionHash(); setProblem(pasted.error); window.scrollTo(0, 0); } else requestOpen({ design: pasted.design, savedId: null });
   };
   useEffect(() => {
@@ -269,6 +276,7 @@ function App() {
     window.addEventListener('hashchange', listener);
     return () => window.removeEventListener('hashchange', listener);
   }, []);
+  useEffect(() => { if (!legalPage && legalPageIn(window.location.hash)) clearHash(); }, [legalPage]);
   // The address keeps the link only while it still describes what is on screen, so it is never copied out of date.
   useEffect(() => { if (!waiting && linkKey !== currentKey) clearMissionHash(); }, [waiting, linkKey, currentKey]);
 
@@ -460,20 +468,24 @@ function App() {
           {view === 'knowledge' && <EngineeringKnowledgeView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} go={setView} />}
           {view === 'report' && <ReportView mission={mission} payload={payload} spacecraft={spacecraft} orbit={orbit} summary={summary} geometry={geometry} verification={verification} inputs={inputRows(design)} link={reportLink} onExport={exportReport} onPrint={printReport} />}
           {view === 'saved' && <SavedMissionsView design={design} savedId={savedId} unsaved={unsaved} onSave={save} onOpen={saved => requestOpen({ design: saved.design, savedId: saved.id })} onCopyLink={copyLink} onDeleted={id => { if (id === savedId) setSavedId(null); }} />}
+          {legalPage && <LegalView page={legalPage} />}
           {view === 'instructions' && <InstructionsView />}
           {view === 'tools' && <ToolsView />}
           </Suspense>
-          {coachEnabled && <ContextCoach view={view} />}
+          {coachEnabled && !legalPage && <ContextCoach view={view} />}
         </main>
       </div>
+      <footer className="site-footer">
+        <span>© 2026 Sai Akhil Malladi</span>
+        <nav aria-label="Legal">{(Object.keys(LEGAL_PAGES) as LegalPage[]).map(id => <a key={id} href={`#${id}`} aria-current={view === id ? 'page' : undefined}>{LEGAL_PAGES[id]}</a>)}</nav>
+      </footer>
       <div aria-live="polite">{notice && <div className="toast"><Check size={15} /> {notice}</div>}</div>
     </div>
   );
 }
 
-function clearMissionHash() {
-  if (isMissionHash(window.location.hash)) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-}
+function clearHash() { window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search); }
+function clearMissionHash() { if (isMissionHash(window.location.hash)) clearHash(); }
 
 /** Every input with its unit, for the report. */
 function inputRows(design: MissionDesign): [string, string][] {
@@ -489,7 +501,7 @@ function PageHeader({ title, text, action }: { title: string; text: string; acti
 
 function MissionView({ mission, setMission, go }: { mission: Mission; setMission: React.Dispatch<React.SetStateAction<Mission>>; go: (v: View) => void }) {
   return <div className="page">
-    <PageHeader title="Mission" text="Tell Aryaksha what the satellite must accomplish. The orbit and spacecraft should emerge from these constraints, not the other way around." />
+    <PageHeader title="Mission" text="Tell Aryaksha what the satellite must accomplish. These requirements then shape the orbit and the spacecraft." />
     <div className="hero-grid">
       <Card title="Mission requirements" icon={<Target size={17} />}>
         <div className="field-grid">
@@ -802,7 +814,7 @@ function AnalysisView({ mission, orbit, geometry, power, thermal, comms, adcs, p
 function VerificationView({ verification }: { verification: ReturnType<typeof systemVerification> }) {
   return <div className="page">
     <PageHeader title="Verification" text="A result is useful only when the requirement, calculated value, limit and model are visible together." />
-    <div className="verification-summary"><div><small>Pass</small><b>{verification.passCount}</b></div><div><small>Fail</small><b>{verification.failCount}</b></div><div><small>Total</small><b>{verification.checks.length}</b></div><div className="verification-note"><TriangleAlert size={17}/><span>Failures are design problems to investigate, not hidden warnings.</span></div></div>
+    <div className="verification-summary"><div><small>Pass</small><b>{verification.passCount}</b></div><div><small>Fail</small><b>{verification.failCount}</b></div><div><small>Total</small><b>{verification.checks.length}</b></div><div className="verification-note"><TriangleAlert size={17}/><span>Each failure is a design problem to investigate.</span></div></div>
     <VerificationTable checks={verification.checks} />
   </div>;
 }
@@ -1102,12 +1114,12 @@ function contextEntry(label: string | null, view: View): GlossaryEntry {
     'Advanced Orbital Dynamics': { term: 'Advanced orbital dynamics', definition: 'Propagates a state with selectable perturbation forces and compares it with a two-body reference.', calculation: 'A step-by-step (RK4) calculation in your browser applies the forces you select.', why: 'The difference shows how much each perturbation changes the orbit.', fidelity: 'Educational model; Sun and Moon vectors are illustrative fixed inputs.' },
     'Fleet & Constellation': { term: 'Fleet and constellation', definition: 'Several satellites arranged to serve places that one satellite cannot serve often enough.', calculation: 'A Walker pattern written T/P/F shares T satellites between P planes; F sets how far each plane is shifted from the last. Coverage counts the satellites in view of each place over time.', why: 'The number and arrangement of satellites set the longest wait for service, and how much one failure hurts.', units: 'satellites, hours', fidelity: 'Circular orbits with secular J2 drift; real fleets and close passes from public orbital elements, for study only.' },
     'Orbit Determination': { term: 'Orbit determination', definition: 'Estimates a satellite’s position and velocity, with their uncertainty, from range, angle and range-rate tracking.', calculation: 'Three position fixes give a first orbit. Weighted least squares then fits every observation, and an extended Kalman filter repeats the work one observation at a time.', why: 'Every prediction, manoeuvre and pass plan depends on knowing where the satellite is and how sure you are.', fidelity: 'Central gravity, J2 and simple drag; no light-time, refraction or station-bias corrections.' },
-    'Engineering Analysis': { term: 'Engineering analysis', definition: 'Evaluates mission geometry and coupled subsystem budgets from the current design inputs.', calculation: 'ADCS, power, thermal, communications, propulsion and payload checks consume shared model inputs.', why: 'A coupled model exposes design consequences instead of isolated calculator results.', fidelity: 'Mixed analytical and preliminary subsystem models.' },
+    'Engineering Analysis': { term: 'Engineering analysis', definition: 'Evaluates mission geometry and coupled subsystem budgets from the current design inputs.', calculation: 'ADCS, power, thermal, communications, propulsion and payload checks consume shared model inputs.', why: 'A coupled model shows how one design choice affects the other subsystems.', fidelity: 'Mixed analytical and preliminary subsystem models.' },
     Verification: { term: 'Verification', acronym: 'V&V', definition: 'Compares calculated quantities against explicit requirements or engineering limits.', calculation: 'Each check applies a declared pass/fail inequality to a calculated value.', why: 'Verification makes the design decision traceable and exposes failures that need investigation.', fidelity: 'Preliminary requirement screening.' },
     'Result Confidence': { term: 'Result confidence', definition: 'The range a result is likely to fall in, and the chance of passing a check, when the inputs are not known exactly.', calculation: 'The mission is calculated many times. Each time, every input is drawn at random from its own spread. This is called a Monte Carlo study.', why: 'A design that only just passes can fail once its real mass, power or orbit is known.', fidelity: 'Covers uncertainty in the inputs only, not errors in the models.' },
     'Saved Missions': { term: 'Saved missions', definition: 'Keeps designs in this browser and turns a design into a link that anyone can open.', calculation: 'The link carries every input. Results are calculated again when it is opened, so they always match the current models.', why: 'A design that can be reopened and passed on can be reviewed, compared and improved.', fidelity: 'Stored on this device only; there is no account or online copy.' },
     'Design Report': { term: 'Design report', definition: 'Packages the current requirements, inputs, derived results, assumptions and verification status.', calculation: 'Report values are read from the same shared model used by simulation and analysis.', why: 'Traceability makes a design study reproducible and reviewable.', fidelity: 'Study/report output; not flight certification.' },
-    'Instructions & Glossary': { term: 'On-board tutor & glossary', definition: 'Explains engineering terms, calculations, workflow and model limitations used throughout Aryaksha.', calculation: 'The Coach shows the definition of the item you point at or select with the keyboard.', why: 'The lab teaches the reasoning behind a result rather than only displaying a number.', fidelity: 'Educational guidance layer.' },
+    'Instructions & Glossary': { term: 'On-board tutor & glossary', definition: 'Explains engineering terms, calculations, workflow and model limitations used throughout Aryaksha.', calculation: 'The Coach shows the definition of the item you point at or select with the keyboard.', why: 'The lab teaches the reasoning behind each result.', fidelity: 'Educational guidance layer.' },
     'Calculator & Reference': { term: 'Engineering calculator & reference', definition: 'Provides local calculations and reference material for independently checking engineering quantities.', calculation: 'Calculator outputs are independent checks; the simulation state remains the source of truth for propagated spacecraft state.', why: 'Independent reproduction is a core engineering practice.', fidelity: 'Educational reference tool.' }
   };
   return (page && (pageMap[page.label] || getGlossaryEntry(page.label))) || {

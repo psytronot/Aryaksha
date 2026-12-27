@@ -454,18 +454,18 @@ export default function SatelliteTrackingView() {
           </div>
           <p className="sat-track-note">Default station: Bengaluru city centre. Enter your own coordinates for local pass predictions.</p>
           <div className="sat-track-look">
-            <div><small>Azimuth</small><b>{current ? current.azimuth.toFixed(1) + '°' : '—'}</b><span>{current ? compass(current.azimuth) : 'Waiting for orbital elements'}</span></div>
-            <div><small>Elevation</small><b className={current && current.elevation >= Number(minElevation) ? 'sat-track-visible' : ''}>{current ? current.elevation.toFixed(1) + '°' : '—'}</b><span>{current && current.elevation >= Number(minElevation) ? 'Above elevation mask' : 'Below elevation mask'}</span></div>
-            <div><small>Slant range</small><b>{current ? current.rangeKm.toFixed(1) + ' km' : '—'}</b><span>Station to object</span></div>
-            <div><small>Subsatellite point</small><b>{current ? current.latitude.toFixed(2) + '°, ' + current.longitude.toFixed(2) + '°' : '—'}</b><span>Latitude / longitude</span></div>
+            <div><small>Azimuth</small><b>{current ? current.azimuth.toFixed(1) + '°' : '–'}</b><span>{current ? compass(current.azimuth) : 'Waiting for orbital elements'}</span></div>
+            <div><small>Elevation</small><b className={current && current.elevation >= Number(minElevation) ? 'sat-track-visible' : ''}>{current ? current.elevation.toFixed(1) + '°' : '–'}</b><span>{current && current.elevation >= Number(minElevation) ? 'Above elevation mask' : 'Below elevation mask'}</span></div>
+            <div><small>Slant range</small><b>{current ? current.rangeKm.toFixed(1) + ' km' : '–'}</b><span>Station to object</span></div>
+            <div><small>Subsatellite point</small><b>{current ? current.latitude.toFixed(2) + '°, ' + current.longitude.toFixed(2) + '°' : '–'}</b><span>Latitude / longitude</span></div>
           </div>
           <div className="sat-track-radio">
             <div className="card-head"><span><Waves size={16} /></span><b role="heading" aria-level={2}>Radio Doppler estimate</b></div>
             <label className="sat-track-field"><span>Nominal frequency · MHz</span><input type="number" min="0.001" step="0.001" value={frequencyMHz} onChange={event => setFrequencyMHz(event.target.value)} /></label>
             <div className="sat-track-doppler-grid">
-              <div><small>Range rate</small><b>{current ? (current.rangeRateKmS >= 0 ? '+' : '') + current.rangeRateKmS.toFixed(3) + ' km/s' : '—'}</b></div>
-              <div><small>Expected shift</small><b className={current && current.dopplerHz >= 0 ? 'sat-track-visible' : ''}>{current ? (current.dopplerHz >= 0 ? '+' : '') + current.dopplerHz.toFixed(0) + ' Hz' : '—'}</b></div>
-              <div className="sat-track-doppler-wide"><small>Expected received frequency</small><b>{current && frequency > 0 ? (frequency + current.dopplerHz / 1e6).toFixed(6) + ' MHz' : '—'}</b></div>
+              <div><small>Range rate</small><b>{current ? (current.rangeRateKmS >= 0 ? '+' : '') + current.rangeRateKmS.toFixed(3) + ' km/s' : '–'}</b></div>
+              <div><small>Expected shift</small><b className={current && current.dopplerHz >= 0 ? 'sat-track-visible' : ''}>{current ? (current.dopplerHz >= 0 ? '+' : '') + current.dopplerHz.toFixed(0) + ' Hz' : '–'}</b></div>
+              <div className="sat-track-doppler-wide"><small>Expected received frequency</small><b>{current && frequency > 0 ? (frequency + current.dopplerHz / 1e6).toFixed(6) + ' MHz' : '–'}</b></div>
             </div>
             <p className="sat-track-note">First-order geometric estimate from range change. Receiver tuning, radio hardware and signal acquisition are not controlled by this page.</p>
           </div>

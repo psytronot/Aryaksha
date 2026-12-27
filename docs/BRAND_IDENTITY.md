@@ -66,3 +66,10 @@ Motion shows cause and effect: what was pressed, what is selected, what is still
 - Only the home page follows the mouse. In a workspace, controls and figures stay where they are.
 - Skeletons never contain figures.
 - Holding to confirm always has a second way that needs no holding.
+
+## Words and note boxes
+
+- Say what a thing is or does. Avoid the pattern "X, not Y" as a flourish. Keep it where it states a real limit, such as "for early design, not for operating a spacecraft".
+- Use a comma, colon or full stop in place of a long dash. An empty value is shown as `–`.
+- A note box has a thin border on all sides. A selected item has a tint and a thin outline. Neither uses a coloured stripe on one side.
+- `src/LegalView.tsx` describes what the app stores and who it contacts. Update it in the same change as any new storage, outside service or account.
