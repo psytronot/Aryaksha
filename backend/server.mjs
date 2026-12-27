@@ -1,4 +1,5 @@
 import express from 'express';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import * as satellite from 'satellite.js';
 import { createCors, createRateLimiter, securityHeaders } from './security.mjs';
@@ -108,11 +109,14 @@ app.post('/api/simulation/propagate', apiRateLimit, (req, res) => {
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Unknown API route.' }));
 app.use(express.static(path.resolve('dist')));
+// Kept in memory, so requests for made-up addresses cannot keep the disk busy.
+const pageFile = path.resolve('dist/index.html');
+const page = existsSync(pageFile) ? readFileSync(pageFile, 'utf8') : null;
 // Only page addresses fall back to the app. A missing file must be a 404, not HTML with a 200 status.
 app.get('*', (req, res) => {
   // extname() finds nothing in names such as .env, so look for any dot.
-  if (path.posix.basename(req.path).includes('.')) return res.status(404).type('text').send('Not found');
-  return res.sendFile(path.resolve('dist/index.html'));
+  if (!page || path.posix.basename(req.path).includes('.')) return res.status(404).type('text').send('Not found');
+  return res.set('Cache-Control', 'public, max-age=0').type('html').send(page);
 });
 
 // Last, so it also covers page and file requests.
