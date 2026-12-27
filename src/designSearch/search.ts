@@ -114,6 +114,10 @@ export function cameraOptions(base: MissionDesign, altitudeKm: number, options: 
   }));
 }
 
+/** A known drag area belongs to today's panels. Other panels, turning with the Sun, add or take away 2/π of the difference. */
+export const dragAreaWith = ({ dragAreaM2, panelAreaM2 }: Spacecraft, newPanelAreaM2: number) =>
+  dragAreaM2 > 0 && newPanelAreaM2 !== panelAreaM2 ? Math.max(0.001, round(dragAreaM2 + 2 / Math.PI * (newPanelAreaM2 - panelAreaM2), 3)) : dragAreaM2;
+
 const REASONS: { reason: PickReason; value: (candidate: Candidate) => number }[] = [
   { reason: 'closest', value: () => 0 },
   { reason: 'lightest', value: candidate => round(candidate.metrics.massKg, 1) },
@@ -195,7 +199,7 @@ export function* searchDesigns(base: MissionDesign, options: SearchOptions): Gen
         for (const chosen of radios) for (const batteryWh of batteries) for (const panelAreaM2 of panels) {
           const addedKg = (batteryWh - base.spacecraft.batteryWh) / BATTERY_WH_PER_KG + (panelAreaM2 - base.spacecraft.panelAreaM2) * panelKgPerM2 + (chosen ? RADIO_MASS_KG : 0);
           // The rest of the bus cannot weigh less than nothing, so a much smaller battery stops saving mass there.
-          const spacecraft: Spacecraft = { ...base.spacecraft, ...chosen?.inputs, batteryWh, panelAreaM2, dataStorageGb, dryMassKg: addedKg ? Math.max(0, round(base.spacecraft.dryMassKg + addedKg, 2)) : base.spacecraft.dryMassKg };
+          const spacecraft: Spacecraft = { ...base.spacecraft, ...chosen?.inputs, batteryWh, panelAreaM2, dragAreaM2: dragAreaWith(base.spacecraft, panelAreaM2), dataStorageGb, dryMassKg: addedKg ? Math.max(0, round(base.spacecraft.dryMassKg + addedKg, 2)) : base.spacecraft.dryMassKg };
           const candidate = assess(facts, seen, payload, spacecraft, chosen);
           tried++;
           if (candidate.passCount === candidate.checks.length) passing++;

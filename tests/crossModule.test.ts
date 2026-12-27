@@ -7,6 +7,7 @@ import { REFERENCE_MISSION as mission, REFERENCE_PAYLOAD as payload, REFERENCE_S
 import { DEFAULT_OPTIONS, searchDesigns } from '../src/designSearch/search';
 import { targetCoverage } from '../src/fleet/coverage';
 import { computeAccess, LIFETIME_DEFAULTS, lifetimeBudget, STATION_PRESETS } from '../src/missionOperations';
+import { disposalForecast } from '../src/reentry';
 import { eciToEcef, EARTH_RADIUS, MU, propagateState, SIMULATION_EPOCH } from '../src/orbit';
 import { Tracker } from '../src/orbitDetermination/observations';
 import { evaluate, QUANTITIES } from '../src/uncertainty';
@@ -57,6 +58,24 @@ describe('workspaces agree with each other', () => {
     for (const { candidate } of picks) {
       expect(candidate.design.spacecraft).toMatchObject({ codingGainDb, pointingLossDb });
       expect(candidate.passCount).toBe(systemVerification(mission, candidate.design.payload, candidate.design.spacecraft, candidate.design.orbit).passCount);
+    }
+  });
+
+  it.each([[28, 0], [14, 0], [28, 0.12], [40, 0.9]])('uses the same solar losses and drag area everywhere, with %s%% and %s m²', (solarLossPct, dragAreaM2) => {
+    const craft = { ...spacecraft, solarLossPct, dragAreaM2 }, design = { mission, payload, spacecraft: craft, orbit, maneuver: { altitudeKm: 700, inclinationDeg: 97.6 } };
+    const budget = lifetimeBudget(mission, payload, craft, orbit, LIFETIME_DEFAULTS), power = systemVerification(mission, payload, craft, orbit).power;
+    const { values } = evaluate(design), value = (id: string) => values[QUANTITIES.findIndex(quantity => quantity.id === id)];
+    expect(value('years')).toBe(budget.supportedYears);
+    expect(value('power')).toBe(power.marginW);
+    if (dragAreaM2) expect([budget.dragAreaM2, disposalForecast(mission, payload, craft, orbit, 200)!.areaM2]).toEqual([dragAreaM2, dragAreaM2]);
+    const steps = searchDesigns(design, { ...DEFAULT_OPTIONS, orbit: false, camera: false, imagingTime: false, radio: false });
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    const { base, picks } = step.value;
+    expect([base.metrics.propellantYears, base.metrics.sparePowerW]).toEqual([budget.supportedYears, power.marginW]);
+    for (const { candidate: { design: { spacecraft: found } } } of picks) {
+      expect(found.solarLossPct).toBe(solarLossPct);
+      expect(found.dragAreaM2).toBeCloseTo(dragAreaM2 && Math.max(0.001, dragAreaM2 + 2 / Math.PI * (found.panelAreaM2 - craft.panelAreaM2)), 3);
     }
   });
 

@@ -34,6 +34,7 @@ Verification lets a part grow without adding mass. A search would exploit that, 
 
 - It searches a fixed list, so a better design may lie between the options.
 - It does not check fit inside the body, cost, launch, licences, station bookings, moments of inertia or cloud.
+- A known drag area belongs to the panels you have now. When the search changes the panels, it adds or takes away 2/π of the difference, the average for panels that turn with the Sun.
 - A daily repeating track works only while thrusters hold the altitude. Drag make-up is in the propellant budget; the accuracy of holding it is not modelled.
 - The 60 days start at the simulation date, 1 January 2026.
 

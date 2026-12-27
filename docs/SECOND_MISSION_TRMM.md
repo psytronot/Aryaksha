@@ -40,13 +40,13 @@ The first four come from different years, heights and solar activity, and agree 
 
 We do not know why the true area is so much smaller. Two things are likely to matter. The published 3.6 × 5.1 m is the satellite's outer size, and nothing we found says how much of that outline is filled. And NASA parked one of the two solar wings for the rest of the mission (source 11, no date given), so it no longer turned through the wind. The panels alone cannot explain it: with no panels at all, the box's largest side is still 18.4 m². We found no published drag area.
 
-**What this means for a user:** the app works out the drag area from the body's outer size. That worked for EO-1 (3.7% off) and is more than twice too large for TRMM. Operations & Resources shows the area it used. An input for a known drag area would fix this. It has not been added, because it changes the propellant budget and the re-entry forecast and should be decided separately.
+**What this means for a user:** the app works out the drag area from the body's outer size. That worked for EO-1 (3.7% off) and is more than twice too large for TRMM. Operations & Resources shows the area it used. Since 27 December 2026 the Spacecraft page has an input for a known drag area. When it is filled in, the propellant budget and the re-entry forecast use it. With 13 m², TRMM's fuel lasts until February 2014 (really July 2014), and from the real end of its fuel it re-enters on 7 July 2015 (really 16 June 2015). That is a fit to TRMM's own history, so it is no evidence that the app predicts well.
 
 None of the results in the table use the fitted areas.
 
 ## Solar panels
 
-The app gives 16% too little here and 28% too much for EO-1. Both use one factor, 0.72, for heat, angle and wiring. TRMM's electronics kept the panels at their best voltage, and EO-1's panels were joined straight to the battery. Two satellites on opposite sides of one factor suggest it should be an input. It was not changed.
+The app gives 16% too little here and 28% too much for EO-1. Both use one factor, 0.72, for heat, angle and wiring. TRMM's electronics kept the panels at their best voltage, and EO-1's panels were joined straight to the battery. Two satellites on opposite sides of one factor suggest it should be an input, so since 27 December 2026 it is: "Solar losses" on the Spacecraft page. It still starts at 28%. TRMM's published output needs 14%, and EO-1's needs 44% at the voltage we assumed. The table above keeps 28%.
 
 ## How it was set up
 

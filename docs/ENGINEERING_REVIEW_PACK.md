@@ -8,8 +8,8 @@ For an aerospace engineer who has been asked to check Aryaksha's methods. It say
 
 In our view these are the places where an error would mislead a user most:
 
-1. **Solar power** (section 12). One factor, 0.72, stands for heat, angle and wiring, and the result is the most the panels can make. EO-1 gave 22% less, at a voltage we had to assume, and TRMM gave 19% more. Should the factor become an input, and should panels joined straight to the battery get their own loss?
-2. **Drag area** (sections 4 and 17). The propellant budget now uses the average area of panels that turn with the Sun (2/π of it) plus the largest body side. It used to hold the panels flat to the wind, which gave 59% too much height loss for EO-1. It is now 4% too little. For TRMM, the same rule gives 30 m² where the flight history fits about 13 m², so its fuel lasts 3 years instead of 16.6. Should a known drag area become an input, and what should the default be without one?
+1. **Solar power** (section 12). One loss stands for heat, angle and wiring. It starts at 28% and can be changed. The result is the most the panels can make. EO-1 gave 22% less, at a voltage we had to assume, and TRMM gave 19% more. Is 28% a sensible start, and should panels joined straight to the battery start higher?
+2. **Drag area** (sections 4 and 17). The propellant budget now uses the average area of panels that turn with the Sun (2/π of it) plus the largest body side. It used to hold the panels flat to the wind, which gave 59% too much height loss for EO-1. It is now 4% too little. For TRMM, the same rule gives 30 m² where the flight history fits about 13 m², so its fuel lasts 3 years instead of 16.6. A known drag area can now be entered. What should the default be without one?
 3. **Pointing check** (section 11). It passes when the pointing error is under a tenth of the field of view. The tenth is our own choice, not a published standard. It replaced a half-pixel rule that EO-1 would have failed by a factor of 16. Is a tenth right, and should steadiness during an exposure become an input with its own check?
 4. **Sun-synchronous upkeep** (section 9). It now includes the tide the Sun raises in the solid Earth, and is about 3% high against EO-1. Is leaving out ocean tides and the Moon acceptable here?
 5. **Thermal** (section 13). One average temperature with fixed view factors. We have compared it with no real satellite. Is it useful enough to keep as a pass or fail check?
@@ -143,7 +143,7 @@ How much does thin air slow the satellite?
 
 **Good for:** Comparing designs at any altitude, and first drag estimates.
 
-**Not good for:** Predicting when a satellite comes down. For NASA’s EO-1 the drag budget came within 4% of the height tracking showed it lost over 15 years, but it was given the solar activity that was measured. Nobody has that in advance. For NASA’s TRMM the area from its outer size was more than twice too large. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.
+**Not good for:** Predicting when a satellite comes down. For NASA’s EO-1 the drag budget came within 4% of the height tracking showed it lost over 15 years, but it was given the solar activity that was measured. Nobody has that in advance. For NASA’s TRMM the area from its outer size was more than twice too large, so enter the real drag area if you know it. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.
 
 **Used in:** Advanced Orbital Dynamics, Operations & Resources. **Sources:** Vallado, Fundamentals of Astrodynamics and Applications, section 8.6 and Table 8-4; NRLMSISE-00, for the change with solar activity and the comparison; CelesTrak space weather data, for the live readings.
 
@@ -353,20 +353,20 @@ Can the satellite turn and hold its aim well enough?
 Do the solar panels and battery cover the load?
 
 ```text
-P = S·A·η·(1 − d)·0.72·(sunlit fraction)
+P = S·A·η·(1 − d)·(1 − L)·(sunlit fraction)
 ```
 
-S sunlight at 1361 W/m², A panel area, η cell efficiency, d loss by end of life.
+S sunlight at 1361 W/m², A panel area, η cell efficiency, d loss by end of life, L loss to heat, angle and wiring.
 
 **Assumes**
 
-- One fixed factor of 0.72 covers panel angle, heat and wiring losses
+- One loss covers panel angle, heat and wiring. It starts at 28% and you can change it
 - The eclipse is always the longest possible
 - The transmitter is on 10% of the time
 
 **Good for:** First sizing of panels and battery.
 
-**Not good for:** Final panel area. This is the most the panels can make at their best voltage. Panels joined straight to a battery give less: NASA’s EO-1 produced about 619 W where this model gives 794 W, though its voltage is not published. Satellites whose panels do not face the Sun, unless the 0.72 factor is reconsidered.
+**Not good for:** Final panel area. This is the most the panels can make at their best voltage. Panels joined straight to a battery give less: NASA’s EO-1 produced about 619 W where this model gives 794 W, though its voltage is not published. Satellites whose panels do not face the Sun, unless the loss is raised to match.
 
 **Used in:** Spacecraft, Engineering Analysis. **Sources:** Wertz, Everett and Puschell, Space Mission Engineering: The New SMAD, spacecraft power.
 
@@ -466,7 +466,7 @@ a average distance from Earth’s centre, v speed through the air, ρ air densit
 
 **Assumes**
 
-- The satellite tumbles, so it shows a quarter of its body’s surface and half of its panel area on average
+- The satellite tumbles, so it shows a quarter of its body’s surface and half of its panel area on average, unless you enter its drag area
 - Cd is 2.2
 - The Sun’s activity is measured, then predicted to 2041, then follows the last five measured solar cycles
 - The air is the same at every longitude and turns with Earth

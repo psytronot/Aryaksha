@@ -43,6 +43,9 @@ export function tumblingAreaM2(body: { busWidthM: number; busHeightM: number; bu
   return (w * h + w * d + h * d) / 2 + Math.max(0, body.panelAreaM2) / 2;
 }
 
+/** The area a dead satellite shows the wind: the known one, or tumbling when nobody knows it. */
+export const fallingAreaM2 = (spacecraft: Spacecraft) => spacecraft.dragAreaM2 > 0 ? spacecraft.dragAreaM2 : tumblingAreaM2(spacecraft);
+
 export type DecayInput = {
   /** Mean distance from Earth's centre in km, eccentricity, and inclination in degrees. */
   a: number; e: number; i: number;
@@ -149,7 +152,7 @@ export type DisposalForecast = {
 /** What happens to the design after its last day. Null above the rule's ceiling, or when the design has no mass. */
 export function disposalForecast(mission: Mission, payload: Payload, spacecraft: Spacecraft, orbit: OrbitDesign, disposalPerigeeKm: number): DisposalForecast | null {
   const apogee = orbit.a * (1 + orbit.e), perigeeKm = orbit.a * (1 - orbit.e) - EARTH_RADIUS;
-  const massKg = spacecraft.dryMassKg + payload.massKg, areaM2 = tumblingAreaM2(spacecraft);
+  const massKg = spacecraft.dryMassKg + payload.massKg, areaM2 = fallingAreaM2(spacecraft);
   const end = opsDate(Math.max(0, mission.lifetimeYears) * YEAR_DAYS * DAY_S);
   if (!(apogee - EARTH_RADIUS <= RULE_CEILING_KM) || !(massKg > 0) || !(areaM2 > 0) || !Number.isFinite(end.getTime())) return null;
   const input: DecayInput = { a: orbit.a, e: orbit.e, i: orbit.i, start: end, massKg, areaM2 };
