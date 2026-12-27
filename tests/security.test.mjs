@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRateLimiter, securityHeaders, visitorAddress } from '../backend/security.mjs';
+import { createRateLimiter, securityHeaders, visitorAddress, visitorKey } from '../backend/security.mjs';
 
 function fakeResponse() {
   const headers = {};
@@ -38,6 +38,22 @@ describe('API security middleware', () => {
     for (const value of [undefined, '', 'nonsense', '192.0.2.7, 192.0.2.8']) {
       expect(visitorAddress({ ...request, headers: { 'cf-connecting-ip': value } }, true)).toBe('172.68.1.1');
     }
+  });
+
+  it('counts all addresses of one IPv6 network as one visitor', () => {
+    expect(visitorKey('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64');
+    expect(visitorKey('2001:0DB8:1:2::9')).toBe('2001:db8:1:2::/64');
+    expect(visitorKey('2001:db8::7')).toBe('2001:db8:0:0::/64');
+    expect(visitorKey('::1')).toBe('0:0:0:0::/64');
+    expect(visitorKey('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
+    expect(visitorKey('2001:db8:1:3::9')).not.toBe(visitorKey('2001:db8:1:2::9'));
+    // IPv4 visitors can arrive in IPv6 form and must not all share one count.
+    expect(visitorKey('::ffff:192.0.2.7')).toBe('192.0.2.7');
+    for (const other of ['192.0.2.7', 'unknown']) expect(visitorKey(other)).toBe(other);
+
+    const limiter = createRateLimiter({ maxRequests: 1 });
+    const statuses = ['2001:db8::1', '2001:db8::2'].map(ip => { const result = fakeResponse(); limiter({ ip }, result.response, () => {}); return result.statusCode; });
+    expect(statuses).toEqual([200, 429]);
   });
 
   it('limits requests per client and resets after the time window', () => {

@@ -63,6 +63,22 @@ export function visitorAddress(req, onRender = process.env.RENDER === 'true') {
   return String((address && isIP(address) && address) || req.ip || req.socket?.remoteAddress || 'unknown');
 }
 
+/**
+ * One IPv6 customer is given at least a /64, 2^64 addresses, and could use a new one for every request.
+ * So IPv6 visitors are counted by that network, and IPv4 visitors by their address.
+ */
+export function visitorKey(address) {
+  const [value] = address.split('%');
+  if (isIP(value) !== 6) return address;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(value);
+  if (mapped) return mapped[1];
+  // The URL parser writes every IPv6 address in one short form, so equal networks give equal keys.
+  const [head, tail] = new URL(`http://[${value}]`).hostname.slice(1, -1).split('::');
+  const start = head ? head.split(':') : [], end = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? start : [...start, ...Array(8 - start.length - end.length).fill('0'), ...end];
+  return `${groups.slice(0, 4).join(':')}::/64`;
+}
+
 export function createRateLimiter({
   windowMs = DEFAULT_WINDOW_MS,
   maxRequests = DEFAULT_MAX_REQUESTS,
@@ -77,7 +93,7 @@ export function createRateLimiter({
 
   return (req, res, next) => {
     const currentTime = now();
-    const key = visitorAddress(req);
+    const key = visitorKey(visitorAddress(req));
 
     if (clients.size >= maxClients && !clients.has(key)) {
       for (const [clientKey, entry] of clients) {
