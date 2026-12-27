@@ -927,7 +927,7 @@ test('Earth 3D reference dashboard connects mission setup, controls and derived 
   await expect(bottom.getByText('2D Ground Track', { exact: true })).toBeVisible();
   await expect(bottom.getByText('Orbit Parameters', { exact: true })).toBeVisible();
   await expect(bottom.getByText('Mission Info', { exact: true })).toBeVisible();
-  await expect(bottom.getByText('SIMULATED · KEPLER', { exact: true })).toBeVisible();
+  await expect(bottom.getByText('SIMULATED · KEPLER + J2', { exact: true })).toBeVisible();
 
   const preset = setup.getByRole('button', { name: /ISS.*420 km LEO/ });
   await preset.click();

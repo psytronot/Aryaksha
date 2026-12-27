@@ -139,13 +139,3 @@ export function stateToLla(r: number[], date: Date) {
   const ecef = eciToEcef(r, date);
   return { ecef, lla: ecefToLla(ecef) };
 }
-export function sampleOrbit(el: Elements, duration: number, step = 30) {
-  const out: any[] = [];
-  for (let t = 0; t <= duration + 1e-9; t += Math.min(step, duration || step)) {
-    const s = propagateState(el, t),
-      lla = stateToLla(s.r, new Date(Date.parse(SIMULATION_EPOCH) + t * 1000));
-    out.push({ t, ...s, ...lla });
-    if (duration === 0) break;
-  }
-  return out;
-}

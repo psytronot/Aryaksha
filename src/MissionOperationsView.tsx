@@ -9,7 +9,7 @@ import {
   assessPlan, computeAccess, lifetimeBudget, lifetimeInputError, opsInputError, planCsv, planOperations, resourceAt, suggestRaan, thrusterTimeS, LIFETIME_DEFAULTS,
   type CaptureMode, type LifetimeSettings, type OperationsPlan, type OpsSettings, type Priority
 } from './missionOperations';
-import { disposalForecast, DRAG_UNCERTAINTY, LONGEST_YEARS, MEASURED_TO, PREDICTED_TO, RULE_CEILING_KM, RULE_YEARS, type Decay, type ReentryWindow } from './reentry';
+import { disposalForecast, DRAG_UNCERTAINTY, LONGEST_YEARS, MEASURED_TO, PAST_CYCLES, PREDICTED_TO, RULE_CEILING_KM, RULE_YEARS, type Decay, type ReentryWindow } from './reentry';
 import { chosenActivity, describeDensity, useSpaceWeather, type DensityChoice } from './spaceWeather';
 import './mission-operations.css';
 
@@ -295,8 +295,8 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
         <div className="stat-row"><span>Down within {RULE_YEARS} years of the mission ending</span><b className={forecast.rule === 'FAIL' ? 'fail-text' : forecast.rule === 'PASS' ? 'pass-text' : undefined}>{forecast.rule === 'CLOSE' ? 'TOO CLOSE TO CALL' : forecast.rule}</b></div>
         <div className="stat-row"><span>Smallest last burn that is enough</span><b>{!forecast.enough ? 'Lowering the perigee is not enough' : forecast.enough.deltaVms < 0.05 ? 'None needed' : `${forecast.enough.deltaVms.toFixed(1)} m/s, to ${Math.floor(forecast.enough.perigeeKm)} km`}</b></div>
         {forecast.lowered && budget!.marginMs < 0 && <p className="ops-note">The propellant budget above falls short, so the last burn may not be possible.</p>}
-        <p className="ops-note">The {RULE_YEARS}-year limit is the US rule for low orbits (47 CFR 25.283). Other countries set their own. The range covers {DRAG_UNCERTAINTY} times more or less drag than expected, and the limit counts as met only if the latest date is in time.</p>
-        <p className="ops-note">Tested on two satellites that really fell: ERS-2 came down 6 months earlier than this method says, and RHESSI 1 month earlier. The Sun’s activity is measured to {monthYear(new Date(MEASURED_TO))}, predicted to {monthYear(new Date(PREDICTED_TO))} and then repeats every 11 years, so distant dates are rough. The satellite is assumed to tumble, showing {forecast.areaM2.toFixed(2)} m² to the wind on average at {forecast.massKg.toFixed(1)} kg.</p>
+        <p className="ops-note">The {RULE_YEARS}-year limit is the US rule for low orbits (47 CFR 25.283). Other countries set their own. The range covers {DRAG_UNCERTAINTY} times more or less drag than expected and, for dates after {PREDICTED_TO.slice(0, 4)}, a more or less active Sun. The limit counts as met only if the latest date is in time.</p>
+        <p className="ops-note">Tested on two satellites that really fell: ERS-2 came down 6 months earlier than this method says, and RHESSI 1 month earlier. The Sun’s activity is measured to {monthYear(new Date(MEASURED_TO))}, predicted to {monthYear(new Date(PREDICTED_TO))} and then follows the last {PAST_CYCLES} complete solar cycles as they were measured. Nobody knows which one the future will look like, so distant dates are rough. The satellite is assumed to tumble, showing {forecast.areaM2.toFixed(2)} m² to the wind on average at {forecast.massKg.toFixed(1)} kg.</p>
       </> : <p className="ops-note">{budget ? `This forecast covers orbits that stay below ${RULE_CEILING_KM.toLocaleString('en-US')} km. Higher up, air drag hardly acts and the Sun and Moon change the orbit instead.` : 'Fix the propellant settings above to see when the satellite comes down.'}</p>}
     </Card>
 

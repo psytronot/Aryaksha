@@ -29,7 +29,7 @@ export function missionChecks(mission: Mission, payload: Payload, spacecraft: Sp
     {
       id: 'orbit', title: 'Where the satellite is after 24 hours',
       simple: 'Two-body orbit: no drift', detailed: `${km(dayDrift)} away once Earth’s bulge (J2) is included`,
-      meaning: `The gap is already ${km(orbitDrift)} after one orbit. Use the Simulation for shape and timing, and Advanced Orbital Dynamics when position matters.`
+      meaning: `The gap is already ${km(orbitDrift)} after one orbit. The Simulation and the pass times include the steady part of this. Advanced Orbital Dynamics also shows the wobble within each orbit.`
     },
     {
       id: 'eclipse', title: 'Time in shadow each orbit',

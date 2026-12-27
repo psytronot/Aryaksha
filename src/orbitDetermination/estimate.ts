@@ -1,6 +1,7 @@
 import { EARTH_RADIUS_KM, MU_EARTH_KM3_S2, type OrbitState, type Vec3 } from '../orbitalLabDynamics';
 import { fitBatch, reducedChiSquareLimits, type BatchFit, type EstimationSetup } from './batch';
-import type { Motion } from './burns';
+import type { Burn, Motion } from './burns';
+import { searchForBurn, type BurnSearch } from './burnSearch';
 import { runFilter, type FilterRun } from './filter';
 import { initialOrbit } from './initialOrbit';
 import { congruence, type Matrix } from './linalg';
@@ -15,6 +16,8 @@ export type EstimationInput = {
   startState?: OrbitState;
   /** Values to estimate besides the orbit. */
   solveFor?: SolveFor;
+  /** Look for one engine burn that is not in the forces. */
+  findBurn?: boolean;
   /** Allow for signal travel time and the bending and delay in the air. */
   signalEffects?: boolean;
   truth?: { state: OrbitState; epochMs: number; forces: Motion; biases?: Biases };
@@ -30,6 +33,8 @@ export type Estimate = {
   solved: SolvedValue[];
   /** Manoeuvres that were to be estimated but have no tracking on both sides. */
   unseenBurnsMs: number[];
+  /** Present when an unplanned burn was looked for. One that was found is part of the fit. `truth` is the nearest simulated burn that was not entered. */
+  burnSearch?: BurnSearch & { truth?: Burn };
   epochMs: number; startMethod: 'Gibbs' | 'Herrick-Gibbs' | 'Entered state'; startStation?: string;
   batch: BatchFit; chiSquareLimits: [number, number]; consistency: Consistency; elements: OrbitalElements;
   sigmasM: [number, number, number]; truthErrorM?: [number, number, number];
@@ -48,7 +53,9 @@ export function elementsOf({ positionKm: r, velocityKmS: v }: OrbitState): Orbit
 }
 
 function solvedValues({ unknowns, values, fullCovariance, forces }: BatchFit, truth: EstimationInput['truth']): SolvedValue[] {
-  return unknowns.map((unknown, i) => {
+  return unknowns.flatMap((unknown, i): SolvedValue[] | SolvedValue => {
+    // A burn that was looked for is reported by the search, with its time.
+    if (unknown.type === 'burnDelay' || (unknown.type === 'burn' && unknowns.some(u => u.type === 'burnDelay' && u.timeMs === unknown.timeMs))) return [];
     const sigma = Math.sqrt(fullCovariance[6 + i][6 + i]), determined = sigma < 0.5 * unknown.startSigma;
     if (unknown.type === 'drag') {
       const cd = forces.drag!.cd, real = truth?.forces.drag, model = forces.drag!;
@@ -104,6 +111,15 @@ function fitGrowing(start: OrbitState, startMs: number, fromMs: number, toMs: nu
   }
 }
 
+/** A large burn can stop one orbit from fitting at all, so the search still runs then. */
+function fitWithSearch(fitPlain: () => BatchFit, setup: EstimationSetup, complete: boolean): { batch: BatchFit; search: BurnSearch } {
+  let plain: BatchFit | undefined, problem: unknown;
+  try { plain = fitPlain(); } catch (cause) { problem = cause; }
+  const { search, fit } = searchForBurn(setup, plain, complete), batch = fit ?? plain;
+  if (!batch) throw problem;
+  return { batch, search };
+}
+
 export function estimateOrbit(input: EstimationInput): Estimate {
   const observations = [...input.observations].sort((a, b) => a.timeMs - b.timeMs);
   if (!observations.length) throw new Error('There are no observations to process.');
@@ -120,12 +136,17 @@ export function estimateOrbit(input: EstimationInput): Estimate {
   const first = input.startState ? undefined : initialOrbit(observations, tracker, input.forces, input.noise);
   const filterStart = input.startState ?? first!.state, filterStartS = first?.timeS ?? 0;
   const passTimes = first?.pass.observations;
-  const batch = fitGrowing(
+  const fitPlain = () => fitGrowing(
     filterStart, epochMs + filterStartS * 1000,
     passTimes ? passTimes[0].timeMs : epochMs,
     passTimes ? passTimes[passTimes.length - 1].timeMs : lastMs, setup);
+  const { batch, search } = input.findBurn ? fitWithSearch(fitPlain, setup, !!input.truth) : { batch: fitPlain(), search: undefined };
   // The filter only follows the orbit, so it is given the forces and biases the full fit found.
   const filter = runFilter(filterStart, filterStartS, { ...setup, observations: removeBiases(observations, batch.biases), forces: batch.forces, solveFor: undefined }, input.processNoiseUmS2);
+
+  const entered = input.forces.burns ?? [], foundMs = search?.burn?.timeMs;
+  const missed = (input.truth?.forces.burns ?? []).filter(b => b.timeMs > epochMs && b.timeMs <= lastMs && !entered.some(e => Math.abs(e.timeMs - b.timeMs) <= PASS_GAP_MS));
+  const burnSearch = search && { ...search, truth: missed.sort((a, b) => (foundMs === undefined ? a.timeMs - b.timeMs : Math.abs(a.timeMs - foundMs) - Math.abs(b.timeMs - foundMs)))[0] };
 
   const truthAt = (timeMs: number) => propagate(input.truth!.state, (timeMs - input.truth!.epochMs) / 1000, input.truth!.forces, input.truth!.epochMs);
   const chiSquareLimits = reducedChiSquareLimits(batch.degreesOfFreedom);
@@ -158,7 +179,7 @@ export function estimateOrbit(input: EstimationInput): Estimate {
 
   return {
     epochMs, startMethod: first?.method ?? 'Entered state', startStation: first?.pass.station,
-    batch, chiSquareLimits, solved: solvedValues(batch, input.truth),
+    batch, burnSearch, chiSquareLimits, solved: solvedValues(batch, input.truth),
     unseenBurnsMs: input.solveFor?.burns ? (input.forces.burns ?? []).map(b => b.timeMs).filter(timeMs => timeMs <= epochMs || timeMs > lastMs) : [],
     consistency: batch.reducedChiSquare > chiSquareLimits[1] ? 'larger' : batch.reducedChiSquare < chiSquareLimits[0] ? 'smaller' : 'consistent',
     elements: elementsOf(batch.state), sigmasM: positionSigmasM(batch.state, batch.covariance),

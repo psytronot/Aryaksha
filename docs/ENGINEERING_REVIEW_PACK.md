@@ -8,19 +8,19 @@ For an aerospace engineer who has been asked to check Aryaksha's methods. It say
 
 In our view these are the places where an error would mislead a user most:
 
-1. **Solar power** (section 12). One factor, 0.72, stands for heat, angle and wiring, and the result is the most the panels can make. EO-1 gave 22% less, at a voltage we had to assume. Should the factor become an input, and should panels joined straight to the battery get their own loss?
-2. **Drag area** (sections 4 and 17). The propellant budget now uses the average area of panels that turn with the Sun (2/π of it) plus the largest body side. It used to hold the panels flat to the wind, which gave 59% too much height loss for EO-1. It is now 4% too little. Is the average the right default, with the worst case as a choice?
+1. **Solar power** (section 12). One factor, 0.72, stands for heat, angle and wiring, and the result is the most the panels can make. EO-1 gave 22% less, at a voltage we had to assume, and TRMM gave 19% more. Should the factor become an input, and should panels joined straight to the battery get their own loss?
+2. **Drag area** (sections 4 and 17). The propellant budget now uses the average area of panels that turn with the Sun (2/π of it) plus the largest body side. It used to hold the panels flat to the wind, which gave 59% too much height loss for EO-1. It is now 4% too little. For TRMM, the same rule gives 30 m² where the flight history fits about 13 m², so its fuel lasts 3 years instead of 16.6. Should a known drag area become an input, and what should the default be without one?
 3. **Pointing check** (section 11). It passes when the pointing error is under a tenth of the field of view. The tenth is our own choice, not a published standard. It replaced a half-pixel rule that EO-1 would have failed by a factor of 16. Is a tenth right, and should steadiness during an exposure become an input with its own check?
 4. **Sun-synchronous upkeep** (section 9). It now includes the tide the Sun raises in the solid Earth, and is about 3% high against EO-1. Is leaving out ocean tides and the Moon acceptable here?
 5. **Thermal** (section 13). One average temperature with fixed view factors. We have compared it with no real satellite. Is it useful enough to keep as a pass or fail check?
-6. **Radio link** (section 14). Fixed 10 dB requirement and a room-temperature noise floor, with no coding gain or pointing loss.
-7. **Re-entry dates** (section 16). Two real satellites came out within 4%, using measured solar activity and areas we partly had to assume. For EO-1, which is still up, the app says about 2080 and NASA about 2056. Is a factor of 1.5 on drag a fair range for dates decades ahead?
+6. **Radio link** (section 14). The link needs 10 dB before coding, over a room-temperature noise floor. Coding gain and pointing loss are now inputs, and both start at 0. Are 10 dB and room temperature right as starting points?
+7. **Re-entry dates** (section 16). Two real satellites came out within 4%, using measured solar activity and areas we partly had to assume. For EO-1, which is still up, the app says about 2064, with a range of 2046 to 2090, and NASA about 2056. After 2041 the app plays the last five measured solar cycles again, in each possible starting order. Is that, with a factor of 1.5 on drag, a fair range for dates decades ahead?
 8. **Burn time.** The Spacecraft page gives propellant divided by full thrust. Operations & Resources adds falling tank pressure and thrusters that switch off to steer. EO-1's planned burns still took 1.5 times longer, because its real thrust is not published. Is a warning about nameplate thrust enough?
 
 ## How to check it
 
 - Open the app at https://aryaksha-orbital-lab.onrender.com. It can take about a minute to wake.
-- **Model Evaluation** runs every check in this pack in your browser, and shows the EO-1 comparison. "Export results" saves the numbers.
+- **Model Evaluation** runs every check in this pack in your browser, and shows the EO-1 and TRMM comparisons. "Export results" saves the numbers.
 - **Engineering Knowledge** works each equation through with the design you have open.
 - In the code, `npm ci` then `npx vitest run` repeats all of it. The design calculations are in `src/engineering.ts`, orbits in `src/orbit.ts` and `src/orbitalLabDynamics.ts`.
 
@@ -35,7 +35,7 @@ In our view these are the places where an error would mislead a user most:
 
 Published examples were checked against copies other than the original book: [REFERENCE_VALUES.md](REFERENCE_VALUES.md).
 
-**A real mission.** NASA's EO-1 was rebuilt and compared with 14 published figures. Ten match within 5%, two are within 20% and two miss (burn time and new solar panel output). Details and sources: [REAL_MISSION_COMPARISON.md](REAL_MISSION_COMPARISON.md).
+**A real mission.** NASA's EO-1 was rebuilt and compared with 14 published figures. Ten match within 5%, two are within 20% and two miss (burn time and new solar panel output). Details and sources: [REAL_MISSION_COMPARISON.md](REAL_MISSION_COMPARISON.md). NASA's TRMM was then compared with 13 published figures, with nothing changed in the app: eight match, two are within 20% and three miss, all three because of its drag area ([SECOND_MISSION_TRMM.md](SECOND_MISSION_TRMM.md)).
 
 ## The calculations
 
@@ -59,9 +59,9 @@ T period, a semi-major axis, μ Earth’s gravity constant, M mean anomaly, E ec
 
 **Good for:** Orbit period, speed, altitude range and how elements shape a ground track.
 
-**Not good for:** Predicting a position more than a few orbits ahead. Earth’s bulge alone moves a low satellite by hundreds of kilometres in a day.
+**Not good for:** Predicting a position more than a few orbits ahead. Earth’s bulge alone moves a low satellite by hundreds of kilometres in a day, so Simulation and pass times add its steady effect.
 
-**Used in:** Orbit & Maneuver, Simulation. **Sources:** Vallado, Fundamentals of Astrodynamics and Applications, chapter 2.
+**Used in:** Orbit & Maneuver. **Sources:** Vallado, Fundamentals of Astrodynamics and Applications, chapter 2.
 
 | Check | What is compared | Evidence | Reference | Aryaksha | Result and limit |
 |---|---|---|---|---|---|
@@ -143,7 +143,7 @@ How much does thin air slow the satellite?
 
 **Good for:** Comparing designs at any altitude, and first drag estimates.
 
-**Not good for:** Predicting when a satellite comes down. For NASA’s EO-1 the drag budget came within 4% of the height tracking showed it lost over 15 years, but it was given the solar activity that was measured. Nobody has that in advance. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.
+**Not good for:** Predicting when a satellite comes down. For NASA’s EO-1 the drag budget came within 4% of the height tracking showed it lost over 15 years, but it was given the solar activity that was measured. Nobody has that in advance. For NASA’s TRMM the area from its outer size was more than twice too large. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.
 
 **Used in:** Advanced Orbital Dynamics, Operations & Resources. **Sources:** Vallado, Fundamentals of Astrodynamics and Applications, section 8.6 and Table 8-4; NRLMSISE-00, for the change with solar activity and the comparison; CelesTrak space weather data, for the live readings.
 
@@ -405,14 +405,15 @@ Q heat coming in, ε emissivity, σ Stefan–Boltzmann constant, A radiating are
 Is the signal strong enough, and how much data gets down?
 
 ```text
-margin = P + G(tx) + G(rx) − path loss − noise − 10 dB
+margin = P + G(tx) + G(rx) − path loss − pointing loss − noise − (10 dB − coding gain)
 ```
 
 All in decibels. Path loss = 20·log₁₀(4π·d·f/c).
 
 **Assumes**
 
-- Clear air, with no rain, pointing or polarisation loss
+- Clear air, with no rain or polarisation loss
+- Coding gain and pointing loss are the values you enter, and both start at 0
 - Receiver noise at room temperature
 - Range taken at the minimum elevation
 - Contact time is averaged over 3 days with one station
@@ -421,7 +422,7 @@ All in decibels. Path loss = 20·log₁₀(4π·d·f/c).
 
 **Not good for:** Booking real contacts. Operations & Resources plans them one by one and takes set-up time into account.
 
-**Used in:** Spacecraft, Engineering Analysis. **Sources:** ITU-R Recommendation P.525; Wertz, Everett and Puschell, Space Mission Engineering: The New SMAD, communications.
+**Used in:** Spacecraft, Engineering Analysis. **Sources:** ITU-R Recommendation P.525; Wertz, Everett and Puschell, Space Mission Engineering: The New SMAD, communications; CCSDS 130.1-G-3 for typical coding gains.
 
 | Check | What is compared | Evidence | Reference | Aryaksha | Result and limit |
 |---|---|---|---|---|---|
@@ -467,13 +468,13 @@ a average distance from Earth’s centre, v speed through the air, ρ air densit
 
 - The satellite tumbles, so it shows a quarter of its body’s surface and half of its panel area on average
 - Cd is 2.2
-- The Sun’s activity is measured, then predicted to 2041, then repeats every 11 years
+- The Sun’s activity is measured, then predicted to 2041, then follows the last five measured solar cycles
 - The air is the same at every longitude and turns with Earth
 - It has fallen when its lowest point reaches 120 km
 
 **Good for:** Checking a low orbit against the 5-year disposal rule, and comparing disposal burns.
 
-**Not good for:** Saying where or on which day something lands. Orbits that reach above 2,000 km, where the Sun and Moon matter. Dates decades ahead are rough: for EO-1 this method says about 2080, while NASA expects about 2056.
+**Not good for:** Saying where or on which day something lands. Orbits that reach above 2,000 km, where the Sun and Moon matter. Dates decades ahead are rough: for EO-1 this method says about 2064, anywhere from 2046 to 2090, while NASA expects about 2056.
 
 **Used in:** Operations & Resources. **Sources:** King-Hele, Satellite Orbits in an Atmosphere; CelesTrak space weather data. **Record:** [REENTRY.md](REENTRY.md).
 
@@ -511,9 +512,11 @@ Ten pass or fail checks in `systemVerification`: valid inputs, mass, revisit, im
 |---|---|---|---|---|
 | Operations planning | Schedules images, contacts, battery and recorder over 1 to 7 days | Unit tests | No drag in the pass times: up to about a minute in 7 days at 550 km | [MISSION_OPERATIONS.md](MISSION_OPERATIONS.md) |
 | Orbit determination | Fits an orbit, biases, drag and burns to tracking | Vallado examples, a separate SciPy solution, real W3B tracking, NASA space station orbits | No Sun, Moon or gravity beyond J2: about 1 km in low orbit | [ORBIT_DETERMINATION.md](ORBIT_DETERMINATION.md) |
-| Fleet & Constellation | Walker patterns, coverage, plane finding | Brute-force comparison, known GPS and Iridium coverage | Ideal geometry only | [FLEET_CONSTELLATION.md](FLEET_CONSTELLATION.md) |
+| Fleet & Constellation | Walker patterns, coverage, plane finding, close passes | Brute-force comparison, known GPS and Iridium coverage, CelesTrak's SOCRATES close approaches | Ideal geometry; close passes use public orbits, off by kilometres | [FLEET_CONSTELLATION.md](FLEET_CONSTELLATION.md) |
+| Design Search | Tries many designs and keeps those that pass the most checks | Its results equal Verification's; its pass finder equals stepping through time | Added mass uses round estimates for batteries, panels, radios and cameras | [DESIGN_SEARCH.md](DESIGN_SEARCH.md) |
 | Fault Diagnosis | Names the part that explains broken relations | Its own simulator, and real power logs from four BIRDS CubeSats | Only one stand-in check ran on real data. It can notice 8 of the 39 faults | [FAULT_DIAGNOSIS.md](FAULT_DIAGNOSIS.md) |
 | Telemetry anomalies | Flags unusual readings | Labelled ESA OPS-SAT data: 77% of faulty stretches found, 7% false alarms | Weak on light sensors | [TELEMETRY_DETECTOR.md](TELEMETRY_DETECTOR.md) |
+| Result Confidence | Recalculates the mission with varied inputs, for likely ranges and chances of passing | An exact answer for mass, and the same results as Verification when nothing varies | The starting spreads are our own assumptions, and inputs vary independently | [RESULT_CONFIDENCE.md](RESULT_CONFIDENCE.md) |
 | Mission Analysis | Orekit service, numerical orbit | Orekit's own library, Java tests | Central gravity only, no J2 or drag | [README](../README.md) |
 
 ## What the app does not do

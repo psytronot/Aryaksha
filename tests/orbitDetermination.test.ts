@@ -4,7 +4,7 @@ import { propagate as sgp4, twoline2satrec } from 'satellite.js';
 import { parseBurns, type Burn } from '../src/orbitDetermination/burns';
 import { estimateOrbit, type EstimationInput } from '../src/orbitDetermination/estimate';
 import { gibbs, herrickGibbs } from '../src/orbitDetermination/initialOrbit';
-import { invertSpd, multiply } from '../src/orbitDetermination/linalg';
+import { invert, invertSpd, multiply } from '../src/orbitDetermination/linalg';
 import { airDelayKm, observationsToCsv, refractionDeg, parseObservationsCsv, parseStations, Tracker, type Observation } from '../src/orbitDetermination/observations';
 import { simulateTracking, truthState, type Scenario } from '../src/orbitDetermination/simulate';
 import { propagate, trajectory } from '../src/orbitDetermination/trajectory';
@@ -247,6 +247,49 @@ describe('signal effects', { timeout: 30_000 }, () => {
   });
 });
 
+describe('an unplanned manoeuvre', { timeout: 120_000 }, () => {
+  const at = (minutes: number) => scenario.epochMs + minutes * 60_000;
+  const search = (burns: Burn[] | undefined, extra: Partial<EstimationInput> = {}, forces: EstimationInput['forces'] = j2) =>
+    run({ arcHours: 12, intervalS: 60, badMeasurements: 3 }, { findBurn: true, ...extra }, { ...forces, burns }).estimate;
+
+  it('is found with its time and size, and the orbit is right again', () => {
+    const burn: Burn = { timeMs: at(400), deltaVMS: [0.5, 1.5, -0.8] };
+    const { burnSearch, consistency, truthErrorM, sigmasM, solved } = search([burn]);
+    expect(burnSearch!.status).toBe('found');
+    expect(burnSearch!.burn!.rangeMs[0]).toBeLessThan(burn.timeMs);
+    expect(burnSearch!.burn!.rangeMs[1]).toBeGreaterThan(burn.timeMs);
+    burnSearch!.burn!.deltaVMS.forEach((v, i) => expect(Math.abs(v - burn.deltaVMS[i])).toBeLessThan(4 * burnSearch!.burn!.sigmasMS[i] + 0.001));
+    expect(burnSearch!.truth).toEqual(burn);
+    expect(consistency).not.toBe('larger');
+    expect(size(truthErrorM!)).toBeLessThan(5 * size(sigmasM));
+    expect(solved).toEqual([]);
+  });
+  it('is found even when it is too large for one orbit to fit at all', () => {
+    const { burnSearch } = search([{ timeMs: at(400), deltaVMS: [0, 50, 0] }]);
+    expect(burnSearch!.status).toBe('found');
+    expect(burnSearch!.burn!.deltaVMS[1]).toBeCloseTo(50, 1);
+  });
+  it('is not reported when there was none, or when it was entered', () => {
+    expect(search(undefined).burnSearch!.status).toBe('none');
+    const known: Burn = { timeMs: at(400), deltaVMS: [0, 1.5, 0] };
+    const { burnSearch, batch } = search([known], { forces: { j2: true, burns: [known] } });
+    expect(burnSearch).toMatchObject({ status: 'none', truth: undefined });
+    expect(batch.forces.burns).toEqual([known]);
+  });
+  it('is not confused with a weak steady push', () => {
+    expect(search(undefined, {}, { j2: true, constantAccelerationMS2: [0, 2e-6, 0] }).burnSearch!.status).toBe('push');
+  });
+  it('is not looked for in fewer than three passes', () => {
+    const first = simulateTracking({ ...scenario, arcHours: 2.5 }, stations, j2, noise).observations;
+    const observations = first.filter(o => o.timeMs - first[0].timeMs < 20 * 60_000);
+    expect(estimateOrbit({ observations, stations, forces: j2, noise, rejectSigma: 5, processNoiseUmS2: 0.1, findBurn: true }).burnSearch!.status).toBe('untested');
+  });
+  it('gives plain data, because the page receives it from a worker', () => {
+    const { estimate } = run({}, { findBurn: true });
+    expect(() => structuredClone(estimate)).not.toThrow();
+  });
+});
+
 describe('independent check', { timeout: 30_000 }, () => {
   it('matches a separate SciPy fit of the same observations', () => {
     // Made by tools/orbit-determination/reference.py, which shares no code with the app.
@@ -309,5 +352,8 @@ describe('inputs', () => {
     const a = [[4, 1], [1, 3]];
     multiply(a, invertSpd(a)!).flat().forEach((v, i) => expect(v).toBeCloseTo([1, 0, 0, 1][i], 12));
     expect(invertSpd([[1, 1], [1, 1]])).toBeNull();
+    const b = [[0, 2, 1], [1, 0, 3], [4, 1, 0]];
+    multiply(b, invert(b)!).flat().forEach((v, i) => expect(v).toBeCloseTo(i % 4 === 0 ? 1 : 0, 12));
+    expect(invert([[1, 1], [1, 1]])).toBeNull();
   });
 });
