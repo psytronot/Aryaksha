@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 type DrawMetric = { durationMs: number; method: string };
@@ -8,6 +9,7 @@ declare global {
 }
 
 test('accessibility audit: critical and serious axe violations are absent in key workspaces', async ({ page }) => {
+  const axeSource = readFileSync('node_modules/axe-core/axe.min.js', 'utf8');
   const results: Array<{ workspace: string; violations: Array<{ id: string; impact: string; description: string; nodes: Array<{ target: string[]; failureSummary: string }> }> }> = [];
 
   const workspaces = [
@@ -15,21 +17,22 @@ test('accessibility audit: critical and serious axe violations are absent in key
     { name: 'Simulation / Earth 3D', open: async () => {
       await page.goto('/');
       await page.getByRole('button', { name: 'Simulation', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Earth 3D', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Simulation', exact: true })).toBeVisible();
     } },
     { name: 'Satellite Tracking', open: async () => {
       await page.getByRole('button', { name: 'Satellite Tracking', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Satellite tracking & pass planning' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Satellite Tracking', exact: true })).toBeVisible();
     } },
     { name: 'Mission Analysis', open: async () => {
       await page.getByRole('button', { name: 'Mission Analysis', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Orbital Mission Analysis' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Mission Analysis', exact: true })).toBeVisible();
     } }
   ];
 
   for (const workspace of workspaces) {
     await workspace.open();
-    await page.addScriptTag({ path: `${process.cwd()}/node_modules/axe-core/axe.min.js` });
+    // Evaluated rather than added as a script tag, which the site's Content-Security-Policy blocks.
+    await page.evaluate(axeSource);
     const report = await page.evaluate(async () => {
       const axe = (window as Window & { axe?: { run: (context: Document, options: object) => Promise<{ violations: Array<{ id: string; impact: string; description: string; nodes: Array<{ target: string[]; failureSummary?: string }> }> }> } }).axe;
       if (!axe) throw new Error('axe-core did not load');
@@ -132,7 +135,7 @@ test('Spacecraft engineering inputs expose explicit accessible labels', async ({
   await page.goto('/');
   await page.getByRole('button', { name: 'Spacecraft', exact: true }).click();
 
-  for (const label of ['TX POWER', 'FREQUENCY', 'THRUST', 'THERMAL AREA', 'BATTERY EFFICIENCY', 'BATTERY DoD']) {
+  for (const label of ['TX power', 'Frequency', 'Thrust', 'Thermal area', 'Battery efficiency', 'Battery DoD']) {
     await expect(page.getByLabel(label, { exact: true })).toBeVisible();
   }
 

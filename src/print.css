@@ -1,0 +1,24 @@
+/* Any page prints as dark ink on white paper, without the app around it. The Design Report is made for this. */
+.print-only{display:none}
+@media print{
+  :root{--line:#c9c6bd;--muted:#45475c;--muted-readable:#45475c;--text:#14183a;--cyan:#14183a;--amber:#14183a}
+  @page{margin:16mm 14mm}
+  html,body{background:#fff!important}
+  .topbar,.sidebar,.mobile-nav-panel,.mission-strip,.context-coach,.toast,.help-tip,.no-print,.page button{display:none!important}
+  .print-only{display:block}
+  .shell,.app-shell{display:block;min-height:0}
+  .app-shell.app-shell.app-shell .main,.page{max-width:none;margin:0;padding:0}
+  .page,.page *,.orbit-input-alert,.orbit-input-alert *{color:#14183a!important}
+  .page .pass-text{color:#17663a!important}
+  .page .fail-text{color:#a11426!important}
+  .card,.report-hero,.verification-table,.verification-row,.prototype-banner,.report-disclaimer,.orbit-input-alert{background:none!important;box-shadow:none!important}
+  .page-header h1{font-size:24px}
+  .card{padding:10px 12px}
+  .card-head{margin-bottom:4px;padding-bottom:6px}
+  .report-grid,.report-inputs{grid-template-columns:1fr 1fr}
+  .report-row{min-height:0;padding:4px 0}
+  .verification-row{grid-template-columns:2fr 1fr 1fr 50px;min-height:0;padding:5px 10px}
+  .verification-row>div,.verification-row>span:nth-child(3),.verification-row>strong{grid-area:auto}
+  .report-row,.verification-row,.card-head,.report-disclaimer{break-inside:avoid}
+  .card-head{break-after:avoid}
+}

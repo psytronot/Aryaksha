@@ -3,8 +3,8 @@ name: CodeQL Security Analysis
 on:
   push:
     branches: [main]
+  # Every pull request, because new work is merged into other branches long before it reaches main.
   pull_request:
-    branches: [main]
   schedule:
     - cron: "23 5 * * 1"
   workflow_dispatch:

@@ -1,0 +1,167 @@
+{
+  "satellites": 4,
+  "recordings": 48,
+  "readings": 31725,
+  "relationsTested": 1,
+  "relations": 23,
+  "faultsVisible": 8,
+  "faults": 39,
+  "tuning": {
+    "recordings": 19,
+    "notTested": 0,
+    "alerts": [
+      {
+        "satellite": "TSURU",
+        "date": "2021-05-21",
+        "direction": "+",
+        "level": 7.5,
+        "eclipseLoad": [
+          0.23,
+          0.24
+        ]
+      },
+      {
+        "satellite": "TSURU",
+        "date": "2021-06-01",
+        "direction": "-",
+        "level": 6.4,
+        "eclipseLoad": [
+          0.24,
+          0.3
+        ]
+      },
+      {
+        "satellite": "TSURU",
+        "date": "2021-07-05",
+        "direction": "-",
+        "level": 5.2,
+        "eclipseLoad": [
+          0.24,
+          0.24
+        ]
+      }
+    ]
+  },
+  "test": {
+    "recordings": 25,
+    "notTested": 4,
+    "alerts": [
+      {
+        "satellite": "TSURU",
+        "date": "2021-08-26",
+        "direction": "+",
+        "level": 16.5,
+        "eclipseLoad": [
+          0.24,
+          0.33
+        ]
+      },
+      {
+        "satellite": "TSURU",
+        "date": "2021-10-03",
+        "direction": "-",
+        "level": 5.1,
+        "eclipseLoad": [
+          0.24,
+          0.34
+        ]
+      },
+      {
+        "satellite": "TSURU",
+        "date": "2021-11-16",
+        "direction": "-",
+        "level": 6.9,
+        "eclipseLoad": [
+          0.24,
+          0.33
+        ]
+      },
+      {
+        "satellite": "TSURU",
+        "date": "2021-11-27",
+        "direction": "+",
+        "level": 7.2,
+        "eclipseLoad": [
+          0.34,
+          0.25
+        ]
+      },
+      {
+        "satellite": "TSURU",
+        "date": "2022-01-24",
+        "direction": "-",
+        "level": 5.2,
+        "eclipseLoad": [
+          0.24,
+          0.3
+        ]
+      }
+    ]
+  },
+  "added": [
+    {
+      "id": "unexpected-load",
+      "name": "Extra load",
+      "size": "0.05 A",
+      "recordings": 16,
+      "found": 1,
+      "named": 1
+    },
+    {
+      "id": "unexpected-load",
+      "name": "Extra load",
+      "size": "0.1 A",
+      "recordings": 16,
+      "found": 9,
+      "named": 9
+    },
+    {
+      "id": "unexpected-load",
+      "name": "Extra load",
+      "size": "0.2 A",
+      "recordings": 16,
+      "found": 15,
+      "named": 15
+    },
+    {
+      "id": "battery-current-sensor",
+      "name": "Battery current sensor reads high",
+      "size": "0.05 A",
+      "recordings": 16,
+      "found": 2,
+      "named": 2
+    },
+    {
+      "id": "battery-current-sensor",
+      "name": "Battery current sensor reads high",
+      "size": "0.1 A",
+      "recordings": 16,
+      "found": 12,
+      "named": 12
+    },
+    {
+      "id": "battery-current-sensor",
+      "name": "Battery current sensor reads high",
+      "size": "0.2 A",
+      "recordings": 16,
+      "found": 16,
+      "named": 16
+    },
+    {
+      "id": "array-a-sensor",
+      "name": "Array A current sensor reads low",
+      "size": "by 30%",
+      "recordings": 16,
+      "found": 1,
+      "named": 1
+    },
+    {
+      "id": "array-a-sensor",
+      "name": "Array A current sensor reads zero",
+      "size": "",
+      "recordings": 16,
+      "found": 15,
+      "named": 15
+    }
+  ]
+}

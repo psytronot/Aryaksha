@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { backendFetch } from './backend';
 
 type PlanetarySource = {
   id: string; url: string; assetPath: string; page: string; credit: string;
@@ -49,7 +50,7 @@ function abortError(): DOMException {
 }
 
 async function loadBitmap(source: PlanetarySource, signal: AbortSignal): Promise<ImageBitmap> {
-  const response = await fetch(source.assetPath, {
+  const response = await backendFetch(source.assetPath, {
     mode: 'same-origin', credentials: 'same-origin', cache: 'force-cache', signal
   });
   if (!response.ok) throw new Error(source.id + ': HTTP ' + response.status);

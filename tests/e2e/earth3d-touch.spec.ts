@@ -16,7 +16,7 @@ test('Earth 3D responds to native two-pointer touch pinch on mobile Chromium', a
   const container = page.locator('.earth3d-canvas');
   const canvas = page.locator('.earth3d-canvas canvas');
   await expect(canvas).toBeVisible();
-  await modes.getByRole('button', { name: 'SYSTEM', exact: true }).click();
+  await modes.getByRole('button', { name: 'System', exact: true }).click();
   await expect(container).toHaveAttribute('data-camera-mode', 'SYSTEM');
 
   const readDistance = async () => Number(await container.getAttribute('data-camera-distance'));

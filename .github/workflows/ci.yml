@@ -106,11 +106,11 @@ jobs:
       - name: Verify deployed API security headers
         shell: bash
         env:
-          WEB_URL: https://aryaksha-web.onrender.com
+          WEB_URL: ${{ github.event_name == 'pull_request' && 'https://aryaksha-orbital-lab-preview.onrender.com' || 'https://aryaksha-web.onrender.com' }}
         run: |
           for attempt in $(seq 1 18); do
             status=$(curl --silent --show-error --max-time 15 -D /tmp/security-headers.txt -o /tmp/security-health.json -w '%{http_code}' "$WEB_URL/api/v1/health" || true)
-            if [ "$status" = "200" ] && grep -qi '^x-content-type-options: nosniff' /tmp/security-headers.txt && grep -qi '^x-frame-options: DENY' /tmp/security-headers.txt && grep -qi '^referrer-policy: strict-origin-when-cross-origin' /tmp/security-headers.txt && grep -qi "^content-security-policy-report-only:.*default-src 'self'" /tmp/security-headers.txt && grep -qi "connect-src 'self' https://celestrak.org" /tmp/security-headers.txt; then
+            if [ "$status" = "200" ] && grep -qi '^x-content-type-options: nosniff' /tmp/security-headers.txt && grep -qi '^x-frame-options: DENY' /tmp/security-headers.txt && grep -qi '^referrer-policy: strict-origin-when-cross-origin' /tmp/security-headers.txt && grep -qi "^content-security-policy:.*default-src 'self'" /tmp/security-headers.txt && grep -qi "connect-src 'self' https://celestrak.org" /tmp/security-headers.txt; then
               cat /tmp/security-health.json
               echo "Live API security headers are present."
               exit 0
@@ -123,7 +123,7 @@ jobs:
       - name: Verify deployed API rejects out-of-contract requests
         shell: bash
         env:
-          WEB_URL: https://aryaksha-web.onrender.com
+          WEB_URL: ${{ github.event_name == 'pull_request' && 'https://aryaksha-orbital-lab-preview.onrender.com' || 'https://aryaksha-web.onrender.com' }}
         run: |
           validated=false
           for attempt in $(seq 1 18); do
@@ -150,7 +150,7 @@ jobs:
       - name: Wait for the deployed Orekit service
         shell: bash
         env:
-          OREKIT_URL: https://aryaksha-orekit.onrender.com
+          OREKIT_URL: ${{ github.event_name == 'pull_request' && 'https://aryaksha-orekit-quality-preview.onrender.com' || 'https://aryaksha-orekit.onrender.com' }}
         run: |
           for attempt in $(seq 1 12); do
             if curl --silent --show-error --fail --max-time 70 "$OREKIT_URL/api/v1/health" -o /tmp/orekit-health.json; then
@@ -167,7 +167,7 @@ jobs:
       - name: Verify live Orekit malformed and null requests return structured errors
         shell: bash
         env:
-          OREKIT_URL: https://aryaksha-orekit.onrender.com
+          OREKIT_URL: ${{ github.event_name == 'pull_request' && 'https://aryaksha-orekit-quality-preview.onrender.com' || 'https://aryaksha-orekit.onrender.com' }}
         run: |
           verified=false
           for attempt in $(seq 1 12); do
@@ -186,7 +186,7 @@ jobs:
       - name: Verify live backend returns Orekit numerical results
         shell: bash
         env:
-          WEB_URL: https://aryaksha-web.onrender.com
+          WEB_URL: ${{ github.event_name == 'pull_request' && 'https://aryaksha-orbital-lab-preview.onrender.com' || 'https://aryaksha-web.onrender.com' }}
         run: |
           for attempt in $(seq 1 18); do
             status=$(curl --silent --show-error --max-time 75 -o /tmp/orbit-analysis.json -w '%{http_code}' -H 'content-type: application/json' -d '{"altitudeKm":550,"inclinationDeg":97.6,"eccentricity":0.001}' "$WEB_URL/api/mission-analysis/orbit" || true)
@@ -218,7 +218,7 @@ jobs:
       - name: Verify live numerical propagation advances the state vector and epoch
         shell: bash
         env:
-          WEB_URL: https://aryaksha-web.onrender.com
+          WEB_URL: ${{ github.event_name == 'pull_request' && 'https://aryaksha-orbital-lab-preview.onrender.com' || 'https://aryaksha-web.onrender.com' }}
         run: |
           status=$(curl --silent --show-error --max-time 75 -o /tmp/orbit-analysis-600s.json -w '%{http_code}' -H 'content-type: application/json' -d '{"altitudeKm":550,"inclinationDeg":97.6,"eccentricity":0.001,"elapsedSeconds":600}' "$WEB_URL/api/mission-analysis/orbit" || true)
           test "$status" = "200"
@@ -238,7 +238,7 @@ jobs:
       - name: Verify the deployed Earth-intersection guardrail
         shell: bash
         env:
-          WEB_URL: https://aryaksha-web.onrender.com
+          WEB_URL: ${{ github.event_name == 'pull_request' && 'https://aryaksha-orbital-lab-preview.onrender.com' || 'https://aryaksha-web.onrender.com' }}
         run: |
           status=$(curl --silent --show-error --max-time 30 -o /tmp/invalid-orbit.json -w '%{http_code}' -H 'content-type: application/json' -d '{"altitudeKm":120,"inclinationDeg":45,"eccentricity":0.02}' "$WEB_URL/api/mission-analysis/orbit" || true)
           test "$status" = "400"
@@ -265,7 +265,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [browser-e2e, live-integration-smoke]
     env:
-      PLAYWRIGHT_BASE_URL: https://aryaksha-web.onrender.com
+      PLAYWRIGHT_BASE_URL: ${{ github.event_name == 'pull_request' && 'https://aryaksha-orbital-lab-preview.onrender.com' || 'https://aryaksha-web.onrender.com' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
