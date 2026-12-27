@@ -1,6 +1,7 @@
 import { readTextFile } from '../files';
 import { useEffect, useRef, useState } from 'react';
 import { Download, Eye, Layers3, Satellite, TriangleAlert, Upload } from 'lucide-react';
+import { loadCatalogue } from '../catalogue';
 import { targetCoordinates } from '../engineering';
 import type { OrbitElements } from '../orbitElements';
 import { runInSlices, sensorError } from './coverage';
@@ -12,10 +13,6 @@ const FLEETS = [
   { value: 'iridium-NEXT', label: 'Iridium NEXT' }, { value: 'globalstar', label: 'Globalstar' }, { value: 'oneweb', label: 'OneWeb' },
   { value: 'starlink', label: 'Starlink' }, { value: 'planet', label: 'Planet' }
 ];
-// CelesTrak updates every two hours and asks for each set to be downloaded once per update.
-const FRESH_MS = 2 * 60 * 60 * 1000;
-const cache = new Map<string, { rows: OrbitElements[]; at: number }>();
-
 type Loaded = { name: string; rows: OrbitElements[]; analysis: FleetAnalysis };
 type Props = { place: string; setPlace: (place: string) => void; minElevationDeg: number; setMinElevationDeg: (value: number) => void };
 
@@ -37,17 +34,9 @@ export default function RealFleetPanel({ place, setPlace, minElevationDeg, setMi
     const id = ++request.current, name = FLEETS.find(fleet => fleet.value === group)!.label;
     setError(''); setStatus(`Loading ${name}…`);
     try {
-      let entry = cache.get(group);
-      if (!entry || Date.now() - entry.at >= FRESH_MS) {
-        const response = await fetch(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${group}&FORMAT=csv`);
-        if (!response.ok) throw new Error(`CelesTrak returned HTTP ${response.status}. Wait at least 15 minutes before trying again.`);
-        const rows = parseFleetCsv(await response.text());
-        if (!rows.length) throw new Error('CelesTrak returned no satellite orbits.');
-        entry = { rows, at: Date.now() };
-        cache.set(group, entry);
-      }
+      const { rows } = await loadCatalogue(group);
       if (id !== request.current) return;
-      show(name, entry.rows);
+      show(name, rows);
     } catch (reason) {
       if (id !== request.current) return;
       // Never leave one fleet's results under another fleet's name.
