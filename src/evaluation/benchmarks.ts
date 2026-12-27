@@ -4,13 +4,17 @@ import {
   type Mission, type Payload, type Spacecraft
 } from '../engineering';
 import { greenwichMeanSiderealAngle, solarEciDirection, solarSubpoint } from '../daynight';
-import { ecefToLla, elementsToState, MU, EARTH_RADIUS, propagateState, SIMULATION_EPOCH } from '../orbit';
+import { eciToEcef, ecefToLla, elementsToState, MU, EARTH_RADIUS, propagateState, SIMULATION_EPOCH } from '../orbit';
 import {
   activityIndex, atmosphericDensity, EARTH_J2, inCylindricalEclipse, j2Acceleration, propagatePerturbed, type Vec3
 } from '../orbitalLabDynamics';
 import { parseTle, propagateSgp4 } from '../tracking';
 import { contactWindows, countAccessPasses, type Station } from './accessSampling';
 import { raanForAscendingHour, sunSynchronous } from '../missionOperations';
+import { driftedState, elevationDeg, findWindows, opsDate, siteOnEllipsoid } from '../access';
+import { decay } from '../reentry';
+import { ERS2, RHESSI } from './realReentries';
+import { secularRates } from '../fleet/walker';
 import type { Benchmark, BenchmarkResult } from './types';
 
 const RAD = Math.PI / 180;
@@ -262,6 +266,24 @@ export const benchmarks: Benchmark[] = [
     }
   },
   {
+    id: 'ACC-WEEK', model: 'access', quantity: 'Largest shift of a pass time over 7 days',
+    setup: '550 km, 97.6°, every pass over a station at 68° north', evidence: 'CROSS-CHECK',
+    source: 'SGP4, the standard model for tracking data, started from the same average orbit with no drag', unit: 's', tolerance: { kind: 'absolute', value: 5 },
+    ifOutside: 'Pass and contact times would move away from real ones within days.',
+    compute: () => {
+      const orbit = referenceOrbit(), site = siteOnEllipsoid(67.9, 21.1), week = 7 * 86400;
+      const rates = secularRates(orbit.a, orbit.i * RAD, orbit.e), revolutions = (rates.argLat - rates.argPerigee) * 86400 / (2 * Math.PI);
+      const angle = (value: number) => value.toFixed(4).padStart(8);
+      const satellite = parseTle('Reference', '1 99999U 26001A   26001.00000000  .00000000  00000-0  00000-0 0  9990',
+        `2 99999 ${angle(orbit.i)} ${angle(orbit.raan)} ${orbit.e.toFixed(7).slice(2)} ${angle(orbit.argp)} ${angle(orbit.nu)} ${revolutions.toFixed(8).padStart(11)}    10`);
+      const passes = (position: (t: number) => number[]) =>
+        findWindows(t => elevationDeg(site, eciToEcef(position(t) as [number, number, number], opsDate(t))) - 10, week, 60).map(w => (w.start + w.end) / 2);
+      const real = passes(t => propagateSgp4(satellite, opsDate(t)).r), app = passes(t => driftedState(orbit, t).r);
+      if (real.length !== app.length) throw new Error(`Found ${app.length} passes where SGP4 has ${real.length}.`);
+      return { reference: [0], model: [Math.max(...real.map((time, k) => Math.abs(time - app[k])))] };
+    }
+  },
+  {
     id: 'MAN-HOHMANN', model: 'maneuver', quantity: 'Hohmann transfer ΔV', setup: '191.34 km to 35,781.35 km, no plane change',
     evidence: 'PUBLISHED', source: `${VALLADO}, Example 6-1`, unit: 'm/s', tolerance: { kind: 'relative', value: 1e-5 },
     ifOutside: 'Maneuver budgets would be wrong.',
@@ -363,7 +385,12 @@ export const benchmarks: Benchmark[] = [
         model: [link.contactMinutesPerDay]
       };
     }
-  }
+  },
+  ...[ERS2, RHESSI].map(({ id, name, setup, source, input, reentry }): Benchmark => ({
+    id, model: 'reentry', quantity: `Years ${name} took to fall`, setup, evidence: 'PUBLISHED', source, unit: 'years', tolerance: { kind: 'relative', value: 0.1 },
+    ifOutside: 'Re-entry dates, and the 5-year disposal check, would be further out than the page says.',
+    compute: () => ({ reference: [(reentry.getTime() - input.start.getTime()) / (365.25 * 86400_000)], model: [decay(input).years] })
+  }))
 ];
 
 export function runBenchmark({ compute, ...benchmark }: Benchmark): BenchmarkResult {

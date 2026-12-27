@@ -7,6 +7,7 @@ import { solarSubpoint } from '../daynight';
 import { MU, orbitalSummary, propagateState, SIMULATION_EPOCH, stateToLla } from '../orbit';
 import { atmosphericDensity, EARTH_J2, EARTH_RADIUS_KM, j2Acceleration } from '../orbitalLabDynamics';
 import { sunSynchronous } from '../missionOperations';
+import { decay, tumblingAreaM2 } from '../reentry';
 import type { ModelId } from '../evaluation/types';
 
 export type Design = { mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign };
@@ -147,7 +148,7 @@ export const modelCards: ModelCard[] = [
     id: 'access', name: 'Footprint and revisit', question: 'What can the camera see, and how often?',
     equation: 'λ = asin((R + h)/R · sin η) − η',
     symbols: 'λ half-angle at Earth’s centre, η half the field of view, h altitude, R Earth’s radius',
-    assumptions: ['The camera points straight down', 'The footprint is a circle on a round Earth', 'Passes are searched for 48 hours from 1 January 2026, on a two-body orbit'],
+    assumptions: ['The camera points straight down', 'The footprint is a circle on a round Earth', 'Passes are searched for 48 hours from 1 January 2026, on an orbit that turns steadily with Earth’s bulge'],
     useFor: 'Swath width, and a first estimate of revisit.',
     doNotUseFor: 'Scheduling. The camera is not tilted towards the target, and 48 hours is too short to show the full repeat pattern of most orbits.',
     usedIn: [{ view: 'payload', label: 'Payload' }, { view: 'analysis', label: 'Engineering Analysis' }],
@@ -216,19 +217,19 @@ export const modelCards: ModelCard[] = [
   },
   {
     id: 'adcs', name: 'Pointing and torque', question: 'Can the satellite turn and hold its aim well enough?',
-    equation: 'τ = 4·I·θ/t²     ground error = h·tan θ',
-    symbols: 'τ torque, I largest moment of inertia, θ pointing angle, t settling time, h altitude',
-    assumptions: ['Rigid body turning about one axis', 'Full torque for half the time, then full braking', 'Actuator torque is fixed at 0.002 N·m', 'Allowed ground error is half the ground resolution'],
-    useFor: 'Checking whether the pointing requirement and the camera resolution fit together.',
-    doNotUseFor: 'Sizing reaction wheels. Disturbances, momentum build-up, flexible panels and sensor noise are left out.',
+    equation: 'τ = 4·I·θ/t²     pass if θ ≤ 0.1·FOV',
+    symbols: 'τ torque, I largest moment of inertia, θ pointing angle, t settling time, FOV field of view',
+    assumptions: ['Rigid body turning about one axis', 'Full torque for half the time, then full braking', 'Actuator torque is fixed at 0.002 N·m', 'The aim may be off by a tenth of the field of view. This share is our own choice, not a published standard'],
+    useFor: 'Checking that the target lands inside the picture.',
+    doNotUseFor: 'Judging image sharpness: the steadiness needed is shown, but there is no input to check it against. Sizing reaction wheels. Disturbances, momentum build-up, flexible panels and sensor noise are left out.',
     usedIn: [{ view: 'spacecraft', label: 'Spacecraft' }, { view: 'analysis', label: 'Engineering Analysis' }],
     sources: [`${SMAD}, attitude determination and control`],
     worked: ({ spacecraft, payload, orbit }) => {
       const a = adcsAnalysis(spacecraft, payload, orbit);
       return [
         { label: 'Ground error from pointing', working: `${orbit.altitudeKm} km × tan(${spacecraft.pointingAccuracyDeg}°)`, result: `${f(a.pointingGroundErrorM, 0)} m` },
-        { label: 'Allowed ground error', working: `Half of ${payload.resolutionM} m, at least 0.5 m`, result: `${f(a.allowedGroundErrorM, 1)} m` },
-        { label: 'Pointing needed', working: 'atan(allowed error ÷ altitude)', result: `${a.requiredPointingDeg.toPrecision(2)}°` }
+        { label: 'Pointing needed', working: `A tenth of the ${payload.fovDeg}° field of view`, result: `${a.requiredPointingDeg.toPrecision(2)}°` },
+        { label: 'Steadiness needed while imaging', working: '½ × ground speed ÷ altitude, half a pixel of drift per line', result: `${a.steadinessDegPerS.toPrecision(2)}° per second` }
       ];
     }
   },
@@ -300,5 +301,26 @@ export const modelCards: ModelCard[] = [
       { label: 'Usual spread', working: '1.4826 × median of 1, 0, 1, 1, 0, 14', result: '1.48' },
       { label: 'Score of the last reading', working: '14 ÷ 1.48', result: '9.4, flagged' }
     ]
+  },
+  {
+    id: 'reentry', name: 'Falling back to Earth', question: 'When does a satellite come down after its mission ends?',
+    equation: 'da/dt = −(2a²v/μ) · ½ρ·(Cd·A/m)·v²     averaged over each orbit',
+    symbols: 'a average distance from Earth’s centre, v speed through the air, ρ air density, A area facing the wind, m mass. The shape of the orbit changes in the same way',
+    assumptions: ['The satellite tumbles, so it shows a quarter of its body’s surface and half of its panel area on average', 'Cd is 2.2', 'The Sun’s activity is measured, then predicted to 2041, then repeats every 11 years', 'The air is the same at every longitude and turns with Earth', 'It has fallen when its lowest point reaches 120 km'],
+    useFor: 'Checking a low orbit against the 5-year disposal rule, and comparing disposal burns.',
+    doNotUseFor: 'Saying where or on which day something lands. Orbits that reach above 2,000 km, where the Sun and Moon matter. Dates decades ahead are rough: for EO-1 this method says about 2080, while NASA expects about 2056.',
+    usedIn: [{ view: 'operations', label: 'Operations & Resources' }],
+    sources: ['King-Hele, Satellite Orbits in an Atmosphere', 'CelesTrak space weather data'],
+    worked: ({ mission, payload, spacecraft, orbit }) => {
+      const massKg = spacecraft.dryMassKg + payload.massKg, areaM2 = tumblingAreaM2(spacecraft);
+      const end = new Date(Date.parse(SIMULATION_EPOCH) + mission.lifetimeYears * 365.25 * 86400_000);
+      const low = orbit.a * (1 + orbit.e) <= EARTH_RADIUS_KM + 2000;
+      const fall = low && massKg > 0 ? decay({ a: orbit.a, e: orbit.e, i: orbit.i, start: end, massKg, areaM2 }) : null;
+      return [
+        { label: 'Area facing the wind', working: 'Body surface ÷ 4 + panel area ÷ 2', result: `${f(areaM2, 3)} m²` },
+        { label: 'Drag area per mass', working: `2.2 × ${f(areaM2, 3)} ÷ ${f(massKg, 1)}`, result: `${(2.2 * areaM2 / massKg).toPrecision(2)} m²/kg` },
+        { label: 'Time to fall with no burn', working: `From ${end.getUTCFullYear()}, month by month`, result: !low ? 'Orbit too high for this method' : fall?.reentry ? `${f(fall.years, 1)} years` : 'Over 200 years' }
+      ];
+    }
   }
 ];

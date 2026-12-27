@@ -92,7 +92,7 @@ export default function RealMissionSection({ onOpen }: { onOpen: (design: Missio
 
     <section className="eval-group" aria-label="EO-1: pointing">
       <h2>Pointing</h2>
-      <p className="eval-text">The app’s pointing check is much stricter than real practice. It lets the camera miss by half a pixel, {pointing.allowedM.toFixed(0)} m, which needs {pointing.allowedDeg.toFixed(4)}°. EO-1 was built to point within 0.02°, or {pointing.actualM.toFixed(0)} m on the ground. The app would fail it, yet it took useful images for 16 years. Published figures: <a href={SOURCES.eoportal.url} target="_blank" rel="noreferrer">{SOURCES.eoportal.label}</a>.</p>
+      <p className="eval-text">EO-1 was built to point within 0.02°, or {pointing.actualM.toFixed(0)} m on the ground. The app allows a tenth of the field of view, {pointing.allowedDeg.toFixed(1)}° here, so EO-1 passes. Until December 2026 the app allowed only half a pixel, and would have failed a satellite that took useful images for 16 years. For sharp images the camera also has to drift slower than about {pointing.steadinessDegPerS.toFixed(2)}° per second. We found no published figure to compare that with. Published figures: <a href={SOURCES.eoportal.url} target="_blank" rel="noreferrer">{SOURCES.eoportal.label}</a>.</p>
     </section>
 
     <section className="eval-group" aria-label="EO-1: not compared">

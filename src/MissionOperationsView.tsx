@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { CalendarClock, Download, Fuel, ListChecks, Radio, ShieldAlert, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import { CalendarClock, Download, Flame, Fuel, ListChecks, Radio, ShieldAlert, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import NumberInput from './NumberInput';
 import { communicationsAnalysis, type Mission, type OrbitDesign, type Payload, type Spacecraft } from './engineering';
 import { opsDate, type TimeWindow } from './access';
@@ -9,6 +9,7 @@ import {
   assessPlan, computeAccess, lifetimeBudget, lifetimeInputError, opsInputError, planCsv, planOperations, resourceAt, suggestRaan, thrusterTimeS, LIFETIME_DEFAULTS,
   type CaptureMode, type LifetimeSettings, type OperationsPlan, type OpsSettings, type Priority
 } from './missionOperations';
+import { disposalForecast, DRAG_UNCERTAINTY, LONGEST_YEARS, MEASURED_TO, PREDICTED_TO, RULE_CEILING_KM, RULE_YEARS, type Decay, type ReentryWindow } from './reentry';
 import { chosenActivity, describeDensity, useSpaceWeather, type DensityChoice } from './spaceWeather';
 import './mission-operations.css';
 
@@ -33,6 +34,12 @@ function NumberField({ label, unit, value, onChange }: { label: string; unit: st
 function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
   return <Labelled label={label}>{id => <select id={id} value={value} onChange={event => onChange(event.target.value as T)}>{options.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select>}</Labelled>;
 }
+
+const monthYear = (date: Date) => `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+/** How long an orbit lasts, in the unit that suits it. */
+const lasting = ({ reentry, years }: Decay) => !reentry ? `over ${LONGEST_YEARS} years` : years * 365.25 < 1 ? 'under a day' : years < 0.25 ? `${Math.round(years * 365.25)} days` : years < 2 ? `${Math.round(years * 12)} months` : `${years < 20 ? years.toFixed(1) : years.toFixed(0)} years`;
+const fallDate = ({ reentry }: Decay) => reentry ? monthYear(reentry) : 'later';
+const fallRange = ({ early, likely, late }: ReentryWindow) => !early.reentry ? `Over ${LONGEST_YEARS} years` : likely.years < 0.25 ? `${fallDate(likely)}, after ${lasting(likely)}` : `${likely.reentry ? `Around ${likely.reentry.getUTCFullYear()}` : `After ${LONGEST_YEARS} years`} (${early.reentry.getUTCFullYear()} to ${late.reentry?.getUTCFullYear() ?? 'later'})`;
 
 /** An hour of the day as 00:00, wrapped past midnight. */
 const hour = (h: number) => { const m = Math.round(h * 60) % 1440; return `${two(Math.floor(m / 60))}:${two(m % 60)}`; };
@@ -152,6 +159,9 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
     const result = lifetimeIssue ? null : lifetimeBudget(mission, payload, spacecraft, orbit, lifetime, activity);
     return result && Number.isFinite(result.marginMs) ? result : null;
   }, [lifetimeIssue, mission, payload, spacecraft, orbit, lifetime, activity]);
+
+  const forecast = useMemo(() => budget ? disposalForecast(mission, payload, spacecraft, orbit, lifetime.disposalPerigeeKm) : null,
+    [!budget, mission.lifetimeYears, payload.massKg, spacecraft, orbit, lifetime.disposalPerigeeKm]);
 
   const burnS = lifetimeIssue ? 0 : thrusterTimeS(spacecraft, spacecraft.propellantKg, lifetime);
 
@@ -275,8 +285,23 @@ export default function MissionOperationsView({ mission, payload, spacecraft, or
       {budget?.sunSynchronous && <p className="ops-note">This orbit is Sun-synchronous: it crosses the equator near {hour(budget.sunSynchronous.ascendingHour)} local time going north and {hour(budget.sunSynchronous.ascendingHour + 12)} going south. The Sun’s gravity tilts it by about {Math.abs(budget.sunSynchronous.inclinationDegPerYear).toFixed(3)}° a year, and undoing that costs about {budget.sunSynchronous.upkeepMsPerYear.toFixed(1)} m/s a year. Without it, the light on the target slowly changes.</p>}
     </Card>
 
+    <Card title="Coming back to Earth" icon={<Flame size={17} />}>
+      {forecast ? <>
+        {[
+          ['Mission ends', monthYear(forecast.end)],
+          [forecast.lowered ? 'If the last burn fails, it falls' : 'It falls', fallRange(forecast.left)],
+          ...(forecast.lowered ? [[`After lowering the perigee to ${lifetime.disposalPerigeeKm} km, it falls`, fallRange(forecast.lowered)]] : [])
+        ].map(([name, value]) => <div className="stat-row" key={name}><span>{name}</span><b>{value}</b></div>)}
+        <div className="stat-row"><span>Down within {RULE_YEARS} years of the mission ending</span><b className={forecast.rule === 'FAIL' ? 'fail-text' : forecast.rule === 'PASS' ? 'pass-text' : undefined}>{forecast.rule === 'CLOSE' ? 'TOO CLOSE TO CALL' : forecast.rule}</b></div>
+        <div className="stat-row"><span>Smallest last burn that is enough</span><b>{!forecast.enough ? 'Lowering the perigee is not enough' : forecast.enough.deltaVms < 0.05 ? 'None needed' : `${forecast.enough.deltaVms.toFixed(1)} m/s, to ${Math.floor(forecast.enough.perigeeKm)} km`}</b></div>
+        {forecast.lowered && budget!.marginMs < 0 && <p className="ops-note">The propellant budget above falls short, so the last burn may not be possible.</p>}
+        <p className="ops-note">The {RULE_YEARS}-year limit is the US rule for low orbits (47 CFR 25.283). Other countries set their own. The range covers {DRAG_UNCERTAINTY} times more or less drag than expected, and the limit counts as met only if the latest date is in time.</p>
+        <p className="ops-note">Tested on two satellites that really fell: ERS-2 came down 6 months earlier than this method says, and RHESSI 1 month earlier. The Sun’s activity is measured to {monthYear(new Date(MEASURED_TO))}, predicted to {monthYear(new Date(PREDICTED_TO))} and then repeats every 11 years, so distant dates are rough. The satellite is assumed to tumble, showing {forecast.areaM2.toFixed(2)} m² to the wind on average at {forecast.massKg.toFixed(1)} kg.</p>
+      </> : <p className="ops-note">{budget ? `This forecast covers orbits that stay below ${RULE_CEILING_KM.toLocaleString('en-US')} km. Higher up, air drag hardly acts and the Sun and Moon change the orbit instead.` : 'Fix the propellant settings above to see when the satellite comes down.'}</p>}
+    </Card>
+
     {plan && <Card title="Schedule" icon={<CalendarClock size={17} />}><Schedule plan={plan} /></Card>}
 
-    <div className="report-disclaimer"><b>WHAT THIS MODEL ASSUMES</b><p>Two-body orbit from 1 January 2026 with no J2 drift, so real pass times move away from these within days. Earth’s shadow is a cylinder. The battery starts full and the recorder empty; solar panels produce their average sunlit power. Daylight means the Sun is at least {MIN_SUN_ELEVATION_DEG}° above the target. Links run at the design rate for the whole contact. Drag uses a globally averaged atmosphere held at one level of solar activity, Cd {DRAG_COEFFICIENT} and the largest side of the body plus {lifetime.panelsTurn ? 'the average area of panels that turn with the Sun' : 'the full panel area'}{budget ? ` (${budget.dragAreaM2.toFixed(2)} m²)` : ''}; real density varies several-fold over the solar cycle. For learning and early design, not for operating a spacecraft.</p></div>
+    <div className="report-disclaimer"><b>WHAT THIS MODEL ASSUMES</b><p>The orbit starts on 1 January 2026 and turns steadily with Earth’s bulge (J2). Without drag, pass times stay within about a second of the standard tracking model for 7 days. Drag is left out of pass times: at 550 km it can move them by about a minute in 7 days if the altitude is not held. The Simulation map leaves out the turning, so its track slowly moves away from these times. Earth’s shadow is a cylinder. The battery starts full and the recorder empty; solar panels produce their average sunlit power. Daylight means the Sun is at least {MIN_SUN_ELEVATION_DEG}° above the target. Links run at the design rate for the whole contact. Drag uses a globally averaged atmosphere held at one level of solar activity, Cd {DRAG_COEFFICIENT} and the largest side of the body plus {lifetime.panelsTurn ? 'the average area of panels that turn with the Sun' : 'the full panel area'}{budget ? ` (${budget.dragAreaM2.toFixed(2)} m²)` : ''}; real density varies several-fold over the solar cycle. For learning and early design, not for operating a spacecraft.</p></div>
   </div>;
 }

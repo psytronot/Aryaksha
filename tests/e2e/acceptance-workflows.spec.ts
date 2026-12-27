@@ -38,7 +38,8 @@ test('primary engineering workflow connects design, simulation, analysis, verifi
     if (workspace.button === 'Simulation') {
       // The reference mission-control view intentionally replaces the
       // introductory PageHeader with the live globe and its setup rail.
-      await expect(page.locator('.earth3d-canvas canvas')).toBeVisible();
+      // The 3D view loads on demand, and its first frame is slow without a graphics card.
+      await expect(page.locator('.earth3d-canvas canvas')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByTestId('earth3d-mission-setup')).toBeVisible();
     } else {
       await expect(page.getByRole('heading', { name: workspace.heading, exact: true })).toBeVisible();

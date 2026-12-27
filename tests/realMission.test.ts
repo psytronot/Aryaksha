@@ -13,9 +13,9 @@ describe('EO-1 against its published figures', () => {
     expect(Object.fromEntries(rows.map(item => [item.id, `${item.verdict} ${(item.difference * 100).toFixed(1)}%`]))).toEqual({
       'RM-ORBITS': 'MATCHES -0.2%', 'RM-PLANE': 'MATCHES 0.4%', 'RM-TILT': 'MATCHES 3.5%', 'RM-FALL': 'MATCHES -3.7%',
       'RM-GSD': 'MATCHES -0.7%', 'RM-SWATH': 'MATCHES -0.2%', 'RM-DV': 'MATCHES -2.1%', 'RM-BURN': 'MATCHES 3.4%',
-      'RM-FLOW': 'MATCHES 2.6%', 'RM-BURNTIME': 'MISSES -34.7%', 'RM-FUELLIFE': 'CLOSE 8.7%', 'RM-POWER': 'MISSES 28.4%', 'RM-POWEREOL': 'CLOSE 12.5%', 'RM-CONTACT': 'MATCHES 3.7%'
+      'RM-FLOW': 'MATCHES 2.6%', 'RM-BURNTIME': 'MISSES -34.7%', 'RM-FUELLIFE': 'CLOSE 8.7%', 'RM-POWER': 'MISSES 28.4%', 'RM-POWEREOL': 'CLOSE 12.5%', 'RM-CONTACT': 'MATCHES 4.5%'
     });
-    expect(checksFailed).toEqual(['MIS-REV', 'ADCS-POINT', 'COMMS-LINK']);
+    expect(checksFailed).toEqual(['MIS-REV', 'COMMS-LINK']);
   });
 
   it('covers every tracked date, and always falls', () => {
