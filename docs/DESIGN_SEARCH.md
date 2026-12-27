@@ -27,7 +27,7 @@ Code: `src/designSearch/`. Runs in the browser, in a web worker, so the page sta
 Verification lets a part grow without adding mass. A search would exploit that, so these costs are added. They need an engineer's review.
 
 - Batteries: 120 Wh/kg. Solar panels: 70 W/kg when new. New radio: 0.3 kg, 2 W, with a 6 dBi (S-band) or 16 dBi (X-band) antenna. These are round values inside the product ranges in NASA's [power](https://www.nasa.gov/smallsat-institute/sst-soa/power-subsystems) and [communications](https://www.nasa.gov/smallsat-institute/sst-soa/communications) chapters. The table figures were read through an automated summary of those pages, so check them against the source.
-- New radios use a 3.7 m ground dish at 60% efficiency and 1 Hz of bandwidth for each bit per second.
+- New radios use a 3.7 m ground dish at 60% efficiency and 1 Hz of bandwidth for each bit per second. They keep the coding gain and pointing loss you entered for your own radio.
 - Camera mass grows with the cube of focal length and in proportion to detector width. Power grows with width. Data rate grows with width and with finer detail.
 
 ## Limits

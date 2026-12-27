@@ -4,10 +4,12 @@ import { driftedState, opsDate, orbitTrack, sampleOrbit, siteOnEllipsoid, elevat
 import { greenwichMeanSiderealAngle } from '../src/daynight';
 import { communicationsAnalysis, groundStation, missionGeometry, orbitFromAltitude, systemVerification } from '../src/engineering';
 import { REFERENCE_MISSION as mission, REFERENCE_PAYLOAD as payload, REFERENCE_SPACECRAFT as spacecraft } from '../src/evaluation/benchmarks';
+import { DEFAULT_OPTIONS, searchDesigns } from '../src/designSearch/search';
 import { targetCoverage } from '../src/fleet/coverage';
-import { computeAccess, STATION_PRESETS } from '../src/missionOperations';
+import { computeAccess, LIFETIME_DEFAULTS, lifetimeBudget, STATION_PRESETS } from '../src/missionOperations';
 import { eciToEcef, EARTH_RADIUS, MU, propagateState, SIMULATION_EPOCH } from '../src/orbit';
 import { Tracker } from '../src/orbitDetermination/observations';
+import { evaluate, QUANTITIES } from '../src/uncertainty';
 import { EARTH_RADIUS_KM, MU_EARTH_KM3_S2, type Vec3 } from '../src/orbitalLabDynamics';
 
 /** The workspaces were built separately. These tests fail if two of them start giving different answers to the same question. */
@@ -32,6 +34,30 @@ describe('workspaces agree with each other', () => {
     const { contacts } = computeAccess(mission, orbit, { days: 3, stations: [station], maxOffNadirDeg: 30 });
     expect(contacts.length / 3).toBeCloseTo(link.contactsPerDay, 9);
     expect(totalSeconds(contacts) / 60 / 3).toBeCloseTo(link.contactMinutesPerDay, 6);
+  });
+
+  it.each([[0, 0], [7, 0], [0, 4], [6.5, 3]])('uses the same radio link and propellant in Verification, Design Search and Result Confidence, with %s dB coding gain and %s dB pointing loss', (codingGainDb, pointingLossDb) => {
+    const craft = { ...spacecraft, codingGainDb, pointingLossDb };
+    const plain = communicationsAnalysis(mission, payload, spacecraft, orbit), checked = systemVerification(mission, payload, craft, orbit);
+    const budget = lifetimeBudget(mission, payload, craft, orbit, LIFETIME_DEFAULTS);
+    const shift = codingGainDb - spacecraft.codingGainDb - (pointingLossDb - spacecraft.pointingLossDb);
+    expect(checked.comms.marginDb).toBeCloseTo(plain.marginDb + shift, 9);
+
+    const { values } = evaluate({ mission, payload, spacecraft: craft, orbit }), value = (id: string) => values[QUANTITIES.findIndex(quantity => quantity.id === id)];
+    expect(value('link')).toBe(checked.comms.marginDb);
+    expect(value('years')).toBe(budget.supportedYears);
+
+    const only = { ...DEFAULT_OPTIONS, orbit: false, camera: false, imagingTime: false, power: false };
+    const steps = searchDesigns({ mission, payload, spacecraft: craft, orbit, maneuver: { altitudeKm: 700, inclinationDeg: 97.6 } }, only);
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    const { base, picks } = step.value;
+    expect(base.checks).toEqual(checked.checks.map(({ id, name, pass }) => ({ id, name, pass })));
+    expect(base.metrics.propellantYears).toBe(budget.supportedYears);
+    for (const { candidate } of picks) {
+      expect(candidate.design.spacecraft).toMatchObject({ codingGainDb, pointingLossDb });
+      expect(candidate.passCount).toBe(systemVerification(mission, candidate.design.payload, candidate.design.spacecraft, candidate.design.orbit).passCount);
+    }
   });
 
   it('puts the satellite on the Simulation map where the pass times say it is', () => {
