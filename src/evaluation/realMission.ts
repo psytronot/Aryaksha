@@ -65,7 +65,7 @@ export const NOT_COMPARED: [string, string][] = [
   ['Temperature', 'No published figure found that matches the app’s single average temperature.'],
   ['Radio link strength', 'The paper gives the receiver quality it needed, but not the elevation angle that goes with it.'],
   ['Revisit', 'EO-1 repeated its path every 16 days and could tilt to look sideways. Verification searches two days and looks straight down, so it cannot judge this.'],
-  ['Re-entry date', 'It is still in orbit. NASA expects re-entry around 2056. The app says around 2080, with a range of 2058 to 2114, so the two disagree and nobody knows yet which is closer.']
+  ['Re-entry date', 'It is still in orbit. NASA expects re-entry around 2056. The app says around 2064, with a range of 2046 to 2090. The date depends mostly on how active the Sun will be, which nobody knows.']
 ];
 
 /** Mean distance from Earth's centre and inclination, worked out from public tracking data after the fuel ran out. */

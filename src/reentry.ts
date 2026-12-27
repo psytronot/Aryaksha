@@ -3,6 +3,7 @@ import type { Mission, OrbitDesign, Payload, Spacecraft } from './engineering';
 import { EARTH_RADIUS, MU } from './orbit';
 import { activityIndex, atmosphericDensity, EARTH_FLATTENING, EARTH_ROTATION_RAD_S } from './orbitalLabDynamics';
 import solarCycle from './solarCycle.json';
+import pastCycles from './solarCycles.json';
 
 /**
  * When a satellite that nobody steers any more falls back to Earth. Air drag is averaged over one orbit at a time,
@@ -15,21 +16,25 @@ export const LIFETIME_DRAG_COEFFICIENT = 2.2;
 const REENTRY_HEIGHT_KM = 120;
 /** Give up here. Air this thin, or a time this long, says nothing useful about a date. */
 export const LONGEST_YEARS = 200;
-/** How far apart the early and late dates are: 1.5 times more or less drag. Real satellites tested in docs/REENTRY.md fall inside it. */
+/** The early and late dates use 1.5 times more or less drag. Real satellites tested in docs/REENTRY.md fall inside it. */
 export const DRAG_UNCERTAINTY = 1.5;
 
 const CYCLE_MONTHS = 132, [startYear, startMonth] = solarCycle.start.split('-').map(Number);
 export const MEASURED_TO = solarCycle.measuredTo;
-/** The last month with a published prediction. After it, the last 11 years repeat. */
+/** The last month with a published prediction. After it, the last five measured solar cycles are played again. */
 export const PREDICTED_TO = new Date(Date.UTC(startYear, startMonth - 1 + solarCycle.months.length - 1, 1)).toISOString().slice(0, 7);
 
 const monthIndex = (date: Date) => (date.getUTCFullYear() - startYear) * 12 + date.getUTCMonth() - (startMonth - 1);
-/** Monthly mean solar flux F10.7 and magnetic index Ap: measured, then predicted, then repeating. */
-export function solarMonth(index: number): [number, number] {
-  let k = index;
-  if (k < 0) k = (k % CYCLE_MONTHS + CYCLE_MONTHS) % CYCLE_MONTHS;
-  while (k >= solarCycle.months.length) k -= CYCLE_MONTHS;
-  return solarCycle.months[k] as [number, number];
+/** How many measured solar cycles can come first after the prediction. Nobody knows which one the future will look like. */
+export const PAST_CYCLES = pastCycles.startMonths.length;
+/**
+ * Monthly mean solar flux F10.7 and magnetic index Ap: measured, then predicted, then cycles 20 to 24 (1964 to 2019)
+ * as they were measured, over and over. `firstCycle` picks which of them comes first.
+ */
+export function solarMonth(index: number, firstCycle = 0): [number, number] {
+  const after = index - solarCycle.months.length;
+  if (after >= 0) return pastCycles.months[(pastCycles.startMonths[firstCycle] + after) % pastCycles.months.length] as [number, number];
+  return solarCycle.months[index < 0 ? (index % CYCLE_MONTHS + CYCLE_MONTHS) % CYCLE_MONTHS : index] as [number, number];
 }
 
 /** Average area a tumbling body shows the wind. Any box shows a quarter of its surface (Cauchy), a thin panel half of one side. */
@@ -44,6 +49,8 @@ export type DecayInput = {
   start: Date; massKg: number; areaM2: number; cd?: number;
   /** Multiplies the drag, to see how much the date depends on it. */
   dragFactor?: number;
+  /** Which measured solar cycle comes first once the prediction ends, from 0 to PAST_CYCLES − 1. */
+  firstCycle?: number;
   /** Stop looking after this many years. */
   stopAfterYears?: number;
 };
@@ -69,7 +76,7 @@ function ratesPerSecond(a: number, e: number, i: number, areaPerMass: number, ac
   return [da, de];
 }
 
-export function decay({ a, e, i, start, massKg, areaM2, cd = LIFETIME_DRAG_COEFFICIENT, dragFactor = 1, stopAfterYears = LONGEST_YEARS }: DecayInput): Decay {
+export function decay({ a, e, i, start, massKg, areaM2, cd = LIFETIME_DRAG_COEFFICIENT, dragFactor = 1, firstCycle = 0, stopAfterYears = LONGEST_YEARS }: DecayInput): Decay {
   const perigee = (a: number, e: number) => a * (1 - e) - EARTH_RADIUS, apogee = (a: number, e: number) => a * (1 + e) - EARTH_RADIUS;
   const inclination = i * RAD, areaPerMass = cd * areaM2 / massKg * dragFactor, began = start.getTime(), limit = began + stopAfterYears * YEAR_DAYS * DAY_S * 1000;
   let time = began;
@@ -77,7 +84,7 @@ export function decay({ a, e, i, start, massKg, areaM2, cd = LIFETIME_DRAG_COEFF
   if (!(areaPerMass > 0)) return { reentry: null, years: Infinity, path };
   while (perigee(a, e) > REENTRY_HEIGHT_KM) {
     if (time >= limit) return { reentry: null, years: Infinity, path };
-    const now = new Date(time), [f107, ap] = solarMonth(monthIndex(now)), activity = activityIndex({ f107, f107Average: f107, ap });
+    const now = new Date(time), [f107, ap] = solarMonth(monthIndex(now), firstCycle), activity = activityIndex({ f107, f107Average: f107, ap });
     const monthEnd = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
     const [da, de] = ratesPerSecond(a, e, inclination, areaPerMass, activity);
     // Half a kilometre of perigee or two of apogee at most in one step, so density barely changes within it.
@@ -92,9 +99,20 @@ export function decay({ a, e, i, start, massKg, areaM2, cd = LIFETIME_DRAG_COEFF
 }
 
 export type ReentryWindow = { likely: Decay; early: Decay; late: Decay };
-export const reentryWindow = (input: DecayInput): ReentryWindow => ({
-  likely: decay(input), early: decay({ ...input, dragFactor: DRAG_UNCERTAINTY }), late: decay({ ...input, dragFactor: 1 / DRAG_UNCERTAINTY })
-});
+const PREDICTION_ENDS = Date.UTC(startYear, startMonth - 1 + solarCycle.months.length, 1);
+/** The same fall under every order of future solar cycles, soonest first. One run is enough if it ends before the prediction does. */
+function falls(input: DecayInput): Decay[] {
+  const first = decay(input), stopped = first.path[first.path.length - 1].time;
+  if (stopped < PREDICTION_ENDS) return [first];
+  const rest = Array.from({ length: PAST_CYCLES - 1 }, (_, k) => decay({ ...input, firstCycle: k + 1 }));
+  return [first, ...rest].sort((a, b) => a.years === b.years ? 0 : a.years - b.years);
+}
+const latest = (input: DecayInput) => falls({ ...input, dragFactor: 1 / DRAG_UNCERTAINTY }).at(-1)!;
+/** The middle date, and the earliest and latest with more or less drag and a more or less active Sun. */
+export function reentryWindow(input: DecayInput): ReentryWindow {
+  const likely = falls(input);
+  return { likely: likely[Math.floor(likely.length / 2)], early: falls({ ...input, dragFactor: DRAG_UNCERTAINTY })[0], late: latest(input) };
+}
 
 /** An orbit with this apogee radius and perigee height, reached with one burn at the top. */
 export const loweredOrbit = (apogeeRadiusKm: number, perigeeKm: number) => {
@@ -105,7 +123,7 @@ export const loweredOrbit = (apogeeRadiusKm: number, perigeeKm: number) => {
 /** The highest perigee, in km, from which even the late date falls within `years`. Null when 150 km is not low enough. */
 export function highestPerigeeFor(years: number, input: DecayInput): number | null {
   const apogee = input.a * (1 + input.e), start = input.a * (1 - input.e) - EARTH_RADIUS;
-  const meets = (perigeeKm: number) => decay({ ...input, ...loweredOrbit(apogee, perigeeKm), dragFactor: 1 / DRAG_UNCERTAINTY, stopAfterYears: years }).reentry !== null;
+  const meets = (perigeeKm: number) => latest({ ...input, ...loweredOrbit(apogee, perigeeKm), stopAfterYears: years }).reentry !== null;
   if (meets(start)) return start;
   let low = 150, high = start;
   if (!(high > low) || !meets(low)) return null;
