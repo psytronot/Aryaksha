@@ -48,7 +48,7 @@ export const TRMM: MissionDesign = {
   payload: { name: 'VIRS and rain instruments', massKg: PAYLOAD_KG, powerW: 0, dataRateMbps: 0.17, fovDeg: 90, resolutionM: 2200, dutyCyclePct: 100, focalLengthMm: 100, detectorPitchUm: 602 },
   spacecraft: {
     busWidthM: 3.6, busHeightM: 5.1, busDepthM: 3.6, dryMassKg: DRY_MASS_KG - PAYLOAD_KG, panelAreaM2: 18.1, solarEfficiency: 0.181,
-    batteryWh: 2 * 50 * 28, basePowerW: 700, txPowerW: 0, frequencyMHz: 2255, bandwidthMHz: 5, txGainDb: 25, rxGainDb: 50, downlinkMbps: 2, dataStorageGb: 0.3,
+    batteryWh: 2 * 50 * 28, basePowerW: 700, txPowerW: 0, frequencyMHz: 2255, bandwidthMHz: 5, txGainDb: 25, rxGainDb: 50, codingGainDb: 0, pointingLossDb: 0, downlinkMbps: 2, dataStorageGb: 0.3,
     thrustN: 4 * 21.59, ispS: ISP_S, propellantKg: FUEL_KG, inertiaX: 5000, inertiaY: 5000, inertiaZ: 5000, pointingAccuracyDeg: 0.2, settlingTimeS: 120,
     thermalAreaM2: 60, absorptivity: 0.3, emissivity: 0.8, batteryEfficiencyPct: 90, batteryDoDPct: 25, solarDegradationPct: 0, thermalHotFactor: 1.25, thermalColdFactor: 0.9
   },

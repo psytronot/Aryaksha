@@ -35,7 +35,7 @@ test('every workspace is usable on a phone', async ({ page }) => {
   await openMenu(page);
   const labels = await menu(page).getByRole('button').allTextContents();
   await page.keyboard.press('Escape');
-  expect(labels).toHaveLength(22);
+  expect(labels).toHaveLength(23);
 
   for (const label of labels) {
     await openMenu(page);

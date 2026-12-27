@@ -1,5 +1,5 @@
 import { EARTH_RADIUS, MU, ecefToLla, type Elements } from './orbit';
-import { DAY_S, findWindows, orbitTrack, REFERENCE_STATIONS, stationContacts, stationMaskDeg, totalSeconds } from './access';
+import { DAY_S, findWindows, orbitTrack, REFERENCE_STATIONS, stationContacts, stationMaskDeg, totalSeconds, type TimeWindow } from './access';
 
 export type Mission={name:string;type:string;target:string;revisitDays:number;lifetimeYears:number;minElevationDeg:number;maxMassKg:number;launchSite:string};
 export type Payload={name:string;massKg:number;powerW:number;dataRateMbps:number;fovDeg:number;resolutionM:number;dutyCyclePct:number;focalLengthMm:number;detectorPitchUm:number};
@@ -125,7 +125,9 @@ export function thermalAnalysis(payload:Payload,spacecraft:Spacecraft){
 export function groundStation(launchSite:string){const v=launchSite.toLowerCase().replace('bangalore','bengaluru');return REFERENCE_STATIONS.find(station=>v.includes(station.id))??REFERENCE_STATIONS[REFERENCE_STATIONS.length-1];}
 /** Contacts vary from day to day, so the daily figures are averaged over this many days. */
 export const CONTACT_DAYS=3;
-export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign){
+/** The ground contacts the link budget counts. */
+export const missionContacts=(mission:Mission,orbit:OrbitDesign)=>stationContacts(orbit,groundStation(mission.launchSite),stationMaskDeg(mission.minElevationDeg),CONTACT_DAYS*DAY_S);
+export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign,contacts:TimeWindow[]=missionContacts(mission,orbit)){
   const station=groundStation(mission.launchSite);
   const elevation=stationMaskDeg(mission.minElevationDeg);
   const r=EARTH_RADIUS+Math.max(1,orbit.altitudeKm),e=elevation*Math.PI/180;
@@ -135,15 +137,16 @@ export function communicationsAnalysis(mission:Mission,payload:Payload,spacecraf
   const txDbm=10*Math.log10(Math.max(1e-9,spacecraft.txPowerW)*1000);
   const receivedDbm=txDbm+spacecraft.txGainDb+spacecraft.rxGainDb-spacecraft.pointingLossDb-fsplDb;
   const noiseDbm=BOLTZMANN_DBM_HZ+10*Math.log10(bandwidthHz),cnrDb=receivedDbm-noiseDbm,requiredCnrDb=REQUIRED_CNR_DB-spacecraft.codingGainDb,marginDb=cnrDb-requiredCnrDb;
-  const contacts=stationContacts(orbit,station,elevation,CONTACT_DAYS*DAY_S);
   const contactMinutesPerDay=totalSeconds(contacts)/60/CONTACT_DAYS,contactsPerDay=contacts.length/CONTACT_DAYS;
   const capacityGb=spacecraft.downlinkMbps*1e6*contactMinutesPerDay*60/8/1e9;
   const generatedGbPerDay=payload.dataRateMbps*1e6*86400*Math.max(0,payload.dutyCyclePct)/100/8/1e9;
   const storageOverflowGb=Math.max(0,generatedGbPerDay-spacecraft.dataStorageGb),dataMarginGbPerDay=capacityGb-generatedGbPerDay;
   return{groundStation:station.name,referenceElevationDeg:elevation,rangeKm,fsplDb,receivedDbm,noiseDbm,cnrDb,requiredCnrDb,marginDb,contactMinutesPerDay,contactsPerDay,capacityGb,generatedGbPerDay,storageOverflowGb,dataMarginGbPerDay,pass:marginDb>=0&&storageOverflowGb<=0&&dataMarginGbPerDay>=0};
 }
-export function systemVerification(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign,orbitError:string|null=orbitInputError(orbit)){
-  const geometry=missionGeometry(mission,payload,orbit),propulsion=propulsionAnalysis(spacecraft,payload.massKg),power=powerAnalysis(mission,payload,spacecraft,orbit),thermal=thermalAnalysis(payload,spacecraft),comms=communicationsAnalysis(mission,payload,spacecraft,orbit),adcs=adcsAnalysis(spacecraft,payload,orbit),massKg=propulsion.wetMassKg;
+/** Finding passes is the slow part. A search over many designs passes in what it already knows about an orbit and camera. */
+export type KnownPasses={geometry:ReturnType<typeof missionGeometry>;contacts:TimeWindow[]};
+export function systemVerification(mission:Mission,payload:Payload,spacecraft:Spacecraft,orbit:OrbitDesign,orbitError:string|null=orbitInputError(orbit),known?:KnownPasses){
+  const geometry=known?.geometry??missionGeometry(mission,payload,orbit),propulsion=propulsionAnalysis(spacecraft,payload.massKg),power=powerAnalysis(mission,payload,spacecraft,orbit),thermal=thermalAnalysis(payload,spacecraft),comms=communicationsAnalysis(mission,payload,spacecraft,orbit,known?.contacts),adcs=adcsAnalysis(spacecraft,payload,orbit),massKg=propulsion.wetMassKg;
   const finite=[mission.revisitDays,mission.lifetimeYears,mission.minElevationDeg,mission.maxMassKg,payload.massKg,payload.powerW,payload.dataRateMbps,payload.fovDeg,payload.resolutionM,payload.dutyCyclePct,payload.focalLengthMm,payload.detectorPitchUm,spacecraft.dryMassKg,spacecraft.panelAreaM2,spacecraft.solarEfficiency,spacecraft.batteryWh,spacecraft.basePowerW,spacecraft.txPowerW,spacecraft.frequencyMHz,spacecraft.bandwidthMHz,spacecraft.downlinkMbps,spacecraft.dataStorageGb,spacecraft.thrustN,spacecraft.ispS,spacecraft.propellantKg,spacecraft.inertiaX,spacecraft.inertiaY,spacecraft.inertiaZ,spacecraft.pointingAccuracyDeg,spacecraft.settlingTimeS,spacecraft.thermalAreaM2,spacecraft.absorptivity,spacecraft.emissivity,spacecraft.batteryEfficiencyPct,spacecraft.batteryDoDPct,spacecraft.solarDegradationPct,spacecraft.thermalHotFactor,spacecraft.thermalColdFactor,orbit.altitudeKm,orbit.e,orbit.i,orbit.raan,orbit.argp,orbit.nu].every(Number.isFinite);
   const validOrbit=finite&&orbitError===null;
   const validPayload=payload.massKg>=0&&payload.fovDeg>0&&payload.fovDeg<=180&&payload.resolutionM>0&&payload.dutyCyclePct>=0&&payload.dutyCyclePct<=100&&payload.focalLengthMm>0&&payload.detectorPitchUm>0;
