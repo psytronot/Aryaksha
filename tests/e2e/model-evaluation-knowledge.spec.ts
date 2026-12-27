@@ -31,6 +31,8 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId('TR-FUEL')).toContainText('MISSES');
     await expect(page.getByRole('region', { name: 'Drag area that fits each TRMM date' }).getByRole('row', { name: /It re-entered/ })).toContainText('13.7 m²');
     await expect(page.getByRole('button', { name: 'Open TRMM in the app' })).toBeVisible();
+    await expect(page.getByTestId('MX-FALL')).toContainText('CLOSE');
+    await expect(page.getByRole('button', { name: 'Open MinXSS-1 in the app' })).toBeVisible();
     await fits();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export results' }).click();
