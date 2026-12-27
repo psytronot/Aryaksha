@@ -63,7 +63,7 @@ describe('close passes', () => {
   it('counts a satellite that is already near and moving away', () => {
     const orbit = orbitFromAltitude(550, 97.6), motion = Number(designSatrec(orbit, startMs).no) * 1440 / (2 * Math.PI);
     // A little slower, so it falls further behind.
-    const [twin] = finish(findClosePasses({ orbit, rows: list(row(1, motion - .02, .001, 97.6, 0, 0, 359.95, '2026-12-26T22:00:00.000')), startMs, days: .02, limitKm: 25 })).passes;
+    const [twin] = finish(findClosePasses({ orbit, rows: list(row(1, motion - .012, .001, 97.6, 0, 0, 359.95, '2026-12-26T22:00:00.000')), startMs, days: .02, limitKm: 25 })).passes;
     expect(twin.timeMs).toBe(startMs);
     // 0.05° behind on the same orbit is 6 km.
     expect(twin.km).toBeCloseTo(6, 0);

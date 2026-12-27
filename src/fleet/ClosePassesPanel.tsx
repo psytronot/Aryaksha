@@ -122,7 +122,7 @@ function Results({ shown: { result, source, listed, reachable }, stale }: { show
     </section>
     {nearest && <Card title="When and how close" icon={<Radar size={17} />}><PassChart result={result} nearest={nearest} /></Card>}
     {nearest && <Card title="Nearest satellites" icon={<Table2 size={17} />}>
-      <div className="fleet-table" role="region" aria-label="Nearest satellites" tabIndex={0}><table>
+      <div className="fleet-table is-wide" role="region" aria-label="Nearest satellites" tabIndex={0}><table>
         <thead><tr><th scope="col">Satellite</th><th scope="col">Closest</th><th scope="col">When (UTC)</th><th scope="col">Speed past</th><th scope="col">Passes</th><th scope="col">Data age then</th></tr></thead>
         <tbody>{rows.map(({ closest, count: times }) => <tr key={closest.id}><td>{closest.name}</td><td>{distance(closest.km)}</td><td>{utc(closest.timeMs)}</td><td>{speed(closest.relativeKmS)}</td><td>{count(times)}</td><td>{closest.dataAgeDays.toFixed(1)} days</td></tr>)}</tbody>
       </table></div>
@@ -133,11 +133,11 @@ function Results({ shown: { result, source, listed, reachable }, stale }: { show
 }
 
 function PassChart({ result: { passes, limitKm, days, startMs }, nearest }: { result: SearchResult; nearest: ClosePass }) {
-  const x = (ms: number) => 62 + (ms - startMs) / (days * 86400_000) * 622, y = (value: number) => 178 - value / limitKm * 160;
+  const x = (ms: number) => 112 + (ms - startMs) / (days * 86400_000) * 572, y = (value: number) => 178 - value / limitKm * 160;
   const ticks = days === 1 ? [0, 6, 12, 18, 24].map(hour => ({ at: hour / 24, label: hour ? `+${hour} h` : 'now' })) : Array.from({ length: days + 1 }, (_, day) => ({ at: day / days, label: day ? `+${day} d` : 'now' }));
   return <><svg className="fleet-counts fleet-passes" viewBox="0 0 700 215" role="img" aria-label={`${count(passes.length)} ${passes.length === 1 ? 'pass' : 'passes'} within ${limitKm} km, by time and distance. The nearest is ${nearest.name}, ${distance(nearest.km)}.`}>
-    {[0, limitKm / 2, limitKm].map(value => <g key={value}><line x1="62" x2="684" y1={y(value)} y2={y(value)} /><text x="54" y={y(value) + 5} textAnchor="end">{value} km</text></g>)}
-    {ticks.map(tick => <text key={tick.at} x={62 + tick.at * 622} y="206" textAnchor={tick.at === 1 ? 'end' : tick.at ? 'middle' : 'start'}>{tick.label}</text>)}
+    {[0, limitKm / 2, limitKm].map(value => <g key={value}><line x1="112" x2="684" y1={y(value)} y2={y(value)} /><text x="102" y={y(value) + 5} textAnchor="end">{value} km</text></g>)}
+    {ticks.map(tick => <text key={tick.at} x={112 + tick.at * 572} y="206" textAnchor={tick.at === 1 ? 'end' : tick.at ? 'middle' : 'start'}>{tick.label}</text>)}
     <path className="fleet-dots" d={passes.map(pass => `M${x(pass.timeMs).toFixed(1)} ${y(pass.km).toFixed(1)}h0`).join('')} />
     <circle className="nearest" cx={x(nearest.timeMs)} cy={y(nearest.km)} r="7" />
   </svg>
