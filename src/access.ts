@@ -1,3 +1,4 @@
+import { secularRates } from './fleet/walker';
 import { EARTH_E2, EARTH_RADIUS, MU, SIMULATION_EPOCH, eciToEcef, propagateState, type Elements } from './orbit';
 
 /**
@@ -87,6 +88,18 @@ export type Track = (t: number) => { eci: number[]; ecef: number[] };
 let latest: { key: string; track: { position: Track; step: number } } | null = null;
 
 /**
+ * The orbit after t seconds, with the steady turning that Earth's bulge (J2) causes. The elements are read as averages
+ * over an orbit, so the wobble of a few kilometres within each orbit is left out, and so is drag.
+ */
+export function driftedState(orbit: Elements, t: number) {
+  // Inside Earth the formula gives meaningless, enormous rates.
+  if (!(orbit.a * (1 - orbit.e) >= EARTH_RADIUS)) return propagateState(orbit, t);
+  const rates = secularRates(orbit.a, orbit.i * RAD, orbit.e), alongOrbit = rates.argLat - rates.argPerigee;
+  // Moving along the orbit slightly faster or slower is the same as moving it for a slightly different time.
+  return propagateState({ ...orbit, raan: orbit.raan + rates.raan * t / RAD, argp: orbit.argp + rates.argPerigee * t / RAD }, t * alongOrbit / rates.meanMotion);
+}
+
+/**
  * Positions along the orbit. Every search visits the same sample times, so those are kept, and pages
  * that ask about the same orbit share them. Only the latest orbit is kept.
  */
@@ -97,7 +110,7 @@ export function orbitTrack(orbit: Elements): { position: Track; step: number } {
   const position: Track = t => {
     let entry = cache.get(t);
     if (!entry) {
-      const eci = propagateState(orbit, t).r;
+      const eci = driftedState(orbit, t).r;
       entry = { eci, ecef: eciToEcef(eci, opsDate(t)) };
       cache.set(t, entry);
     }

@@ -8,6 +8,7 @@ import { createSky, STAR_COUNT, sunlitFraction } from './earth3d/sky';
 import { createPartLabels } from './earth3d/partLabels';
 import { createTrail } from './earth3d/trail';
 import { FLY_THROUGH_SECONDS, flyThroughPose, keepAboveGround } from './earth3d/flyThrough';
+import { createFrameBudget } from './earth3d/frameBudget';
 import { createEarthshineEnvironment, createSpacecraft, ISS_EXAGGERATION, SPACECRAFT_EXAGGERATION, spacecraftParts, type SpacecraftDesign, type SpacecraftModel } from './earth3d/spacecraft';
 import { EARTH_IMAGERY_SOURCES, loadEarthImagery } from './earthImagery';
 import { loadPlanetaryImagery, PLANETARY_IMAGERY_SOURCES } from './planetaryImagery';
@@ -398,7 +399,8 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
       // Large Earth imagery plus several transparent orbital layers can saturate
       // software/virtualized GPUs at high DPR. Bound the backing buffer while
       // retaining crisp rendering on standard and high-density displays.
-      const pixelRatioForViewport = () => Math.min(window.devicePixelRatio || 1, window.matchMedia('(max-width: 720px)').matches ? 1 : 1.25);
+      const frameBudget = createFrameBudget();
+      const pixelRatioForViewport = () => frameBudget.scale * Math.min(window.devicePixelRatio || 1, window.matchMedia('(max-width: 720px)').matches ? 1 : 1.25);
       renderer.setPixelRatio(pixelRatioForViewport());
       renderer.setSize(Math.max(container.clientWidth, 1), Math.max(container.clientHeight, 1), false);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -785,6 +787,7 @@ export default function Earth3DScene({ model, current, seconds, name, propagator
           frameRef.current = requestAnimationFrame(animate);
           return;
         }
+        if (lastRenderAt !== 0 && frameBudget.record(now - lastRenderAt)) renderer.setPixelRatio(pixelRatioForViewport());
         const deltaSeconds = lastRenderAt === 0 ? 1 / 30 : Math.min((now - lastRenderAt) / 1000, 0.1);
         lastRenderAt = now;
         if (drawnModel !== modelRef.current) updateOrbit();

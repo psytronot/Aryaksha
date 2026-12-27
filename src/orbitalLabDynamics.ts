@@ -19,8 +19,8 @@ export type PropagationResult = {
 export const MU_EARTH_KM3_S2 = 398600.4418;
 export const EARTH_RADIUS_KM = 6378.137;
 export const EARTH_J2 = 1.08262668e-3;
-const EARTH_FLATTENING = 1/298.257223563;
-const EARTH_ROTATION_RAD_S = 7.2921150e-5;
+export const EARTH_FLATTENING = 1/298.257223563;
+export const EARTH_ROTATION_RAD_S = 7.2921150e-5;
 const SUN_PRESSURE_N_M2 = 4.56e-6;
 
 const vec = (v: number[], label: string): Vec3 => {

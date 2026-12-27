@@ -73,7 +73,7 @@ export const NOT_COMPARED: [string, string][] = [
   ['Temperature', 'No published figure found that matches the app’s single average temperature.'],
   ['Radio link strength', 'The paper gives the receiver quality it needed, but not the elevation angle that goes with it.'],
   ['Revisit', 'EO-1 repeated its path every 16 days and could tilt to look sideways. Verification searches two days and looks straight down, so it cannot judge this.'],
-  ['Re-entry date', 'NASA expects re-entry around 2056. The app has no re-entry date calculation.']
+  ['Re-entry date', 'It is still in orbit. NASA expects re-entry around 2056. The app says around 2080, with a range of 2058 to 2114, so the two disagree and nobody knows yet which is closer.']
 ];
 
 /** Mean distance from Earth's centre and inclination, worked out from public tracking data after the fuel ran out. */
@@ -114,7 +114,7 @@ function planeTurnDegPerDay() {
   return Math.atan2(Math.sin(turn), Math.cos(turn)) * 180 / Math.PI / days;
 }
 
-export function compareRealMission(history = heightHistory()): { rows: Comparison[]; pointing: { allowedDeg: number; allowedM: number; actualM: number }; checksPassed: string[]; checksFailed: string[] } {
+export function compareRealMission(history = heightHistory()): { rows: Comparison[]; pointing: { allowedDeg: number; actualM: number; steadinessDegPerS: number }; checksPassed: string[]; checksFailed: string[] } {
   const { mission, payload, spacecraft, orbit } = EO1;
   const propulsion = propulsionAnalysis(spacecraft, payload.massKg), adcs = adcsAnalysis(spacecraft, payload, orbit);
   const verification = systemVerification(mission, payload, spacecraft, orbit);
@@ -171,7 +171,7 @@ export function compareRealMission(history = heightHistory()): { rows: Compariso
 
   return {
     rows,
-    pointing: { allowedDeg: adcs.requiredPointingDeg, allowedM: adcs.allowedGroundErrorM, actualM: adcs.pointingGroundErrorM },
+    pointing: { allowedDeg: adcs.requiredPointingDeg, actualM: adcs.pointingGroundErrorM, steadinessDegPerS: adcs.steadinessDegPerS },
     checksPassed: verification.checks.filter(check => check.pass).map(check => check.id),
     checksFailed: verification.checks.filter(check => !check.pass).map(check => check.id)
   };

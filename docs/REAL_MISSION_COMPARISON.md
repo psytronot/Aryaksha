@@ -23,9 +23,9 @@ Of 14 results, 10 match within 5%, 2 are within 20% and 2 miss. The limits are t
 | Years of orbit upkeep from the fuel | 10.2 years | 11.09 years | 8.7% higher | Close | [NASA, EO-1 mission history, 2016](https://ntrs.nasa.gov/api/citations/20160011565/downloads/20160011565.pdf), [NASA, EO-1 decommissioning overview, 2017](https://ntrs.nasa.gov/api/citations/20170005649/downloads/20170005649.pdf), [DeFazio and others, AAS 01-450, 2001](https://ntrs.nasa.gov/api/citations/20010095418/downloads/20010095418.pdf) |
 | Solar panel output when new | 618.8 W | 794.5 W | 28.4% higher | Misses | [EO-1 spacecraft bus report](https://corpora.tika.apache.org/base/docs/govdocs1/111/111134.pdf), [eoPortal, EO-1](https://www.eoportal.org/satellite-missions/eo-1) |
 | Solar panel output at end of life | 600 W | 675.3 W | 12.5% higher | Close | [eoPortal, EO-1](https://www.eoportal.org/satellite-missions/eo-1) |
-| Contact with one Alaska station | 92.86 min per day | 96.33 min per day | 3.7% higher | Matches | [Ingram and others, 2005](https://ntrs.nasa.gov/api/citations/20050210122/downloads/20050210122.pdf) |
+| Contact with one Alaska station | 92.86 min per day | 97.05 min per day | 4.5% higher | Matches | [Ingram and others, 2005](https://ntrs.nasa.gov/api/citations/20050210122/downloads/20050210122.pdf) |
 
-The app's pointing check is a fifth disagreement. It allows an error of half a pixel, 15 m or 0.0012° for EO-1. EO-1 was specified at 0.02° (246 m), so the app would fail a satellite that worked for 16 years.
+The app's pointing check used to be a fifth disagreement: it allowed half a pixel, 15 m or 0.0012°, so it would have failed a satellite that worked for 16 years at 0.02° (246 m). Since 26 December 2026 it allows a tenth of the field of view, 0.3° here, and EO-1 passes. The tenth is our own choice. Sharp images depend on steadiness instead, about 0.27° per second for EO-1, which the app shows but does not check.
 
 ## The four that missed, and what was done
 
@@ -92,12 +92,15 @@ The tide makes five of the six checks better or equal, and one worse (2020). It 
 
 ## EO-1 on the Verification page
 
-It passes 7 of 10 checks and fails three. None of the three means EO-1 was a bad design:
+It passes 8 of 10 checks and fails two. Neither means EO-1 was a bad design:
 
 - **Target revisit:** the search covers two days with a camera pointing straight down. EO-1 repeated every 16 days and tilted sideways.
-- **Pointing ground error:** the half-pixel rule above.
 - **Communications/data capacity:** the page only knows Indian ground stations, so it does not use Alaska. The assumed duty cycle also matters. Operations & Resources does offer Fairbanks.
+
+## Re-entry
+
+EO-1 is still in orbit, so there is no true date to compare with. NASA expects about 2056. From the orbit tracked in March 2017 the app says about 2080, with a range of 2058 to 2114. The first ten years support neither strongly: the app has EO-1 falling 17.2 km by December 2026, and it fell 16.1 km. See [REENTRY.md](REENTRY.md).
 
 ## Not compared
 
-Time in shadow, battery discharge, temperature, radio link margin, revisit and re-entry date. We found no published figure that matches what the app calculates, or the app does not calculate it. One mission is one test. It says little about very small satellites, high orbits or electric propulsion.
+Time in shadow, battery discharge, temperature, radio link margin and revisit. We found no published figure that matches what the app calculates, or the app does not calculate it. One mission is one test. It says little about very small satellites, high orbits or electric propulsion.

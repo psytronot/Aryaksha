@@ -1,6 +1,6 @@
 import { gstime } from 'satellite.js';
 import { describe, expect, it } from 'vitest';
-import { orbitTrack, siteOnEllipsoid, elevationDeg, totalSeconds } from '../src/access';
+import { driftedState, orbitTrack, siteOnEllipsoid, elevationDeg, totalSeconds } from '../src/access';
 import { greenwichMeanSiderealAngle } from '../src/daynight';
 import { communicationsAnalysis, groundStation, missionGeometry, orbitFromAltitude, systemVerification } from '../src/engineering';
 import { REFERENCE_MISSION as mission, REFERENCE_PAYLOAD as payload, REFERENCE_SPACECRAFT as spacecraft } from '../src/evaluation/benchmarks';
@@ -40,7 +40,7 @@ describe('workspaces agree with each other', () => {
     const { contacts } = computeAccess(mission, circular, { days: 1, stations: [station], maxOffNadirDeg: 30 });
     const antenna = targetCoverage(design, { mode: 'antenna', minElevationDeg: 10, fovDeg: 12 }, station, 86400);
     expect(antenna.passes).toBe(contacts.length);
-    // The fleet study adds the slow J2 drift of the orbit, which moves each pass a little.
+    // Both include the slow J2 drift of the orbit. The fleet study counts time in steps.
     expect(antenna.coveredFraction * 86400 / totalSeconds(contacts)).toBeCloseTo(1, 1);
 
     const wide = { ...payload, fovDeg: 90 };
@@ -53,7 +53,7 @@ describe('workspaces agree with each other', () => {
   it('places stations the same way in Orbit Determination', () => {
     const station = STATION_PRESETS[0], t = 40_000;
     const tracker = new Tracker(epoch, [{ name: station.name, latDeg: station.lat, lonDeg: station.lon, altM: 0 }]);
-    const state = propagateState(orbit, t);
+    const state = driftedState(orbit, t);
     const measured = tracker.measure({ positionKm: state.r as Vec3, velocityKmS: state.v as Vec3 }, station.name, t);
     expect(measured.elevation).toBeCloseTo(elevationDeg(siteOnEllipsoid(station.lat, station.lon), orbitTrack(orbit).position(t).ecef), 2);
   });
