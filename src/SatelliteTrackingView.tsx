@@ -231,12 +231,20 @@ export default function SatelliteTrackingView() {
   const [selectedPassIndex, setSelectedPassIndex] = useState(0);
   const [predicting, setPredicting] = useState(false);
 
-  const selected = catalog.find(item => item.name === selectedName) || catalog[0] || null;
-  const tracking = useMemo(() => {
-    if (!selected) return null;
-    try { return parseTle(selected.name, selected.line1, selected.line2); }
-    catch { return null; }
+  // Never substitute a different satellite when the requested catalogue identity is absent.
+  const selected = selectedName ? catalog.find(item => item.name === selectedName) || null : null;
+  const trackingState = useMemo(() => {
+    if (!selected) return { value: null, error: null as string | null };
+    try {
+      return { value: parseTle(selected.name, selected.line1, selected.line2), error: null };
+    } catch (cause) {
+      return {
+        value: null,
+        error: cause instanceof Error ? cause.message : 'The selected catalogue TLE could not be parsed.',
+      };
+    }
   }, [selected]);
+  const tracking = trackingState.value;
   const station = useMemo<Station>(() => ({
     lat: Number(lat),
     lon: Number(lon),
@@ -247,11 +255,18 @@ export default function SatelliteTrackingView() {
     Number.isFinite(station.lon) && station.lon >= -180 && station.lon <= 180 &&
     Number.isFinite(station.heightM) && station.heightM >= -500 && station.heightM <= 10000;
   const frequency = Number(frequencyMHz);
-  const current = useMemo(() => {
-    if (!tracking || !stationValid) return null;
-    try { return lookAt(tracking, now, station, frequency); }
-    catch { return null; }
+  const currentState = useMemo(() => {
+    if (!tracking || !stationValid) return { value: null, error: null as string | null };
+    try {
+      return { value: lookAt(tracking, now, station, frequency), error: null };
+    } catch (cause) {
+      return {
+        value: null,
+        error: cause instanceof Error ? cause.message : 'Current satellite look-angle calculation failed.',
+      };
+    }
   }, [tracking, now, station, frequency, stationValid]);
+  const current = currentState.value;
 
   const tleAgeHours = tracking ? Math.max(0, (now.getTime() - tracking.epoch.getTime()) / 3600000) : null;
   const filteredCatalog = catalog.filter(item => item.name.toLowerCase().includes(search.trim().toLowerCase()));
@@ -413,8 +428,10 @@ export default function SatelliteTrackingView() {
                 setPasses([]);
                 setSelectedPassIndex(0);
               }}>
+                <option value="" disabled>Select a satellite</option>
                 {catalogOptions.map(item => <option key={item.name + item.line1} value={item.name}>{item.name}</option>)}
               </select>
+              {!selected && <span role="status" className="sat-track-note">The previously selected catalogue object is unavailable. Select an available object or refresh the catalogue; no substitute has been selected.</span>}
             </label>
           )}
           {tracking && (
@@ -427,6 +444,9 @@ export default function SatelliteTrackingView() {
           )}
           {tleAgeHours !== null && tleAgeHours > 72 && (
             <div className="sat-track-warning-panel">Orbital elements are over 72 hours old. Refresh before relying on pass timing.</div>
+          )}
+          {tracking?.checksumStatus === 'NOT_PROVIDED' && (
+            <div className="sat-track-warning-panel">The source omitted TLE checksum columns. The record was structurally parsed, but checksum integrity could not be verified.</div>
           )}
           <label className="sat-track-field">
             <span>IMPORT TLE · NAME + TWO LINES</span>
@@ -468,7 +488,7 @@ export default function SatelliteTrackingView() {
         </section>
       </div>
 
-      {error && <div className="sat-track-error" role="alert"><Activity size={15} /><span>{error}</span></div>}
+      {(error || trackingState.error || currentState.error) && <div className="sat-track-error" role="alert"><Activity size={15} /><span>{error || trackingState.error || currentState.error}</span></div>}
 
       <section className="card sat-track-visual-card">
         <div className="card-head"><span><Globe2 size={17} /></span><b>Orbital visualizer</b><small className="sat-track-count">SGP4 · NEXT 90 MIN</small></div>
