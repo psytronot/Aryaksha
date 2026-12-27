@@ -57,6 +57,24 @@ test('sizes a manoeuvre from its time alone', async ({ page }) => {
   await expect(page.getByRole('row', { name: /^Manoeuvre at 2026-01-01 06:07:00 UTC, along the motion (1\.99|2\.0)/ })).toBeVisible();
 });
 
+test('finds a manoeuvre nobody entered', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  await page.getByLabel(/Manoeuvres the satellite makes/).fill('2026-01-01T06:07:00Z, 0.5, 2, -1');
+  await page.getByRole('button', { name: 'Estimate orbit' }).click();
+  await expect(page.getByText('The orbit does not explain the data')).toBeVisible(solved);
+  await expect(page.getByText(/turn on “An unplanned manoeuvre”/)).toBeVisible();
+  await page.getByLabel(/^An unplanned manoeuvre/).check();
+  await page.getByRole('button', { name: 'Estimate orbit' }).click();
+  await expect(page.getByRole('heading', { name: 'Unplanned manoeuvre found' })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('row', { name: /^Speed along the motion (1\.99|2\.0)/ })).toBeVisible();
+  await expect(page.getByText(/^Position known to/)).toBeVisible();
+
+  await page.getByLabel(/Manoeuvres the satellite makes/).fill('');
+  await page.getByRole('button', { name: 'Estimate orbit' }).click();
+  await expect(page.getByText('No unplanned manoeuvre found')).toBeVisible(solved);
+});
+
 test('reads a tracking file and explains bad input', async ({ page }) => {
   await open(page);
   await page.getByLabel('My tracking file').check();

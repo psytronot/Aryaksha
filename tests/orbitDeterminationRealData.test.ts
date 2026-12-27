@@ -63,6 +63,11 @@ describe('the space station along NASA’s published orbit', { timeout: 120_000 
     return distanceKm(propagate(batch.state, (Date.parse(day.time) - epochMs) / 1000, batch.forces), day);
   };
 
+  it('does not mistake the forces it leaves out for a manoeuvre', () => {
+    const { burnSearch } = estimateOrbit({ observations: observations.filter(o => o.timeMs - observations[0].timeMs < 24 * 3_600_000), stations, forces: { j2: true }, noise: { rangeM: 1000, angleDeg: 0.1, rangeRateMS: 1.5 }, rejectSigma: 5, processNoiseUmS2: 10, findBurn: true });
+    expect(burnSearch!.status).not.toBe('found');
+  });
+
   it('estimating drag finds a coefficient near NASA’s and predicts the next day better', () => {
     // Starts from a coefficient nearly three times too large. NASA uses 1.40 with its own density model.
     const estimated = run({ forces: { j2: true, drag: { cd: 4, areaM2: 1209.7, massKg: 477610 } }, solveFor: { drag: true } });
@@ -75,7 +80,20 @@ describe('the space station along NASA’s published orbit', { timeout: 120_000 
   });
 });
 
-describe('the space station through a real reboost', { timeout: 120_000 }, () => {
+describe('the space station through a real reboost', { timeout: 240_000 }, () => {
+  it('finds the reboost when nobody enters it', () => {
+    const { stations: sites } = JSON.parse(read('iss-reboost-reference.json')) as { stations: Record<string, number[]> };
+    // The middle 24 hours, because every part of the search takes longer on longer tracking.
+    const middle = Date.parse('2024-06-15T04:21:14Z'), observations = parseObservationsCsv(read('iss-reboost-tracking.csv')).filter(o => Math.abs(o.timeMs - middle) < 12 * 3_600_000);
+    const { burnSearch } = estimateOrbit({
+      observations, stations: Object.entries(sites).map(([name, [latDeg, lonDeg, altM]]) => ({ name, latDeg, lonDeg, altM })),
+      forces: { j2: true }, noise: { rangeM: 1000, angleDeg: 0.1, rangeRateMS: 1.5 }, rejectSigma: 5, processNoiseUmS2: 10, findBurn: true
+    });
+    expect(burnSearch!.status).toBe('found');
+    // The engines fired for 22 minutes, so the best single moment only has to fall inside that.
+    expect(Math.abs(burnSearch!.burn!.timeMs - middle)).toBeLessThan(11 * 60_000);
+    expect(Math.abs(burnSearch!.burn!.deltaVMS[1] - 2)).toBeLessThan(0.1);
+  });
   it('sizes the burn NASA lists, from its time alone', () => {
     const { stations: sites } = JSON.parse(read('iss-reboost-reference.json')) as { stations: Record<string, number[]> };
     // NASA's file: 2.0 m/s, starting 15 June 2024 04:10:00 and lasting 22 min 29 s. The middle of the burn is entered.

@@ -4,7 +4,7 @@ import { estimateOrbit, type Estimate, type EstimationInput } from './estimate';
 import type { Observation, Station } from './observations';
 import { simulateTracking, type Scenario } from './simulate';
 
-export type SolveRequest = Pick<EstimationInput, 'forces' | 'noise' | 'rejectSigma' | 'processNoiseUmS2' | 'solveFor' | 'signalEffects'> & { stations: Station[] } & (
+export type SolveRequest = Pick<EstimationInput, 'forces' | 'noise' | 'rejectSigma' | 'processNoiseUmS2' | 'solveFor' | 'findBurn' | 'signalEffects'> & { stations: Station[] } & (
   | { source: 'simulated'; scenario: Scenario; satelliteForces: Motion }
   | { source: 'file'; observations: Observation[]; startState?: OrbitState }
 );

@@ -23,14 +23,15 @@ const FleetConstellationView = lazy(() => import('./fleet/FleetConstellationView
 const ModelEvaluationView = lazy(() => import('./evaluation/ModelEvaluationView'));
 const SavedMissionsView = lazy(() => import('./SavedMissionsView'));
 const EngineeringKnowledgeView = lazy(() => import('./knowledge/EngineeringKnowledgeView'));
-import { EARTH_RADIUS, orbitalSummary, propagateState, sampleOrbit, stateToLla } from './orbit';
+import { opsDate, sampleOrbit, stateOverEarth } from './access';
+import { EARTH_RADIUS, orbitalSummary } from './orbit';
 import { getGlossaryEntries, getGlossaryEntry, GlossaryEntry } from './glossary';
 import { generateContinuousGroundTrack, SubPoint } from './tracking';
 import { computeDayNightBoundary, solarSubpoint } from './daynight';
 import {
   Mission, Payload, Spacecraft, OrbitDesign, orbitFromAltitude, missionGeometry,
   propulsionAnalysis, maneuverDeltaV, adcsAnalysis, powerAnalysis, thermalAnalysis,
-  communicationsAnalysis, systemVerification, formatNumber, orbitInputError, targetCoordinates, type RevisitStatus
+  communicationsAnalysis, systemVerification, formatNumber, linkInputError, orbitInputError, targetCoordinates, type RevisitStatus
 } from './engineering';
 import {
   INPUT_FIELDS, isMissionHash, MISSION_TYPES, missionLink, missionName, readMissionHash, saveMission, type MissionDesign
@@ -48,7 +49,7 @@ const payloadDefaults: Payload = {
 const spacecraftDefaults: Spacecraft = {
   busWidthM: 0.1, busHeightM: 0.2, busDepthM: 0.1,
   dryMassKg: 8, panelAreaM2: 0.6, solarEfficiency: 0.25, batteryWh: 80, basePowerW: 12,
-  txPowerW: 5, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5,
+  txPowerW: 5, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5, codingGainDb: 0, pointingLossDb: 0,
   downlinkMbps: 1, dataStorageGb: 8, thrustN: 0.5, ispS: 220, propellantKg: 2,
   inertiaX: 0.08, inertiaY: 0.09, inertiaZ: 0.1, pointingAccuracyDeg: 0.2,
   settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7, emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, thermalHotFactor: 1.25, thermalColdFactor: 0.9
@@ -139,9 +140,8 @@ function App() {
   const duration = Math.max(3600, summary.period * 2);
   const model = useMemo(() => sampleOrbit(orbit, duration, 20), [orbit, duration]);
   const currentState = useMemo(() => {
-    const s = propagateState(orbit, Math.min(seconds, duration));
-    const lla = stateToLla(s.r, new Date(Date.parse('2026-01-01T00:00:00.000Z') + Math.min(seconds, duration) * 1000));
-    return { ...s, ...lla, time: new Date(Date.parse('2026-01-01T00:00:00.000Z') + Math.min(seconds, duration) * 1000).toISOString() };
+    const t = Math.min(seconds, duration);
+    return { ...stateOverEarth(orbit, t), time: opsDate(t).toISOString() };
   }, [orbit, seconds, duration]);
   const geometry = useMemo(() => missionGeometry(mission, payload, orbit), [mission, payload, orbit]);
   const verification = useMemo(() => systemVerification(mission, payload, spacecraft, orbit, orbitIssue), [mission, payload, spacecraft, orbit, orbitIssue]);
@@ -319,7 +319,7 @@ function App() {
       'THERMAL',
       `Estimated temperature: ${formatNumber(thermal.temperatureC, 1)} C`, `Margin: ${formatNumber(thermal.marginC, 1)} C`, '',
       'COMMUNICATIONS',
-      `Link margin: ${formatNumber(comms.marginDb, 1)} dB`, `Daily downlink capacity: ${formatNumber(comms.capacityGb, 3)} GB`,
+      `Link margin: ${formatNumber(comms.marginDb, 1)} dB, with ${formatNumber(spacecraft.codingGainDb, 1)} dB coding gain and ${formatNumber(spacecraft.pointingLossDb, 1)} dB pointing loss`, `Daily downlink capacity: ${formatNumber(comms.capacityGb, 3)} GB`,
       `Estimated daily data: ${formatNumber(comms.generatedGbPerDay, 2)} GB`, '',
       'ADCS',
       `Required torque: ${formatNumber(adcs.requiredTorqueNm, 5)} Nm`, `Required pointing: ${formatNumber(adcs.requiredPointingDeg, 4)} deg`, `Pointing margin: ${formatNumber(adcs.pointingMarginDeg, 4)} deg`, `Steadiness needed while imaging: ${formatNumber(adcs.steadinessDegPerS, 3)} deg/s`, '',
@@ -329,9 +329,9 @@ function App() {
       'ALL INPUTS',
       ...inputRows(design).map(([label, value]) => `${label}: ${value}`), '',
       'MODEL FIDELITY',
-      'Orbit: two-body Keplerian analytical propagation.',
-      'SSO reference: Sun-Synchronous Reference (Two-Body Baseline — J2 Secular Drift Not Propagated).',
-      'Molniya reference: Molniya Orbit (12h Two-Body Reference — Critical Inclination Not Locked).',
+      'Orbit: two-body motion that turns steadily with Earth’s bulge (J2). No drag or other forces.',
+      'SSO reference: the plane turns with J2, so it stays Sun-synchronous only if its altitude and inclination match.',
+      'Molniya reference: perigee stays in place only at the critical inclination, 63.4 deg.',
       'Coordinates: ECI to Earth-fixed WGS84 conversion.',
       'Power, thermal, communications and ADCS are preliminary educational engineering models.',
       'Results are for learning and preliminary design, not flight certification.',
@@ -528,6 +528,7 @@ function PayloadView({ payload, setPayload, footprintRadiusKm, go }: { payload: 
 
 function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verification }: { spacecraft: Spacecraft; setSpacecraft: React.Dispatch<React.SetStateAction<Spacecraft>>; payload: Payload; mission: Mission; verification: ReturnType<typeof systemVerification> }) {
   const update = (patch: Partial<Spacecraft>) => setSpacecraft(x => ({ ...x, ...patch }));
+  const linkIssue = linkInputError(spacecraft);
   return <div className="page">
     <PageHeader eyebrow="03 · SPACECRAFT" title="Build the vehicle around the mission." text="These are preliminary subsystem parameters. Aryaksha uses them to expose coupled mass, power, propulsion, ADCS, thermal and communications consequences." />
     <div className="spacecraft-grid">
@@ -552,7 +553,11 @@ function SpacecraftView({ spacecraft, setSpacecraft, payload, mission, verificat
           <Field label="DOWNLINK RATE" value={spacecraft.downlinkMbps} unit="Mbps" type="number" onChange={v => update({ downlinkMbps: Number(v) })} />
           <Field label="TX GAIN" value={spacecraft.txGainDb} unit="dBi" type="number" onChange={v => update({ txGainDb: Number(v) })} />
           <Field label="RX GAIN" value={spacecraft.rxGainDb} unit="dBi" type="number" onChange={v => update({ rxGainDb: Number(v) })} />
+          <Field label="CODING GAIN" value={spacecraft.codingGainDb} unit="dB" type="number" onChange={v => update({ codingGainDb: Number(v) })} />
+          <Field label="POINTING LOSS" value={spacecraft.pointingLossDb} unit="dB" type="number" onChange={v => update({ pointingLossDb: Number(v) })} />
         </div>
+        {linkIssue && <div className="orbit-input-alert" role="alert"><TriangleAlert size={16} /><span>{linkIssue}</span></div>}
+        <div className="callout"><Radio size={15} /><span>Coding gain is how much weaker the signal may be when the data carries error-correcting code: about 5.5 dB for the basic space code, 7.5 dB with Reed-Solomon added and 9 dB for turbo codes (CCSDS 130.1-G). Enter your data rate without the code’s extra bits. Pointing loss covers both antennas, and 0 means perfect aim.</span></div>
       </Card>
       <Card title="Propulsion & ADCS" icon={<Rocket size={17} />}>
         <div className="field-grid">
@@ -612,8 +617,8 @@ function OrbitView({ orbit, issue, updateOrbit, maneuverAltitude, setManeuverAlt
     </div>
     <Card title="Reference orbit fidelity" icon={<TriangleAlert size={17} />}>
       <div className="fidelity-table">
-        <div><b>SSO reference</b><span>Sun-Synchronous Reference (Two-Body Baseline — J2 Secular Drift Not Propagated). This is a two-body baseline; J2 nodal drift is not propagated, so sun-synchronous behavior is not maintained by this model.</span><em>Two-body only</em></div>
-        <div><b>Molniya reference</b><span>Molniya Orbit (12h Two-Body Reference — Critical Inclination Not Locked). Reference nomenclature only, not an active orbit preset; this propagator does not model J2-driven argument-of-perigee behavior.</span><em>Reference only</em></div>
+        <div><b>SSO reference</b><span>Earth’s bulge (J2) turns the orbit plane, and the Simulation includes that. The orbit stays Sun-synchronous only while the turning matches the Sun, about 0.986° a day. Drag, which would slowly change it, is left out.</span><em>J2 drift</em></div>
+        <div><b>Molniya reference</b><span>A 12-hour orbit, given for its name and not as a preset. J2 also moves the lowest point around the orbit, which stops only at an inclination of 63.4° or 116.6°.</span><em>Reference only</em></div>
       </div>
     </Card>
     <Card title="Maneuver designer" icon={<Rocket size={17} />}>
@@ -629,7 +634,7 @@ function OrbitView({ orbit, issue, updateOrbit, maneuverAltitude, setManeuverAlt
 function SimulationView({ model, current, seconds, duration, running, setRunning, playback, setPlayback, setSeconds, mission, payload, spacecraft, orbit, footprintAngle, applyPreset, selectedPreset, updateOrbit, go }: { model: any[]; current: any; seconds: number; duration: number; running: boolean; setRunning: (v:boolean)=>void; playback:number; setPlayback:(v:number)=>void; setSeconds:(v:number)=>void; mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign; footprintAngle:number; applyPreset:(name:string, altitude:number, inclination:number)=>void; selectedPreset:string; updateOrbit:(p:Partial<OrbitDesign>)=>void; go:(v:View)=>void }) {
   const orbitMetrics = orbitalSummary(orbit);
   return <div className="page simulation-page">
-    <PageHeader eyebrow="05 · SIMULATION" title="Run the spacecraft, not a picture of it." text="The animation, telemetry and engineering results read from the same propagated state. The current model is deterministic two-body Keplerian propagation; J2, drag, SRP, third-body gravity and operational effects remain outside the model." />
+    <PageHeader eyebrow="05 · SIMULATION" title="Run the spacecraft, not a picture of it." text="The animation, telemetry and engineering results read from the same propagated state. The orbit turns steadily with Earth’s bulge (J2), as the pass times do. Drag, sunlight pressure, the Sun and Moon, and manoeuvres are left out." />
     <div className="simulation-grid">
       <div className="scene-wrap"><Earth3DScene model={model} current={current} seconds={seconds} name={mission.name} propagator="KEPLER" objectStatus="SIMULATED" missionType={mission.type} missionTarget={mission.target} payloadName={payload.name} payloadMassKg={payload.massKg} payloadPowerW={payload.powerW} spacecraftDryMassKg={spacecraft.dryMassKg} batteryWh={spacecraft.batteryWh} txPowerW={spacecraft.txPowerW} propellantKg={spacecraft.propellantKg} selectedPreset={selectedPreset} onApplyPreset={applyPreset} onUpdateOrbit={updateOrbit} onOpenMissionSetup={() => go('mission')} onOpenOrbitDesign={() => go('orbit')} footprintAngleDeg={footprintAngle} busWidthM={spacecraft.busWidthM} busHeightM={spacecraft.busHeightM} busDepthM={spacecraft.busDepthM} altitudeKm={orbit.altitudeKm} eccentricity={orbit.e} inclinationDeg={orbit.i} raanDeg={orbit.raan} argumentOfPerigeeDeg={orbit.argp} trueAnomalyDeg={orbit.nu} periodMin={orbitMetrics.period / 60} panelAreaM2={spacecraft.panelAreaM2} running={running} setRunning={setRunning} playback={playback} setPlayback={setPlayback} duration={duration} setSeconds={setSeconds} />
       </div>
@@ -645,7 +650,7 @@ function SimulationView({ model, current, seconds, duration, running, setRunning
           <div><small>PERIOD</small><b>{formatNumber(orbitMetrics.period / 60, 2)} min</b></div>
           <div><small>SEMI-MAJOR AXIS</small><b>{formatNumber(orbit.a, 1)} km</b></div>
         </div>
-        <p className="earth3d-card-note">Two-body Keplerian reference elements at the selected scenario epoch.</p>
+        <p className="earth3d-card-note">Average orbital elements at the scenario epoch. Earth’s bulge (J2) then turns the orbit.</p>
       </Card>
       <Card title="Mission Info" icon={<Info size={17} />}>
         <div className="earth3d-mission-info">
@@ -654,7 +659,7 @@ function SimulationView({ model, current, seconds, duration, running, setRunning
             <div><small>PAYLOAD</small><b>{payload.name}</b><span>{formatNumber(payload.massKg, 2)} kg · {formatNumber(payload.powerW, 1)} W</span></div>
             <div><small>SPACECRAFT DRY MASS</small><b>{formatNumber(spacecraft.dryMassKg, 2)} kg</b><span>Bus {spacecraft.busWidthM.toFixed(2)} × {spacecraft.busHeightM.toFixed(2)} × {spacecraft.busDepthM.toFixed(2)} m</span></div>
             <div><small>FOOTPRINT / FOV</small><b>{formatNumber(footprintAngle, 3)}°</b><span>Payload FOV {formatNumber(payload.fovDeg, 1)}°</span></div>
-            <div><small>STATE PROVENANCE</small><b>SIMULATED · KEPLER</b><span>Two-body spacecraft state; Moon and visual bodies are not TLE-tracked objects.</span></div>
+            <div><small>STATE PROVENANCE</small><b>SIMULATED · KEPLER + J2</b><span>Two-body orbit turned steadily by Earth’s bulge; Moon and visual bodies are not TLE-tracked objects.</span></div>
           </div>
           <div className="earth3d-mission-info-footer"><span>SCENARIO EPOCH</span><b>{String(current?.time ?? '2026-01-01T00:00:00.000Z').slice(0, 19)} UTC</b><span>ECI → ECEF → WGS84</span></div>
         </div>
@@ -749,7 +754,7 @@ function GroundTrackMap({ model, current }: { model: any[]; current: any }) {
         </svg>
       </div>
       <div className="ground-track-footer">
-        <span><i /> SAMPLED TWO-BODY TRACK</span>
+        <span><i /> SAMPLED TRACK WITH J2 DRIFT</span>
         <span>{points.length} samples · {segments.length} disconnected segment{segments.length === 1 ? '' : 's'}</span>
         <span><b style={{ color: '#f59e0b' }}>Dashed line: solar terminator</b> · Yellow marker: sub-solar point / spacecraft state</span>
         <span>Solar geometry: low-precision analytical model; not operational ephemeris</span>
@@ -829,15 +834,15 @@ function InstructionsView(){
     ].map(([n,t,b])=><div className="instruction-step" key={n}><b>{n}</b><div><strong>{t}</strong><span>{b}</span></div></div>)}</div></Card>
     <div className="instruction-grid">
       <Card title="Where the calculations happen" icon={<Layers3 size={17}/>}><div className="architecture-list">
-        <div><b>Orbit engine</b><span>Propagates the two-body Keplerian state and derives period, velocity, energy and angular momentum.</span></div>
+        <div><b>Orbit engine</b><span>Propagates the orbit with the steady turning from Earth’s bulge (J2) and derives period, velocity, energy and angular momentum.</span></div>
         <div><b>Coordinate chain</b><span>Transforms ECI to Earth-fixed coordinates and then to WGS84 latitude, longitude and altitude.</span></div>
         <div><b>Mission geometry</b><span>Uses propagated ground position, target coordinates and payload FOV for footprint and sampled access/revisit.</span></div>
         <div><b>Subsystem models</b><span>Use shared mission, payload, spacecraft and orbit inputs for preliminary ADCS, propulsion, power, thermal and communications results.</span></div>
         <div><b>Verification layer</b><span>Compares modeled values with explicit requirements and reports PASS/FAIL without hiding failures.</span></div>
       </div></Card>
       <Card title="Model fidelity: what the numbers claim" icon={<TriangleAlert size={17}/>}><div className="fidelity-table">
-        <div><b>Orbit</b><span>Two-body Keplerian in Simulation. No J2, drag, SRP or third-body gravity.</span><em>Baseline</em></div>
-        <div><b>Geometry</b><span>Passes and contacts from the target and FOV footprint, on an orbit that turns with Earth’s bulge (J2).</span><em>Preliminary</em></div>
+        <div><b>Orbit</b><span>Two-body orbit turned steadily by Earth’s bulge (J2), the same in Simulation and pass times. No drag, sunlight pressure, Sun or Moon.</span><em>Baseline</em></div>
+        <div><b>Geometry</b><span>Passes and contacts from the target and FOV footprint, on the same orbit as the Simulation.</span><em>Preliminary</em></div>
         <div><b>Propulsion</b><span>Ideal Tsiolkovsky ΔV with constant Isp/thrust assumptions.</span><em>Preliminary</em></div>
         <div><b>ADCS</b><span>Simplified inertia, pointing and settling-time torque estimate.</span><em>Preliminary</em></div>
         <div><b>Power</b><span>First-order solar generation and eclipse energy balance.</span><em>Preliminary</em></div>
@@ -1068,8 +1073,8 @@ function contextEntry(label: string | null, view: View): GlossaryEntry {
     Mission: { term: 'Mission definition', definition: 'Defines what the spacecraft must accomplish. These requirements drive payload, orbit and spacecraft trades.', calculation: 'Mission requirements are inputs to the coupled geometry, resource and verification models.', why: 'Requirements establish what the spacecraft must achieve before an orbit or subsystem is selected.', fidelity: 'System-level requirements model.' },
     Payload: { term: 'Payload definition', definition: 'Defines the instrument that produces the mission data, including mass, power, data generation and optical parameters.', calculation: 'Payload parameters feed GSD, footprint, data generation, power demand and ADCS pointing checks.', why: 'The payload is the source of mission value and drives several spacecraft resources.', fidelity: 'Preliminary payload model.' },
     Spacecraft: { term: 'Spacecraft configuration', definition: 'Defines the vehicle mass, power, propulsion, attitude, thermal and communications assumptions used by the analysis.', calculation: 'Subsystem parameters are consumed by the shared engineering model and verification checks.', why: 'Spacecraft resources determine whether the mission can actually support its payload and orbit.', fidelity: 'Preliminary subsystem model.' },
-    'Orbit & Maneuver': { term: 'Orbit & maneuver design', definition: 'Defines the orbital state and estimates the idealized velocity change required for a target orbit.', calculation: 'Orbital elements define the propagated state; maneuver estimates use two-body transfer and plane-change equations.', why: 'Orbit affects period, coverage, access, lighting and downstream subsystem constraints.', fidelity: 'Two-body Keplerian propagation + analytical maneuver estimate.' },
-    Simulation: { term: 'Simulation workspace', definition: 'Propagates the spacecraft state through time and exposes that same state to the globe and telemetry.', calculation: 'The propagator produces position and velocity, then converts the state to Earth-fixed geographic coordinates.', why: 'The visualization and telemetry should always represent the same mathematical state.', fidelity: 'Two-body Keplerian model; perturbations are not included.' },
+    'Orbit & Maneuver': { term: 'Orbit & maneuver design', definition: 'Defines the orbital state and estimates the idealized velocity change required for a target orbit.', calculation: 'Orbital elements define the propagated state; maneuver estimates use two-body transfer and plane-change equations.', why: 'Orbit affects period, coverage, access, lighting and downstream subsystem constraints.', fidelity: 'Two-body propagation with J2 drift + analytical maneuver estimate.' },
+    Simulation: { term: 'Simulation workspace', definition: 'Propagates the spacecraft state through time and exposes that same state to the globe and telemetry.', calculation: 'The propagator produces position and velocity, then converts the state to Earth-fixed geographic coordinates.', why: 'The visualization and telemetry should always represent the same mathematical state.', fidelity: 'Two-body model with the steady turning from Earth’s bulge (J2); drag and other forces are not included.' },
     'Satellite Tracking': { term: 'Satellite tracking', definition: 'Tracks catalogue objects and predicts when they are visible from a ground station.', calculation: 'Two-line element sets are propagated with SGP4, then converted to azimuth, elevation and range.', why: 'Pass times and look angles determine when a station can observe or contact a satellite.', fidelity: 'Accuracy depends on the age and quality of the element set.' },
     'Mission Analysis': { term: 'Orbital mission analysis', definition: 'Computes orbital metrics and a timestamped state vector through the hosted Orekit service.', calculation: 'Orekit numerically propagates the orbit under Newtonian central gravity.', why: 'An independent engine gives a check on the in-browser orbit model.', fidelity: 'Two-body only; no J2, drag, solar radiation pressure or third-body forces.' },
     'Operations & Resources': { term: 'Mission operations and resources', definition: 'Schedules images and ground contacts, and follows battery, recorder and propellant through the plan.', calculation: 'Passes, contacts and eclipses are found on the propagated orbit. Battery and recorder are then integrated between events.', why: 'A design can pass on daily averages and still run out of battery, storage or contact time on a given day.', fidelity: 'Orbit with the steady turning from Earth’s bulge, cylindrical shadow and constant loads; not flight planning software.' },

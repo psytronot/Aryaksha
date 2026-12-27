@@ -41,8 +41,8 @@ export const modelCards: ModelCard[] = [
     symbols: 'T period, a semi-major axis, μ Earth’s gravity constant, M mean anomaly, E eccentric anomaly, e eccentricity',
     assumptions: ['Earth is a perfect sphere', 'No air drag, Sun, Moon or thrust', 'The orbit keeps its shape and direction forever'],
     useFor: 'Orbit period, speed, altitude range and how elements shape a ground track.',
-    doNotUseFor: 'Predicting a position more than a few orbits ahead. Earth’s bulge alone moves a low satellite by hundreds of kilometres in a day.',
-    usedIn: [{ view: 'orbit', label: 'Orbit & Maneuver' }, { view: 'simulation', label: 'Simulation' }],
+    doNotUseFor: 'Predicting a position more than a few orbits ahead. Earth’s bulge alone moves a low satellite by hundreds of kilometres in a day, so Simulation and pass times add its steady effect.',
+    usedIn: [{ view: 'orbit', label: 'Orbit & Maneuver' }],
     sources: [`${VALLADO}, chapter 2`],
     worked: ({ orbit }) => {
       const s = orbitalSummary(orbit);
@@ -271,18 +271,18 @@ export const modelCards: ModelCard[] = [
   },
   {
     id: 'link', name: 'Radio link', question: 'Is the signal strong enough, and how much data gets down?',
-    equation: 'margin = P + G(tx) + G(rx) − path loss − noise − 10 dB',
+    equation: 'margin = P + G(tx) + G(rx) − path loss − pointing loss − noise − (10 dB − coding gain)',
     symbols: 'All in decibels. Path loss = 20·log₁₀(4π·d·f/c)',
-    assumptions: ['Clear air, with no rain, pointing or polarisation loss', 'Receiver noise at room temperature', 'Range taken at the minimum elevation', 'Contact time is averaged over 3 days with one station'],
+    assumptions: ['Clear air, with no rain or polarisation loss', 'Coding gain and pointing loss are the values you enter, and both start at 0', 'Receiver noise at room temperature', 'Range taken at the minimum elevation', 'Contact time is averaged over 3 days with one station'],
     useFor: 'Comparing transmitters, antennas and frequencies.',
     doNotUseFor: 'Booking real contacts. Operations & Resources plans them one by one and takes set-up time into account.',
     usedIn: [{ view: 'spacecraft', label: 'Spacecraft' }, { view: 'analysis', label: 'Engineering Analysis' }],
-    sources: ['ITU-R Recommendation P.525', `${SMAD}, communications`],
+    sources: ['ITU-R Recommendation P.525', `${SMAD}, communications`, 'CCSDS 130.1-G-3 for typical coding gains'],
     worked: ({ mission, payload, spacecraft, orbit }) => {
       const c = communicationsAnalysis(mission, payload, spacecraft, orbit);
       return [
         { label: 'Path loss', working: `${f(c.rangeKm, 0)} km at ${spacecraft.frequencyMHz} MHz`, result: `${f(c.fsplDb, 1)} dB` },
-        { label: 'Link margin', working: `Received ${f(c.receivedDbm, 1)} dBm, noise ${f(c.noiseDbm, 1)} dBm, 10 dB required`, result: `${f(c.marginDb, 1)} dB` },
+        { label: 'Link margin', working: `Received ${f(c.receivedDbm, 1)} dBm, noise ${f(c.noiseDbm, 1)} dBm, ${f(c.requiredCnrDb, 1)} dB required`, result: `${f(c.marginDb, 1)} dB` },
         { label: 'Daily capacity', working: `${f(c.contactMinutesPerDay, 1)} min of contact with ${c.groundStation} × ${spacecraft.downlinkMbps} Mbps`, result: `${f(c.capacityGb, 3)} GB` }
       ];
     }

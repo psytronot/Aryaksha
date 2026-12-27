@@ -13,7 +13,7 @@ In our view these are the places where an error would mislead a user most:
 3. **Pointing check** (section 11). It passes when the pointing error is under a tenth of the field of view. The tenth is our own choice, not a published standard. It replaced a half-pixel rule that EO-1 would have failed by a factor of 16. Is a tenth right, and should steadiness during an exposure become an input with its own check?
 4. **Sun-synchronous upkeep** (section 9). It now includes the tide the Sun raises in the solid Earth, and is about 3% high against EO-1. Is leaving out ocean tides and the Moon acceptable here?
 5. **Thermal** (section 13). One average temperature with fixed view factors. We have compared it with no real satellite. Is it useful enough to keep as a pass or fail check?
-6. **Radio link** (section 14). Fixed 10 dB requirement and a room-temperature noise floor, with no coding gain or pointing loss.
+6. **Radio link** (section 14). The link needs 10 dB before coding, over a room-temperature noise floor. Coding gain and pointing loss are now inputs, and both start at 0. Are 10 dB and room temperature right as starting points?
 7. **Re-entry dates** (section 16). Two real satellites came out within 4%, using measured solar activity and areas we partly had to assume. For EO-1, which is still up, the app says about 2080 and NASA about 2056. Is a factor of 1.5 on drag a fair range for dates decades ahead?
 8. **Burn time.** The Spacecraft page gives propellant divided by full thrust. Operations & Resources adds falling tank pressure and thrusters that switch off to steer. EO-1's planned burns still took 1.5 times longer, because its real thrust is not published. Is a warning about nameplate thrust enough?
 
@@ -59,9 +59,9 @@ T period, a semi-major axis, μ Earth’s gravity constant, M mean anomaly, E ec
 
 **Good for:** Orbit period, speed, altitude range and how elements shape a ground track.
 
-**Not good for:** Predicting a position more than a few orbits ahead. Earth’s bulge alone moves a low satellite by hundreds of kilometres in a day.
+**Not good for:** Predicting a position more than a few orbits ahead. Earth’s bulge alone moves a low satellite by hundreds of kilometres in a day, so Simulation and pass times add its steady effect.
 
-**Used in:** Orbit & Maneuver, Simulation. **Sources:** Vallado, Fundamentals of Astrodynamics and Applications, chapter 2.
+**Used in:** Orbit & Maneuver. **Sources:** Vallado, Fundamentals of Astrodynamics and Applications, chapter 2.
 
 | Check | What is compared | Evidence | Reference | Aryaksha | Result and limit |
 |---|---|---|---|---|---|
@@ -405,14 +405,15 @@ Q heat coming in, ε emissivity, σ Stefan–Boltzmann constant, A radiating are
 Is the signal strong enough, and how much data gets down?
 
 ```text
-margin = P + G(tx) + G(rx) − path loss − noise − 10 dB
+margin = P + G(tx) + G(rx) − path loss − pointing loss − noise − (10 dB − coding gain)
 ```
 
 All in decibels. Path loss = 20·log₁₀(4π·d·f/c).
 
 **Assumes**
 
-- Clear air, with no rain, pointing or polarisation loss
+- Clear air, with no rain or polarisation loss
+- Coding gain and pointing loss are the values you enter, and both start at 0
 - Receiver noise at room temperature
 - Range taken at the minimum elevation
 - Contact time is averaged over 3 days with one station
@@ -421,7 +422,7 @@ All in decibels. Path loss = 20·log₁₀(4π·d·f/c).
 
 **Not good for:** Booking real contacts. Operations & Resources plans them one by one and takes set-up time into account.
 
-**Used in:** Spacecraft, Engineering Analysis. **Sources:** ITU-R Recommendation P.525; Wertz, Everett and Puschell, Space Mission Engineering: The New SMAD, communications.
+**Used in:** Spacecraft, Engineering Analysis. **Sources:** ITU-R Recommendation P.525; Wertz, Everett and Puschell, Space Mission Engineering: The New SMAD, communications; CCSDS 130.1-G-3 for typical coding gains.
 
 | Check | What is compared | Evidence | Reference | Aryaksha | Result and limit |
 |---|---|---|---|---|---|
