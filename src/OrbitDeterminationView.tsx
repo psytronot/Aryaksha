@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, Download, RefreshCw, Satellite } from 'luc
 import type { Vec3 } from './orbitalLabDynamics';
 import { SIMULATION_EPOCH } from './orbit';
 import { parseBurns, type Motion } from './orbitDetermination/burns';
-import type { SolvedValue } from './orbitDetermination/estimate';
+import type { Estimate, SolvedValue } from './orbitDetermination/estimate';
 import { MEASUREMENT_KINDS, observationsToCsv, parseObservationsCsv, parseStations } from './orbitDetermination/observations';
 import { FilterPlot, formatMetres, KIND_LABELS, ResidualPlot } from './orbitDetermination/plots';
 import type { SolveReply, SolveRequest, SolveResult } from './orbitDetermination/solve';
@@ -44,6 +44,7 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
   const [satellite, setSatellite] = useState({ j2: true, drag: false });
   const [model, setModel] = useState({ j2: true, drag: false });
   const [solveFor, setSolveFor] = useState({ stationBias: false, drag: false, push: false, burns: true });
+  const [findBurn, setFindBurn] = useState(false);
   const [signalEffects, setSignalEffects] = useState(true);
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const [result, setResult] = useState<SolveResult | null>(null);
@@ -69,7 +70,7 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
     const forces = (choice: typeof model, cd: number, burns: string): Motion => ({ j2: choice.j2, burns: parseBurns(burns), ...(choice.drag && drag && { drag: { ...drag, cd } }) });
     const common = {
       stations: parseStations(form.stations), forces: forces(model, model.drag ? number(form.cd, 'Drag coefficient in the estimator', 0, 10) : 0, form.burns), signalEffects,
-      solveFor: { ...solveFor, drag: solveFor.drag && model.drag },
+      solveFor: { ...solveFor, drag: solveFor.drag && model.drag }, findBurn,
       noise: { rangeM: number(form.range, 'Range noise', 0.01, 1e5), angleDeg: number(form.angle, 'Angle noise', 0.00001, 10), rangeRateMS: number(form.rangeRate, 'Range-rate noise', 0.01, 1e5) / 1000 },
       rejectSigma: number(form.reject, 'Set-aside limit', 3, 100), processNoiseUmS2: number(form.process, 'Unmodelled acceleration', 0, 1000)
     };
@@ -164,6 +165,7 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
         <label><input type="checkbox" className="switch" disabled={!model.drag} checked={solveFor.drag && model.drag} onChange={event => setSolveFor({ ...solveFor, drag: event.target.checked })} />Drag coefficient{!model.drag && ' (needs air drag above)'}</label>
         <label><input type="checkbox" className="switch" checked={solveFor.push} onChange={event => setSolveFor({ ...solveFor, push: event.target.checked })} />Steady push, such as a leak</label>
         <label><input type="checkbox" className="switch" disabled={!form.burns.trim()} checked={solveFor.burns && !!form.burns.trim()} onChange={event => setSolveFor({ ...solveFor, burns: event.target.checked })} />Manoeuvre size{!form.burns.trim() && ' (needs a manoeuvre above)'}</label>
+        <label><input type="checkbox" className="switch" checked={findBurn} onChange={event => setFindBurn(event.target.checked)} />An unplanned manoeuvre, if there is one</label>
       </fieldset>
       <fieldset className="od-checks"><legend>Signals</legend>
         <label><input type="checkbox" className="switch" checked={signalEffects} onChange={event => setSignalEffects(event.target.checked)} />Include travel time and the effect of the air</label>
@@ -175,11 +177,11 @@ export default function OrbitDeterminationView({ initialAltitudeKm = 550, initia
       </div>
     </section>
 
-    {busy && <div role="status" className="od-panel"><p>Fitting the orbit. Long arcs can take several seconds, and more when extra values are estimated.</p></div>}
+    {busy && <div role="status" className="od-panel"><p>Fitting the orbit. Long arcs can take several seconds, and more when extra values are estimated.{findBurn && ' Looking for an unplanned manoeuvre can take a few minutes on two days of tracking.'}</p></div>}
     {error && <div role="alert" className="od-panel od-status is-error"><AlertTriangle size={20} /><span>{error}</span></div>}
     {result && <Results {...result} />}
 
-    <div className="od-panel od-status"><AlertTriangle size={18} color="#fbbf24" /><div><b>What this model leaves out</b><p>Positions use Earth’s rotation only (the TEME frame), taking UTC as UT1 and leaving out polar motion. The ionosphere is left out, and the air is standard sea-level air. Forces are limited to central gravity, J2, drag in average air, a steady push and manoeuvres. A manoeuvre is treated as an instant change of speed, so enter the middle of a long burn. The pull of the Sun and Moon, sunlight pressure and finer detail in Earth’s gravity are left out, which can shift a low orbit by a kilometre. Educational use only; not for operational flight decisions.</p></div></div>
+    <div className="od-panel od-status"><AlertTriangle size={18} color="#fbbf24" /><div><b>What this model leaves out</b><p>Positions use Earth’s rotation only (the TEME frame), taking UTC as UT1 and leaving out polar motion. The ionosphere is left out, and the air is standard sea-level air. Forces are limited to central gravity, J2, drag in average air, a steady push and manoeuvres. A manoeuvre is treated as an instant change of speed, so enter the middle of a long burn. The search looks for one unplanned manoeuvre at a time. The pull of the Sun and Moon, sunlight pressure and finer detail in Earth’s gravity are left out, which can shift a low orbit by a kilometre. Educational use only; not for operational flight decisions.</p></div></div>
   </div>;
 }
 
@@ -189,12 +191,13 @@ function Results({ estimate, observations, simulated }: SolveResult) {
   const state = [...batch.state.positionKm, ...batch.state.velocityKmS];
   const headline = !batch.converged ? 'The fit did not settle' : consistency === 'larger' ? 'The orbit does not explain the data' : consistency === 'smaller' ? 'The fit is closer than the noise you entered' : `Position known to ${formatMetres(total)}`;
   const explanation = !batch.converged ? 'Treat these numbers with caution. More tracking or a better starting state may help.'
-    : consistency === 'larger' ? `Measurements miss the orbit by about ${Math.sqrt(batch.reducedChiSquare).toLocaleString('en', { maximumFractionDigits: 1 })} times the expected noise. A force, manoeuvre or station bias may be missing from the estimator, or the noise may be set too low. The uncertainties below are too small to trust.`
+    : consistency === 'larger' ? `Measurements miss the orbit by about ${Math.sqrt(batch.reducedChiSquare).toLocaleString('en', { maximumFractionDigits: 1 })} times the expected noise. A force, manoeuvre or station bias may be missing from the estimator, or the noise may be set too low.${estimate.burnSearch ? '' : ' To look for a manoeuvre nobody entered, turn on “An unplanned manoeuvre” above and estimate again.'} The uncertainties below are too small to trust.`
     : consistency === 'smaller' ? 'Your noise settings are probably too high, so the uncertainties below are larger than they need to be.'
     : 'This is the 1σ uncertainty at the first observation. The leftover errors match the noise you entered.';
 
   return <>
     <div role="status" className={good ? 'od-panel od-status' : 'od-panel od-status is-warning'}>{good ? <CheckCircle2 size={22} color="#34d399" /> : <AlertTriangle size={22} color="#fbbf24" />}<div><strong>{headline}</strong><p>{explanation}</p></div></div>
+    {estimate.burnSearch && <FoundManoeuvre search={estimate.burnSearch} simulated={simulated} />}
     <div className="od-tiles">
       {[
         ['Position uncertainty (1σ)', formatMetres(total)],
@@ -243,7 +246,7 @@ function Results({ estimate, observations, simulated }: SolveResult) {
     </section>
 
     <section className="od-panel"><h2>Updating as data arrives</h2>
-      <p>An extended Kalman filter starts from the opening passes, then updates the orbit after each new observation. It accepted {filter.acceptedCount} values, turned away {filter.rejectedCount}, and finished {formatMetres(estimate.filterMinusBatchM)} from the full fit.{estimate.solved.length > 0 && ' It uses the values estimated above, so its uncertainty does not include theirs.'}</p>
+      <p>An extended Kalman filter starts from the opening passes, then updates the orbit after each new observation. It accepted {filter.acceptedCount} values, turned away {filter.rejectedCount}, and finished {formatMetres(estimate.filterMinusBatchM)} from the full fit.{(estimate.solved.length > 0 || estimate.burnSearch?.burn) && estimate.burnSearch?.status !== 'weak' && ' It uses the values estimated above, so its uncertainty does not include theirs.'}</p>
       {filter.lost && <div className="od-panel od-status is-warning"><AlertTriangle size={20} color="#fbbf24" /><p>The filter lost the orbit and turned away most later data, so its uncertainty below is wrong. This happens when tracking is sparse or the estimator is missing a force. Use the full fit above.</p></div>}
       <FilterPlot estimate={estimate} />
     </section>
@@ -253,6 +256,32 @@ function Results({ estimate, observations, simulated }: SolveResult) {
       <button type="button" className="od-secondary" onClick={() => save(observationsToCsv(observations), 'text/csv', 'aryaksha-tracking.csv')}><Download size={15} />Download observations (CSV)</button>
     </div>
   </>;
+}
+
+const NO_BURN = {
+  none: ['No unplanned manoeuvre found', 'One orbit explains the tracking about as well as any orbit with a sudden change of speed.'],
+  push: ['A steady push fits better than a manoeuvre', 'Something acts on the satellite all the time, such as drag or a leak. Turn on air drag or “Steady push” in the estimator and estimate again.'],
+  untested: ['Too little tracking to look for a manoeuvre', 'The search needs at least three passes, so that it can compare the orbit before and after.']
+};
+const clock = (timeMs: number) => new Date(Math.round(timeMs / 60_000) * 60_000).toISOString().slice(0, 16).replace('T', ' ');
+
+function FoundManoeuvre({ search, simulated }: { search: NonNullable<Estimate['burnSearch']>; simulated: boolean }) {
+  const { status, burn, between, alternatives, truth } = search;
+  if (!burn || !between) {
+    const [title, text] = status === 'none' || status === 'push' || status === 'untested' ? NO_BURN[status] : ['No manoeuvre explains the tracking', 'Neither one orbit nor an orbit with one manoeuvre fits. There may be several manoeuvres, or a wrong station location or time.'];
+    return <div className={status === 'none' ? 'od-panel od-status' : 'od-panel od-status is-warning'}>{status === 'none' ? <CheckCircle2 size={22} color="#34d399" /> : <AlertTriangle size={22} color="#fbbf24" />}<div><strong>{title}</strong><p>{text}{simulated && truth && ` The simulated satellite did make one at ${clock(truth.timeMs)} UTC.`}</p></div></div>;
+  }
+  const speed = (v: number) => `${v.toFixed(3)} m/s`;
+  return <section className="od-panel" aria-labelledby="od-found"><h2 id="od-found">{status === 'found' ? 'Unplanned manoeuvre found' : 'Possible unplanned manoeuvre'}</h2>
+    <p>{status === 'found' ? 'The orbit changes suddenly here, and one manoeuvre explains it. The results below include it.'
+      : status === 'weak' ? 'One manoeuvre improves the fit, but it is so small that forces left out of this model could look the same. The results below do not include it.'
+      : 'One manoeuvre improves the fit a lot, but the tracking still does not match fully. The results below include it. Treat it with caution.'} No station saw the satellite between {clock(between[0])} and {clock(between[1])} UTC.</p>
+    <div className="od-scroll" tabIndex={0} role="region" aria-label="Unplanned manoeuvre"><table><thead><tr><th>Value</th><th>Estimate</th><th>Likely range</th>{simulated && <th>True value</th>}</tr></thead><tbody>
+      <tr><th scope="row">Time (UTC)</th><td>{clock(burn.timeMs)}</td><td>{clock(burn.rangeMs[0])} to {clock(burn.rangeMs[1]).slice(clock(burn.rangeMs[0]).slice(0, 10) === clock(burn.rangeMs[1]).slice(0, 10) ? 11 : 0)}</td>{simulated && <td>{truth ? clock(truth.timeMs) : 'No manoeuvre'}</td>}</tr>
+      {burn.deltaVMS.map((value, i) => <tr key={BURN_AXES[i]}><th scope="row">Speed {BURN_AXES[i]}</th><td>{speed(value)}</td><td>± {speed(3 * burn.sigmasMS[i])}</td>{simulated && <td>{speed(truth?.deltaVMS[i] ?? 0)}</td>}</tr>)}
+    </tbody></table></div>
+    {alternatives.length > 0 && <p>The tracking also allows {alternatives.map(other => `${clock(other.timeMs)} UTC (${Math.hypot(...other.deltaVMS).toFixed(2)} m/s)`).join(', ')}. More passes soon after a manoeuvre narrow this down.</p>}
+  </section>;
 }
 
 const AXES = ['X', 'Y', 'Z'], BURN_AXES = ['away from Earth', 'along the motion', 'across the orbit'];

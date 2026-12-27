@@ -64,6 +64,9 @@ function sensitivity(vector: number[], { observations, tracker, noise, unknowns,
   return columns[0].map((_, row) => columns.map(column => column[row]));
 }
 
+/** The sensitivities at a finished fit: one row for each of its residuals. */
+export const sensitivityOf = (fit: BatchFit, setup: EstimationSetup): Matrix => sensitivity([...toVector(fit.state), ...fit.values], { ...setup, unknowns: fit.unknowns });
+
 type Limits = Map<MeasurementKind, number>;
 
 /** Typical residual size for each measurement type, never below the expected noise. */

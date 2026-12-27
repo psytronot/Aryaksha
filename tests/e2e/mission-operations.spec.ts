@@ -40,6 +40,24 @@ test('Operations & Resources fits a phone screen', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
+test('Operations & Resources uses the drag area entered on the Spacecraft page', async ({ page }) => {
+  await page.goto('/');
+  const open = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await open('Operations & Resources');
+  await expect(page.getByText(/^Drag area: 0\.40 m², worked out from/)).toBeVisible();
+  await expect(page.getByLabel('SOLAR PANELS IN THE WIND')).toBeVisible();
+  await open('Spacecraft');
+  await page.getByLabel('KNOWN DRAG AREA', { exact: true }).fill('-1');
+  await expect(page.getByRole('alert')).toContainText('The drag area must be a positive number');
+  await page.getByLabel('KNOWN DRAG AREA', { exact: true }).fill('0.25');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByLabel('SOLAR LOSSES', { exact: true }).fill('14');
+  await open('Operations & Resources');
+  await expect(page.getByText('Drag area: 0.25 m², as you entered it on the Spacecraft page.')).toBeVisible();
+  await expect(page.getByLabel('SOLAR PANELS IN THE WIND')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Coming back to Earth' })).toContainText('keeps the drag area you entered, 0.25 m²');
+});
+
 test('Operations & Resources says when the satellite comes down', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Operations & Resources', exact: true }).click();

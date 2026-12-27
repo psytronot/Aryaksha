@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adcsAnalysis, missionGeometry, orbitFromAltitude, orbitInputError, powerAnalysis, systemVerification, targetCoordinates,
+  adcsAnalysis, communicationsAnalysis, linkInputError, surfaceInputError, MAX_CODING_GAIN_DB, missionGeometry, orbitFromAltitude, orbitInputError, powerAnalysis, systemVerification, targetCoordinates,
   type Mission, type Payload, type Spacecraft
 } from '../src/engineering';
 import { worldLandPath } from '../src/worldLand';
@@ -17,14 +17,47 @@ const payload: Payload = {
 };
 const spacecraft: Spacecraft = {
   busWidthM: 0.1, busHeightM: 0.2, busDepthM: 0.1, dryMassKg: 8, panelAreaM2: 0.6, solarEfficiency: 0.25,
-  batteryWh: 80, basePowerW: 12, txPowerW: 5, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5,
+  batteryWh: 80, basePowerW: 12, txPowerW: 5, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5, codingGainDb: 0, pointingLossDb: 0,
   downlinkMbps: 1, dataStorageGb: 8, thrustN: 0.5, ispS: 220, propellantKg: 2, inertiaX: 0.08, inertiaY: 0.09,
   inertiaZ: 0.1, pointingAccuracyDeg: 0.2, settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7,
-  emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15,
+  emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, solarLossPct: 28, dragAreaM2: 0,
   thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 const orbit = orbitFromAltitude(550, 97.6);
 const check = (result: ReturnType<typeof systemVerification>, id: string) => result.checks.find(item => item.id === id)!;
+
+describe('radio link settings', () => {
+  const link = (change: Partial<Spacecraft>) => communicationsAnalysis(mission, payload, { ...spacecraft, ...change }, orbit);
+  it('adds coding gain to the margin and takes pointing loss off it', () => {
+    const plain = link({}), set = link({ codingGainDb: 5.5, pointingLossDb: 2 });
+    expect(plain.requiredCnrDb).toBe(10);
+    expect(set.requiredCnrDb).toBeCloseTo(4.5, 9);
+    expect(set.receivedDbm).toBeCloseTo(plain.receivedDbm - 2, 9);
+    expect(set.marginDb).toBeCloseTo(plain.marginDb + 3.5, 9);
+  });
+  it('refuses more coding gain than any code can give, and a negative loss', () => {
+    expect(MAX_CODING_GAIN_DB).toBeCloseTo(11.59, 2);
+    expect(linkInputError(spacecraft)).toBeNull();
+    expect(linkInputError({ ...spacecraft, codingGainDb: 12 })).toMatch(/Coding gain/);
+    expect(linkInputError({ ...spacecraft, pointingLossDb: -1 })).toMatch(/ointing loss/);
+    expect(linkInputError({ ...spacecraft, pointingLossDb: NaN })).toMatch(/ointing loss/);
+  });
+});
+
+describe('solar losses and drag area', () => {
+  it('takes the loss off the panel output, and 28% is the old fixed factor of 0.72', () => {
+    const output = (solarLossPct: number) => powerAnalysis(mission, payload, { ...spacecraft, solarLossPct }, orbitFromAltitude(550, 97.6)).sunlitGenerationW;
+    expect(output(28)).toBeCloseTo(output(0) * 0.72, 9);
+    expect(output(14)).toBeCloseTo(output(0) * 0.86, 9);
+  });
+  it('refuses values that cannot be real, and Verification fails with them', () => {
+    expect(surfaceInputError(spacecraft)).toBeNull();
+    for (const [bad, message] of [[{ solarLossPct: 100 }, /Solar losses/], [{ solarLossPct: -1 }, /Solar losses/], [{ dragAreaM2: -1 }, /drag area/], [{ dragAreaM2: NaN }, /drag area/]] as const) {
+      expect(surfaceInputError({ ...spacecraft, ...bad })).toMatch(message);
+      expect(systemVerification(mission, payload, { ...spacecraft, ...bad }, orbitFromAltitude(550, 97.6)).checks[0]).toMatchObject({ id: 'SYS-INPUT', pass: false });
+    }
+  });
+});
 
 describe('orbit input limits', () => {
   it('accepts every built-in preset', () => {

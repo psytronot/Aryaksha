@@ -4,7 +4,8 @@ import { REFERENCE_MISSION as mission, REFERENCE_PAYLOAD as payload, REFERENCE_S
 import { ERS2, RHESSI } from '../src/evaluation/realReentries';
 import { EO1, TRACKED } from '../src/evaluation/realMission';
 import { EARTH_RADIUS } from '../src/orbit';
-import { decay, disposalForecast, PREDICTED_TO, reentryWindow, solarMonth, tumblingAreaM2 } from '../src/reentry';
+import pastCycles from '../src/solarCycles.json';
+import { decay, disposalForecast, PAST_CYCLES, PREDICTED_TO, reentryWindow, solarMonth, tumblingAreaM2 } from '../src/reentry';
 
 const forecast = (altitudeKm: number, disposalPerigeeKm = 200, craft = spacecraft) => disposalForecast(mission, payload, craft, orbitFromAltitude(altitudeKm, 97.6), disposalPerigeeKm);
 
@@ -23,8 +24,9 @@ describe('satellites that really fell', () => {
     const fallen = first.semiMajorKm - EARTH_RADIUS - (now.perigeeKm + now.apogeeKm) / 2;
     expect(fallen).toBeGreaterThan(16);
     expect(fallen).toBeLessThan(18.5);
-    expect(reentryWindow(input).likely.reentry!.getUTCFullYear()).toBeGreaterThanOrEqual(2078);
-    expect(reentryWindow(input).likely.reentry!.getUTCFullYear()).toBeLessThanOrEqual(2082);
+    // The record in docs/REENTRY.md. NASA expects about 2056.
+    const { early, likely, late } = reentryWindow(input);
+    expect([early, likely, late].map(fall => fall.reentry!.getUTCFullYear())).toEqual([2046, 2064, 2090]);
   });
 });
 
@@ -47,11 +49,28 @@ describe('the fall itself', () => {
     expect(decay({ ...base, a: EARTH_RADIUS + 1500 }).reentry).toBeNull();
   });
 
-  it('repeats the last 11 years once the prediction ends', () => {
+  it('plays the last five measured solar cycles again once the prediction ends', () => {
     expect(PREDICTED_TO).toBe('2041-10');
     const last = (2041 - 2000) * 12 + 9;
-    expect(solarMonth(last + 1)).toEqual(solarMonth(last + 1 - 132));
-    expect(solarMonth(last + 1000)).toHaveLength(2);
+    expect(PAST_CYCLES).toBe(5);
+    // October 1964 comes first, or December 2008 when the fifth cycle does. After all 662 months it starts again.
+    expect(solarMonth(last + 1)).toEqual(pastCycles.months[0]);
+    expect(solarMonth(last + 1, 4)).toEqual(pastCycles.months[pastCycles.startMonths[4]]);
+    expect(solarMonth(last + 1 + 662)).toEqual(solarMonth(last + 1));
+    // The app's own file has the same measured months from January 2000, which is 423 months after October 1964.
+    for (let month = 0; month < 662 - 423; month++) expect(pastCycles.months[423 + month]).toEqual(solarMonth(month));
+  });
+
+  it('counts the unknown Sun only for falls that outlast the prediction', () => {
+    const soon = reentryWindow(base), far = { ...base, a: base.a + 200 }, { early, likely, late } = reentryWindow(far);
+    expect(soon.likely.reentry).toEqual(decay(base).reentry);
+    const middles = Array.from({ length: PAST_CYCLES }, (_, firstCycle) => decay({ ...far, firstCycle }).years);
+    expect(likely.years).toBe([...middles].sort((a, b) => a - b)[2]);
+    expect(early.years).toBeLessThan(Math.min(...middles));
+    expect(late.years).toBeGreaterThan(Math.max(...middles));
+  });
+
+  it('fills months before 2000 from 11 years later', () => {
     expect(solarMonth(-1)).toEqual(solarMonth(131));
   });
 

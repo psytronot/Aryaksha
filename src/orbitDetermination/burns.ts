@@ -1,7 +1,10 @@
 import type { DynamicsConfig, Vec3 } from '../orbitalLabDynamics';
 
 /** A short engine burn, treated as an instant change of velocity: m/s away from Earth, along the motion and across the orbit. */
-export type Burn = { timeMs: number; deltaVMS: Vec3 };
+export type Burn = { timeMs: number; deltaVMS: Vec3;
+  /** Seconds after timeMs that it really happened. Used while the time itself is being estimated, so timeMs still names the burn. */
+  delayS?: number };
+export const burnMs = (burn: Burn) => burn.timeMs + (burn.delayS ?? 0) * 1000;
 /** Forces that act all the time, plus burns at fixed times. */
 export type Motion = DynamicsConfig & { burns?: Burn[] };
 
@@ -10,7 +13,7 @@ export const MAX_BURNS = 5, MAX_BURN_MS = 500;
 /** Burns passed when moving between two times, in the order they are met. One at the later time counts and one at the earlier time does not. */
 export const burnsBetween = (burns: Burn[], fromMs: number, toMs: number): Burn[] => {
   const low = Math.min(fromMs, toMs), high = Math.max(fromMs, toMs);
-  return burns.filter(b => b.timeMs > low && b.timeMs <= high).sort((a, b) => (toMs >= fromMs ? a.timeMs - b.timeMs : b.timeMs - a.timeMs));
+  return burns.filter(b => burnMs(b) > low && burnMs(b) <= high).sort((a, b) => (toMs >= fromMs ? burnMs(a) - burnMs(b) : burnMs(b) - burnMs(a)));
 };
 
 /** One burn per line: UTC time, then optionally the change of velocity in m/s, radial, along and across. */

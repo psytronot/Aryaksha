@@ -6,9 +6,9 @@ When a satellite falls after its mission ends, and whether that meets the 5-year
 
 - **Orbit:** the change in size and shape caused by drag is averaged over one orbit (24 points), then stepped forward by at most half a kilometre of perigee, 2 km of apogee or one month. The satellite has fallen when its perigee reaches 120 km.
 - **Air:** the app's own atmosphere (`src/orbitalLabDynamics.ts`), at the average height above the flattened Earth, turning with Earth.
-- **The Sun's activity:** monthly F10.7 and Ap in `src/solarCycle.json`, made by `tools/solar-cycle/monthly.py` from CelesTrak's file. Measured from 2000 to December 2026, then the prediction in the same file to October 2041, then the last 11 years again and again. The prediction has no Ap after its first weeks, so Ap repeats from 11 years earlier.
-- **Area:** nobody is steering, so the satellite is taken to tumble. Any box then shows a quarter of its surface on average, and a thin panel half of one side. Cd is 2.2. Mass is without propellant.
-- **Range:** the early and late dates use 1.5 times more and less drag.
+- **The Sun's activity:** monthly F10.7 and Ap in `src/solarCycle.json`, made by `tools/solar-cycle/monthly.py` from CelesTrak's file. Measured from 2000 to December 2026, then the prediction in the same file to October 2041, then solar cycles 20 to 24 (1964 to 2019) as they were measured, over and over (`src/solarCycles.json`, made by `tools/solar-cycle/cycles.py`). The prediction has no Ap after its first weeks, so Ap repeats from 11 years earlier.
+- **Area:** nobody is steering, so the satellite is taken to tumble. Any box then shows a quarter of its surface on average, and a thin panel half of one side. If a known drag area is entered on the Spacecraft page, that is used instead. A dead satellite that tumbles usually shows more than it did in flight (TRMM: 23 m² against 13), so this tends to give a later date, which is the careful side for the 5-year rule. Cd is 2.2. Mass is without propellant.
+- **Range:** the early and late dates use 1.5 times more and less drag. For a fall that lasts beyond October 2041, each of the five cycles also takes a turn at coming first. The likely date is the middle one of the five.
 - **The rule:** 47 CFR 25.283(e) in the United States: down within 5 years of the end of the mission, for orbits below 2,000 km. PASS needs the late date to be in time. If only the likely date is, the page says it is too close to call.
 - **Smallest last burn:** the highest perigee, to 1 km, from which the late date is in time, reached with one burn at the top of the orbit.
 
@@ -24,7 +24,31 @@ Nothing was adjusted to fit these. The areas were partly assumed, so the last co
 
 Two results this close are partly luck. The atmosphere, the drag coefficient and the area are each uncertain by more than 4%. Both also used solar activity that was already measured. A forecast has to use a predicted Sun, which is why the range is wide.
 
-**EO-1's own date.** NASA expects re-entry around 2056. This method says about 2080, with a range of 2058 to 2114, so NASA's date falls just outside it. We do not know which area and solar forecast NASA used. Treat dates decades ahead as rough.
+**EO-1's own date.** NASA expects re-entry around 2056. This method says about 2064, with a range of 2046 to 2090.
+
+## Why EO-1 first came out 24 years later than NASA's date
+
+The first version said 2080, with a range of 2058 to 2114. The cause was the Sun after 2041.
+
+**Not the drag.** To reach 2056 with the first version's Sun, EO-1 would need 1.6 times more drag. It would then have fallen 30 km between March 2017 and December 2026. It fell 16.1 km, and the app says 17.2 km. So the area, the mass and Cd are not what separates the dates.
+
+**The Sun.** When the published prediction ended in October 2041, the first version repeated its last 11 years for ever. Those years average an F10.7 of 107. The five complete cycles from 1964 to 2019 averaged 98 to 134. Dense air counts for more than thin air, so a few strong cycles bring a satellite down much sooner.
+
+| The Sun after October 2041 | EO-1 falls |
+|---|---|
+| First version: the predicted cycle again and again | 2080 |
+| Cycle 24 (the weakest) again and again | 2093 |
+| Cycle 20 again and again | 2072 |
+| Cycle 23 again and again | 2062 |
+| Cycle 21 again and again | 2057 |
+| Cycle 22 again and again | 2056 |
+| Now: cycles 20 to 24 in turn, starting with 20, 21, 22, 23 or 24 | 2064, 2056, 2057, 2071, 2070 |
+
+So the choice of future Sun alone moves the date by 37 years, more than the whole gap. NASA's date is what this method gives if future cycles are as strong as those of the 1980s and early 1990s. We do not know that NASA assumed this: the [decommissioning overview](https://ntrs.nasa.gov/api/citations/20170005649/downloads/20170005649.pdf) names no solar forecast, area or atmosphere.
+
+**What was changed, and why.** One predicted cycle is a poor stand-in for the rest of the century. Vallado and Oltrogge ([Satellite Lifetime and Solar Cycle Predictions](https://conference.sdo.esoc.esa.int/proceedings/sdc8/paper/265/SDC8-paper265.pdf), 2021) call it "unrealistic to assume that the next 3-4 cycles would match the previous cycle". Drawing on past cycles is also the first method in the contents list of [ISO 27852:2024](https://cdn.standards.iteh.ai/samples/85364/2e24214ca19c4949b62ff306f0eb23d4/ISO-27852-2024.pdf), the standard for orbit lifetime. We could read only its free sample, so this is not a claim to follow the standard. All five complete cycles since 1964 are used, and none was picked to suit EO-1.
+
+**What does not change.** Any fall that ends before November 2041, which includes the sample mission, ERS-2 and RHESSI. The likely date still differs from NASA's by about 8 years.
 
 ### Inputs
 

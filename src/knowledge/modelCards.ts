@@ -7,7 +7,7 @@ import { solarSubpoint } from '../daynight';
 import { MU, orbitalSummary, propagateState, SIMULATION_EPOCH, stateToLla } from '../orbit';
 import { atmosphericDensity, EARTH_J2, EARTH_RADIUS_KM, j2Acceleration } from '../orbitalLabDynamics';
 import { sunSynchronous } from '../missionOperations';
-import { decay, tumblingAreaM2 } from '../reentry';
+import { fallingAreaM2, reentryWindow } from '../reentry';
 import type { ModelId } from '../evaluation/types';
 
 export type Design = { mission: Mission; payload: Payload; spacecraft: Spacecraft; orbit: OrbitDesign };
@@ -41,8 +41,8 @@ export const modelCards: ModelCard[] = [
     symbols: 'T period, a semi-major axis, μ Earth’s gravity constant, M mean anomaly, E eccentric anomaly, e eccentricity',
     assumptions: ['Earth is a perfect sphere', 'No air drag, Sun, Moon or thrust', 'The orbit keeps its shape and direction forever'],
     useFor: 'Orbit period, speed, altitude range and how elements shape a ground track.',
-    doNotUseFor: 'Predicting a position more than a few orbits ahead. Earth’s bulge alone moves a low satellite by hundreds of kilometres in a day.',
-    usedIn: [{ view: 'orbit', label: 'Orbit & Maneuver' }, { view: 'simulation', label: 'Simulation' }],
+    doNotUseFor: 'Predicting a position more than a few orbits ahead. Earth’s bulge alone moves a low satellite by hundreds of kilometres in a day, so Simulation and pass times add its steady effect.',
+    usedIn: [{ view: 'orbit', label: 'Orbit & Maneuver' }],
     sources: [`${VALLADO}, chapter 2`],
     worked: ({ orbit }) => {
       const s = orbitalSummary(orbit);
@@ -96,7 +96,7 @@ export const modelCards: ModelCard[] = [
     symbols: 'ρ density, h altitude, h₀ and ρ₀ the nearest table altitude below and its density, H scale height for that layer, S change with solar activity (1 at medium activity), v speed through the air, Cd drag coefficient, A area, m mass',
     assumptions: ['Average density for medium solar activity, from a table of 28 altitudes', 'S comes from the measured solar flux F10.7 and magnetic index Ap, through a table fitted to NRLMSISE-00', 'Density does not change with season, place or time of day', 'The air turns with Earth'],
     useFor: 'Comparing designs at any altitude, and first drag estimates.',
-    doNotUseFor: 'Predicting when a satellite comes down. For NASA’s EO-1 the drag budget came within 4% of the height tracking showed it lost over 15 years, but it was given the solar activity that was measured. Nobody has that in advance. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.',
+    doNotUseFor: 'Predicting when a satellite comes down. For NASA’s EO-1 the drag budget came within 4% of the height tracking showed it lost over 15 years, but it was given the solar activity that was measured. Nobody has that in advance. For NASA’s TRMM the area from its outer size was more than twice too large, so enter the real drag area if you know it. The Sun changes over its 11-year cycle: at 500 km, density is about 8 times lower than medium when it is quiet and 4 times higher when it is very active.',
     usedIn: [{ view: 'orbitalDynamics', label: 'Advanced Orbital Dynamics' }, { view: 'operations', label: 'Operations & Resources' }],
     sources: [`${VALLADO}, section 8.6 and Table 8-4`, 'NRLMSISE-00, for the change with solar activity and the comparison', 'CelesTrak space weather data, for the live readings'],
     worked: ({ orbit, spacecraft, payload }) => {
@@ -235,17 +235,17 @@ export const modelCards: ModelCard[] = [
   },
   {
     id: 'power', name: 'Power balance', question: 'Do the solar panels and battery cover the load?',
-    equation: 'P = S·A·η·(1 − d)·0.72·(sunlit fraction)',
-    symbols: 'S sunlight at 1361 W/m², A panel area, η cell efficiency, d loss by end of life',
-    assumptions: ['One fixed factor of 0.72 covers panel angle, heat and wiring losses', 'The eclipse is always the longest possible', 'The transmitter is on 10% of the time'],
+    equation: 'P = S·A·η·(1 − d)·(1 − L)·(sunlit fraction)',
+    symbols: 'S sunlight at 1361 W/m², A panel area, η cell efficiency, d loss by end of life, L loss to heat, angle and wiring',
+    assumptions: ['One loss covers panel angle, heat and wiring. It starts at 28% and you can change it', 'The eclipse is always the longest possible', 'The transmitter is on 10% of the time'],
     useFor: 'First sizing of panels and battery.',
-    doNotUseFor: 'Final panel area. This is the most the panels can make at their best voltage. Panels joined straight to a battery give less: NASA’s EO-1 produced about 619 W where this model gives 794 W, though its voltage is not published. Satellites whose panels do not face the Sun, unless the 0.72 factor is reconsidered.',
+    doNotUseFor: 'Final panel area. This is the most the panels can make at their best voltage. Panels joined straight to a battery give less: NASA’s EO-1 produced about 619 W where this model gives 794 W, though its voltage is not published. Satellites whose panels do not face the Sun, unless the loss is raised to match.',
     usedIn: [{ view: 'spacecraft', label: 'Spacecraft' }, { view: 'analysis', label: 'Engineering Analysis' }],
     sources: [`${SMAD}, spacecraft power`],
     worked: ({ mission, payload, spacecraft, orbit }) => {
       const p = powerAnalysis(mission, payload, spacecraft, orbit);
       return [
-        { label: 'In sunlight', working: `${SOLAR_CONSTANT} × ${spacecraft.panelAreaM2} × ${spacecraft.solarEfficiency} × ${f(1 - spacecraft.solarDegradationPct / 100)} × 0.72`, result: `${f(p.sunlitGenerationW, 1)} W` },
+        { label: 'In sunlight', working: `${SOLAR_CONSTANT} × ${spacecraft.panelAreaM2} × ${spacecraft.solarEfficiency} × ${f(1 - spacecraft.solarDegradationPct / 100)} × ${f(1 - spacecraft.solarLossPct / 100)}`, result: `${f(p.sunlitGenerationW, 1)} W` },
         { label: 'Orbit average', working: `× ${f(p.sunlightFraction, 3)} sunlit`, result: `${f(p.generationW, 1)} W` },
         { label: 'Margin', working: `minus average load of ${f(p.averageLoadW, 1)} W`, result: `${f(p.marginW, 1)} W` }
       ];
@@ -271,18 +271,18 @@ export const modelCards: ModelCard[] = [
   },
   {
     id: 'link', name: 'Radio link', question: 'Is the signal strong enough, and how much data gets down?',
-    equation: 'margin = P + G(tx) + G(rx) − path loss − noise − 10 dB',
+    equation: 'margin = P + G(tx) + G(rx) − path loss − pointing loss − noise − (10 dB − coding gain)',
     symbols: 'All in decibels. Path loss = 20·log₁₀(4π·d·f/c)',
-    assumptions: ['Clear air, with no rain, pointing or polarisation loss', 'Receiver noise at room temperature', 'Range taken at the minimum elevation', 'Contact time is averaged over 3 days with one station'],
+    assumptions: ['Clear air, with no rain or polarisation loss', 'Coding gain and pointing loss are the values you enter, and both start at 0', 'Receiver noise at room temperature', 'Range taken at the minimum elevation', 'Contact time is averaged over 3 days with one station'],
     useFor: 'Comparing transmitters, antennas and frequencies.',
     doNotUseFor: 'Booking real contacts. Operations & Resources plans them one by one and takes set-up time into account.',
     usedIn: [{ view: 'spacecraft', label: 'Spacecraft' }, { view: 'analysis', label: 'Engineering Analysis' }],
-    sources: ['ITU-R Recommendation P.525', `${SMAD}, communications`],
+    sources: ['ITU-R Recommendation P.525', `${SMAD}, communications`, 'CCSDS 130.1-G-3 for typical coding gains'],
     worked: ({ mission, payload, spacecraft, orbit }) => {
       const c = communicationsAnalysis(mission, payload, spacecraft, orbit);
       return [
         { label: 'Path loss', working: `${f(c.rangeKm, 0)} km at ${spacecraft.frequencyMHz} MHz`, result: `${f(c.fsplDb, 1)} dB` },
-        { label: 'Link margin', working: `Received ${f(c.receivedDbm, 1)} dBm, noise ${f(c.noiseDbm, 1)} dBm, 10 dB required`, result: `${f(c.marginDb, 1)} dB` },
+        { label: 'Link margin', working: `Received ${f(c.receivedDbm, 1)} dBm, noise ${f(c.noiseDbm, 1)} dBm, ${f(c.requiredCnrDb, 1)} dB required`, result: `${f(c.marginDb, 1)} dB` },
         { label: 'Daily capacity', working: `${f(c.contactMinutesPerDay, 1)} min of contact with ${c.groundStation} × ${spacecraft.downlinkMbps} Mbps`, result: `${f(c.capacityGb, 3)} GB` }
       ];
     }
@@ -306,18 +306,18 @@ export const modelCards: ModelCard[] = [
     id: 'reentry', name: 'Falling back to Earth', question: 'When does a satellite come down after its mission ends?',
     equation: 'da/dt = −(2a²v/μ) · ½ρ·(Cd·A/m)·v²     averaged over each orbit',
     symbols: 'a average distance from Earth’s centre, v speed through the air, ρ air density, A area facing the wind, m mass. The shape of the orbit changes in the same way',
-    assumptions: ['The satellite tumbles, so it shows a quarter of its body’s surface and half of its panel area on average', 'Cd is 2.2', 'The Sun’s activity is measured, then predicted to 2041, then repeats every 11 years', 'The air is the same at every longitude and turns with Earth', 'It has fallen when its lowest point reaches 120 km'],
+    assumptions: ['The satellite tumbles, so it shows a quarter of its body’s surface and half of its panel area on average, unless you enter its drag area', 'Cd is 2.2', 'The Sun’s activity is measured, then predicted to 2041, then follows the last five measured solar cycles', 'The air is the same at every longitude and turns with Earth', 'It has fallen when its lowest point reaches 120 km'],
     useFor: 'Checking a low orbit against the 5-year disposal rule, and comparing disposal burns.',
-    doNotUseFor: 'Saying where or on which day something lands. Orbits that reach above 2,000 km, where the Sun and Moon matter. Dates decades ahead are rough: for EO-1 this method says about 2080, while NASA expects about 2056.',
+    doNotUseFor: 'Saying where or on which day something lands. Orbits that reach above 2,000 km, where the Sun and Moon matter. Dates decades ahead are rough: for EO-1 this method says about 2064, anywhere from 2046 to 2090, while NASA expects about 2056.',
     usedIn: [{ view: 'operations', label: 'Operations & Resources' }],
     sources: ['King-Hele, Satellite Orbits in an Atmosphere', 'CelesTrak space weather data'],
     worked: ({ mission, payload, spacecraft, orbit }) => {
-      const massKg = spacecraft.dryMassKg + payload.massKg, areaM2 = tumblingAreaM2(spacecraft);
+      const massKg = spacecraft.dryMassKg + payload.massKg, areaM2 = fallingAreaM2(spacecraft);
       const end = new Date(Date.parse(SIMULATION_EPOCH) + mission.lifetimeYears * 365.25 * 86400_000);
       const low = orbit.a * (1 + orbit.e) <= EARTH_RADIUS_KM + 2000;
-      const fall = low && massKg > 0 ? decay({ a: orbit.a, e: orbit.e, i: orbit.i, start: end, massKg, areaM2 }) : null;
+      const fall = low && massKg > 0 ? reentryWindow({ a: orbit.a, e: orbit.e, i: orbit.i, start: end, massKg, areaM2 }).likely : null;
       return [
-        { label: 'Area facing the wind', working: 'Body surface ÷ 4 + panel area ÷ 2', result: `${f(areaM2, 3)} m²` },
+        { label: 'Area facing the wind', working: spacecraft.dragAreaM2 > 0 ? 'As entered on the Spacecraft page' : 'Body surface ÷ 4 + panel area ÷ 2', result: `${f(areaM2, 3)} m²` },
         { label: 'Drag area per mass', working: `2.2 × ${f(areaM2, 3)} ÷ ${f(massKg, 1)}`, result: `${(2.2 * areaM2 / massKg).toPrecision(2)} m²/kg` },
         { label: 'Time to fall with no burn', working: `From ${end.getUTCFullYear()}, month by month`, result: !low ? 'Orbit too high for this method' : fall?.reentry ? `${f(fall.years, 1)} years` : 'Over 200 years' }
       ];

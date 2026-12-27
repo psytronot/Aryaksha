@@ -1,4 +1,4 @@
-import { burnsBetween, type Burn, type Motion } from './burns';
+import { burnMs, burnsBetween, type Burn, type Motion } from './burns';
 import { propagateBackwards, propagatePerturbed, type OrbitState, type Vec3 } from '../orbitalLabDynamics';
 import { congruence, type Matrix } from './linalg';
 import { combine, cross, dot, norm } from './observations';
@@ -24,7 +24,7 @@ export function propagate(state: OrbitState, seconds: number, forces: Motion, st
   const forward = seconds >= 0;
   let at = state, done = 0;
   for (const burn of burnsBetween(forces.burns, startMs, startMs + seconds * 1000)) {
-    const when = (burn.timeMs - startMs) / 1000;
+    const when = (burnMs(burn) - startMs) / 1000;
     at = coast(at, when - done, forces, tolerance);
     at = forward ? applyBurn(at, burn) : undoBurn(at, burn);
     done = when;

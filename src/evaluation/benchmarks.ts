@@ -38,10 +38,10 @@ export const REFERENCE_PAYLOAD: Payload = {
 };
 export const REFERENCE_SPACECRAFT: Spacecraft = {
   busWidthM: 0.1, busHeightM: 0.2, busDepthM: 0.1, dryMassKg: 8, panelAreaM2: 0.6, solarEfficiency: 0.25,
-  batteryWh: 80, basePowerW: 12, txPowerW: 5, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5,
+  batteryWh: 80, basePowerW: 12, txPowerW: 5, frequencyMHz: 437, bandwidthMHz: 2, txGainDb: 5, rxGainDb: 5, codingGainDb: 0, pointingLossDb: 0,
   downlinkMbps: 1, dataStorageGb: 8, thrustN: 0.5, ispS: 220, propellantKg: 2, inertiaX: 0.08, inertiaY: 0.09,
   inertiaZ: 0.1, pointingAccuracyDeg: 0.2, settlingTimeS: 5, thermalAreaM2: 1.2, absorptivity: 0.7,
-  emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15,
+  emissivity: 0.85, batteryEfficiencyPct: 90, batteryDoDPct: 80, solarDegradationPct: 15, solarLossPct: 28, dragAreaM2: 0,
   thermalHotFactor: 1.25, thermalColdFactor: 0.9
 };
 const referenceOrbit = () => orbitFromAltitude(550, 97.6);
